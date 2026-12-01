@@ -37,8 +37,12 @@ export function meta() {
 
 export async function loader() {
     const get = async (path: string) => {
-        const response = await fetch(`https://storage.googleapis.com/the-ost-app/${path}`, { cache: "no-store" });
-        return response.ok ? await response.json() as string : null;
+        return fetch(`https://storage.googleapis.com/the-ost-app/${path}`, { cache: "no-store" })
+            .then(response => response.ok ? response.json() as Promise<string> : null)
+            .catch(error => {
+                console.error(`Failed to fetch ${path}`, error);
+                throw error;
+            });
     };
     const [bus, map, youtube] = await Promise.all([
         get("bus/updated.json"),

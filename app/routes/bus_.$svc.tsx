@@ -57,6 +57,9 @@ export async function loader({ params, request }: Route.LoaderArgs) {
             fetch(new URL(`/api/${api}?${busParams}`, request.url)).then(async response => {
                 if (!response.ok) throw new Response(await response.text(), { status: response.status });
                 return response.json();
+            }).catch(error => {
+                console.error(`Failed to fetch ${api} for ${params.svc}`, error);
+                throw error;
             })
         )
     ) as [BusStopType[], BusServiceType[], HyperlapseType[], FeatureCollection<LineString>, Partial<Record<number, TimecodeType[]>>];
@@ -230,7 +233,14 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
 
                 const arrivals = await Promise.allSettled(sampled.map(stop =>
                     fetch(`/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`)
-                        .then(response => response.ok ? response.json() as Promise<BusArrivalType> : undefined)
+                        .then(response => {
+                            if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
+                            return response.json() as Promise<BusArrivalType>;
+                        })
+                        .catch(error => {
+                            console.error(`Failed to fetch bus arrivals for ${stop.BusStopCode}`, error);
+                            throw error;
+                        })
                 ));
 
                 if (!active) return;
@@ -369,23 +379,49 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
     const [arrival, setArrival] = useState<BusArrivalType | null>(null);
+    const arrivalRef = useRef<HTMLDivElement>(null);
+    const { palette } = useTheme();
 
     useEffect(() => {
         if (!open) return;
-        async function fetchStopData() {
-            setLoading(true);
+        let active = true;
+        let timer: ReturnType<typeof setTimeout>;
+        function fetchStopData() {
             const arrivalParams = new URLSearchParams({
                 BusStopCode: currentStop.BusStopCode,
                 ServiceNo: `${currentStop.ServiceNo}${currentStop.ServiceSuffix}`
             });
-            const arrival = await fetch(`/api/bus-arrival?${arrivalParams}`).then(response => response.json());
-            setArrival(arrival);
-            setLoading(false);
+            fetch(`/api/bus-arrival?${arrivalParams}`)
+                .then(response => {
+                    if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
+                    return response.json() as Promise<BusArrivalType>;
+                })
+                .then(arrival => {
+                    if (!active) return;
+                    setArrival(arrival);
+                    if (arrivalRef.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                        arrivalRef.current.animate(
+                            [{ color: palette.secondary.light }, { color: getComputedStyle(arrivalRef.current).color }],
+                            { duration: 1000 }
+                        );
+                    }
+                })
+                .catch(error => { if (active) console.error("Failed to fetch bus arrivals", error); })
+                .finally(() => {
+                    if (!active) return;
+                    setLoading(false);
+                    timer = setTimeout(fetchStopData, 20_000);
+                });
         }
         fetchStopData();
-    }, [open, currentStop]);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [open, currentStop, palette]);
 
     function handleDropdown() {
+        if (!open) setLoading(true);
         setOpen(prev => !prev);
     }
 
@@ -429,8 +465,8 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                 <Collapse in={open && !loading}>
                     <Container maxWidth={false} sx={{ border: 1, borderColor: "primary.main", p: 0, textAlign: "center" }}>
                         <Grid container>
-                            <Grid size={{ xs: 6, md: 3 }}>
-                                <BusArrival arrival={arrival} />
+                            <Grid ref={arrivalRef} size={{ xs: 6, md: 3 }}>
+                                <BusArrival arrival={arrival} open={open} />
                             </Grid>
                             <Grid size={{ xs: 6, md: 3 }}>
                                 <BusFirstLast stop={currentStop} />
@@ -516,7 +552,13 @@ function BusFirstLast({ stop }: { stop: BusStopType }) {
     );
 }
 
-function BusArrival({ arrival }: { arrival: BusArrivalType | null }) {
+function BusArrival({ arrival, open }: { arrival: BusArrivalType | null, open: boolean }) {
+    const [, setTick] = useState(0);
+    useEffect(() => {
+        if (!open) return;
+        const timer = setInterval(() => setTick(tick => tick + 1), 1000);
+        return () => clearInterval(timer);
+    }, [open]);
     const service = arrival?.Services[0];
     const now = new Date().getTime();
     const timings = service ? [service.NextBus, service.NextBus2, service.NextBus3] : [];
@@ -528,13 +570,10 @@ function BusArrival({ arrival }: { arrival: BusArrivalType | null }) {
                 <Stack direction="row" sx={{ justifyContent: "space-evenly", gap: 2 }}>
                     {timings.map((timing, i) => {
                         if (!timing.EstimatedArrival) return null;
-                        const minutes = Math.max(0, Math.ceil((new Date(timing.EstimatedArrival).getTime() - now) / 60000));
+                        const seconds = Math.max(0, Math.ceil((new Date(timing.EstimatedArrival).getTime() - now) / 1000));
                         return (
                             <Box key={i} sx={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
-                                <Typography>{minutes === 0 ? "Now" : <>
-                                    {minutes}
-                                    <Typography component="span" variant="caption">min</Typography>
-                                </>}</Typography>
+                                <Typography>{seconds === 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</Typography>
                                 <Chip label={typeMap[timing.Type]} size="small" sx={{ my: 1 }} />
                                 <Stack direction="row" spacing={1} aria-label={occupancyMap[timing.Load]}>
                                     {["SEA", "SDA", "LSD"].map((load, index) => (

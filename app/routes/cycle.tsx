@@ -14,9 +14,17 @@ export function meta() {
 
 export async function loader() {
     const bikethrough = await fetch("https://storage.googleapis.com/the-ost-app/bikethrough.json")
-        .then(response => response.json()) as VideoType[];
+        .then(response => response.json())
+        .catch(error => {
+            console.error("Failed to fetch park connector videos", error);
+            throw error;
+        }) as VideoType[];
     const cyclingTours = await fetch("https://storage.googleapis.com/the-ost-app/cycling_tours.json")
-        .then(response => response.json()) as VideoType[];
+        .then(response => response.json())
+        .catch(error => {
+            console.error("Failed to fetch cycling tours", error);
+            throw error;
+        }) as VideoType[];
     return { bikethrough, cyclingTours };
 }
 

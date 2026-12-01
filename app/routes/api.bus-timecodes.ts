@@ -9,7 +9,10 @@ export async function loader({ request }: Route.LoaderArgs) {
         const response = await fetch(
             `https://storage.googleapis.com/the-ost-app/timecodes/${serviceNo}_${direction}.json`,
             { headers: { accept: "application/json" } }
-        );
+        ).catch(error => {
+            console.error(`Failed to fetch timecodes for ${serviceNo} direction ${direction}`, error);
+            throw error;
+        });
         if (!response.ok) return undefined;
         return await response.json() as TimecodeType[];
     }));

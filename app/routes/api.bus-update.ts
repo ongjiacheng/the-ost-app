@@ -19,7 +19,10 @@ async function fetchYouTube(playlistId: string) {
         url.searchParams.set("key", apiKey);
         if (pageToken) url.searchParams.set("pageToken", pageToken);
 
-        const response = await fetch(url);
+        const response = await fetch(url).catch(error => {
+            console.error("Failed to fetch YouTube playlist", error);
+            throw error;
+        });
         if (!response.ok) throw new Error(`Failed to fetch YouTube playlist: ${response.status}`);
         const data: { items?: YouTubeType[]; nextPageToken?: string } = await response.json();
         items.push(...(data.items ?? []));
@@ -70,10 +73,14 @@ async function* fetchOpenStreetMap(ids: number[]) {
         const options = {
             headers: { "User-Agent": "OneStopTransport/1.0" },
         };
-        let response = await fetch(url, options);
+        const fetchRelation = () => fetch(url, options).catch(error => {
+            console.error(`Failed to fetch OSM relation ${id}`, error);
+            throw error;
+        });
+        let response = await fetchRelation();
         if (response.status === 509) {
             await new Promise(resolve => setTimeout(resolve, 10000));
-            response = await fetch(url, options);
+            response = await fetchRelation();
         }
         if (!response.ok) throw new Error(`Failed to download OSM relation ${id}: ${response.status}`);
         const data: { elements: OpenStreetMapType[] } = await response.json();
@@ -126,6 +133,9 @@ async function fetchDatamall<T>(endpoint: string) {
         url.searchParams.set("$skip", String(skip));
         const response = await fetch(url, {
             headers: { AccountKey: process.env.DATAMALL_API_KEY! },
+        }).catch(error => {
+            console.error(`Failed to fetch DataMall ${url.pathname}`, error);
+            throw error;
         });
         if (!response.ok) throw new Error(`Failed to fetch DataMall ${url.pathname}: ${response.status}`);
         const data: { value?: T[] } = await response.json();

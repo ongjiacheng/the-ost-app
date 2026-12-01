@@ -9,7 +9,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     const response = await fetch(
         `https://storage.googleapis.com/the-ost-app/bus/${serviceNo}.json`,
         { headers: { accept: "application/json" } }
-    );
+    ).catch(error => {
+        console.error(`Failed to fetch infobar route for ${serviceNo}`, error);
+        throw error;
+    });
     if (response.status === 404) return "";
     if (!response.ok) throw new Response("Failed to fetch bus route.", { status: 502 });
     const data: BusRouteType | BusStopType[] = await response.json();

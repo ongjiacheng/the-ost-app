@@ -14,7 +14,11 @@ export function meta() {
 
 export async function loader() {
     const walkingTours = await fetch("https://storage.googleapis.com/the-ost-app/walking_tours.json")
-        .then(response => response.json()) as VideoType[];
+        .then(response => response.json())
+        .catch(error => {
+            console.error("Failed to fetch walking tours", error);
+            throw error;
+        }) as VideoType[];
     return { walkingTours };
 }
 

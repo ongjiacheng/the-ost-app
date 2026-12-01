@@ -7,11 +7,16 @@ export async function loader({ request }: Route.LoaderArgs) {
 
     const params = new URLSearchParams({ BusStopCode, ServiceNo });
     const url = new URL(`https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival?${params}`);
-    const response = await fetch(url, {
+    return fetch(url, {
         headers: {
             AccountKey: process.env.DATAMALL_API_KEY as string,
             accept: "application/json"
         }
+    }).then(response => {
+        if (!response.ok) throw new Response("Failed to fetch bus arrivals.", { status: 502 });
+        return response.json();
+    }).catch(error => {
+        console.error("Failed to fetch bus arrivals", error);
+        throw error;
     });
-    return await response.json();
 }
