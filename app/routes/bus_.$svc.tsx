@@ -502,8 +502,8 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
             <TableCell align="center">{currentStop.BusStopCode}</TableCell>
-            <TableCell colSpan={2}>{currentStop.BusStopName}</TableCell>
-            <TableCell>
+            <TableCell align="left" colSpan={2}>{currentStop.BusStopName}</TableCell>
+            <TableCell align="left">
                 {currentStop.StnCode?.map((codes, i, a) => (
                     <Box key={i}>
                         {codes.split(" ").map((code, j) =>
