@@ -113,21 +113,22 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     const type = category?.toLowerCase();
     const distance = route.length ? Number((route.at(-1)!.Distance - route[0].Distance).toFixed(1)) : 0;
     const duration = route.length ? Math.max(5, Math.round((route.length + 2 * distance) / 5) * 5) : 0;
-    const description = `${pack?.operator ? `${pack.operator} ` : ""}Bus Service ${params.svc} is `
+    const part1 = `${pack?.operator ? `${pack.operator} ` : ""}Bus Service ${params.svc} is `
         + `${type ? `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}` : "a bus"} route`
         + (service?.OriginName && (service.LoopDesc || service.DestinationName)
             ? ` connecting ${service.OriginName} and ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
-            : " in Singapore")
-        + (roadList ? `. It travels via ${roadList}` : "")
-        + (stationList ? `${roadList ? ", and" : ","} and passes by ${stationList} stations` : "")
-        + (route.length ? `${roadList || stationList ? "," : ""} over ${route.length} stops${duration ? "," : " and"} `
+            : " in Singapore") + ".";
+    const part2 = (roadList ? ` It travels via ${roadList}` : "")
+        + (stationList ? `${roadList ? ", and" : " It"} passes by ${stationList} stations` : "")
+        + (!route.length && (roadList || stationList) ? "." : "");
+    const part3 = route.length ? `${part2 ? ", over" : " It covers"} ${route.length} stops${duration ? "," : " and"} `
             + `${distance} kilometres`
-            + (duration ? `, and about ${duration} minutes` : "") : "")
-        + ".";
+            + (duration ? `, and about ${duration} minutes.` : ".") : "";
 
     return {
         serviceNo: params.svc,
-        pack, category, description,
+        pack, category, part1, part2, part3,
+        description: part1 + part2 + part3,
         routes, services, hyperlapses, maps, timecodes
     };
 }
@@ -774,7 +775,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
 }
 
 export default function Bus({
-    loaderData: { serviceNo, pack, category, description, routes, services, hyperlapses, maps, timecodes }
+    loaderData: { serviceNo, pack, category, part1, part2, part3, routes, services, hyperlapses, maps, timecodes }
 }: Route.ComponentProps) {
     const typeName = busType.find(type => type.services.flat().includes(serviceNo))?.name;
     const { palette } = useTheme();
@@ -840,7 +841,9 @@ export default function Bus({
                     Bus Service {serviceNo}
                 </Typography>
                 <Typography component="p" sx={{ mt: 1, color: "text.secondary" }}>
-                    {description}
+                    {part1}
+                    <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{part2}{part3}</Box>
+                    <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>{part3.replace(/^, over/, " It covers")}</Box>
                 </Typography>
             </Box>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1, mb: 1 }}>
