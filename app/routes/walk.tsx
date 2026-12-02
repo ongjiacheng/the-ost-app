@@ -1,11 +1,13 @@
-import Card from "@mui/material/Card";
-import CardMedia from "@mui/material/CardMedia";
 import Container from "@mui/material/Container";
-import Grid from "@mui/material/Grid";
+import Link from "@mui/material/Link";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
 import type { Route } from "./+types/walk";
-import { useState } from "react";
 import type { VideoType } from "../types";
 
 export function meta() {
@@ -22,52 +24,39 @@ export async function loader() {
     return { walkingTours };
 }
 
-function Video({ video }: { video: VideoType }) {
-    const [playing, setPlaying] = useState(false);
-
-    return (
-        <Card>
-            {playing ? (
-                <CardMedia
-                    component="iframe"
-                    src={`https://www.youtube.com/embed/${video.videoId}`}
-                    sx={{ width: "100%", aspectRatio: "16 / 9", border: 0 }}
-                />
-
-            ) : (
-                <CardMedia
-                    component="img"
-                    image={`https://i.ytimg.com/vi/${video.videoId}/sddefault.jpg`}
-                    alt={video.title}
-                    sx={{ aspectRatio: "16 / 9", border: 0, width: "100%" }}
-                    onClick={() => setPlaying(true)}
-                />
-            )}
-        </Card >
-    )
-}
-
 export default function Walk({
     loaderData: { walkingTours }
 }: Route.ComponentProps) {
-    const videos = [walkingTours];
-    const titles = ["Walking Transfers"];
-
     return (
         <Container>
             <Typography variant="h2">Walk</Typography>
-            {videos.map((series, i) => (
-                <Container>
-                    <Typography variant="h4">{titles[i]}</Typography>
-                    <Grid container spacing={2} sx={{ py: 2 }}>
-                        {series.map(video => (
-                            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={video.position}>
-                                <Video video={video} />
-                            </Grid>
+            <WalkingTransfers videos={walkingTours} />
+        </Container>
+    )
+}
+
+function WalkingTransfers({ videos }: { videos: VideoType[] }) {
+    return (
+        <Container>
+            <Typography variant="h4">Walking Transfers</Typography>
+            <Container>
+                <Table>
+                    <TableHead>
+                        <TableRow><TableCell>Name</TableCell></TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {videos.map(video => (
+                            <TableRow key={video.videoId}>
+                                <TableCell>
+                                    <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="hover">
+                                        {video.title}
+                                    </Link>
+                                </TableCell>
+                            </TableRow>
                         ))}
-                    </Grid>
-                </Container>
-            ))}
+                    </TableBody>
+                </Table>
+            </Container>
         </Container>
     )
 }

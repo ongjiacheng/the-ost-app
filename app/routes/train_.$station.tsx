@@ -22,7 +22,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-    return [{ title: `${loaderData.master.codes.join(" ")} ${loaderData.master.english} Station | One Stop Transport` }];
+    return [{ title: `${loaderData.master.codes.join(" ")} ${loaderData.master.english} | One Stop Transport` }];
 }
 
 export default function Train({
