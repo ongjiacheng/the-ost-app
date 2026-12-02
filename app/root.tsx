@@ -40,6 +40,11 @@ const theme = createTheme({
     cssVariables: { colorSchemeSelector: "data-mui-color-scheme" },
     colorSchemes: { light: { palette }, dark: { palette } },
     components: {
+        MuiBreadcrumbs: {
+            styleOverrides: {
+                ol: { flexWrap: "nowrap", overflowX: "auto", whiteSpace: "nowrap" }
+            }
+        },
         MuiLink: {
             styleOverrides: {
                 root: ({ theme }) => [
@@ -72,12 +77,13 @@ const theme = createTheme({
         },
         MuiTypography: {
             styleOverrides: {
-                h1: { paddingTop: 16, paddingBottom: 16 },
-                h2: { paddingTop: 16, paddingBottom: 16 },
-                h3: { paddingTop: 8, paddingBottom: 8 },
-                h4: { paddingTop: 8, paddingBottom: 8 },
-                h5: { paddingTop: 4, paddingBottom: 4 },
-                h6: { paddingTop: 4, paddingBottom: 4 },
+                root: { "&:is(h1)": { fontWeight: 700 } },
+                h1: { fontWeight: 700, paddingTop: 16, paddingBottom: 16 },
+                h2: { fontWeight: 700, paddingTop: 16, paddingBottom: 16 },
+                h3: { fontWeight: 700, paddingTop: 8, paddingBottom: 8 },
+                h4: { fontWeight: 700, paddingTop: 8, paddingBottom: 8 },
+                h5: { fontWeight: 700, paddingTop: 4, paddingBottom: 4 },
+                h6: { fontWeight: 700, paddingTop: 4, paddingBottom: 4 },
             }
         }
     },

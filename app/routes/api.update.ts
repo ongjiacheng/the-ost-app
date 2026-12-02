@@ -1,8 +1,8 @@
 import { Storage } from "@google-cloud/storage";
 import nearbyStations from "../assets/nearby_stations.json";
-import roadNames from "../assets/road_names.json";
+import abbreviations from "../assets/abbreviations.json";
 import type { BusRouteType, BusStopType, DatamallBusRouteType, DatamallBusServiceType, DatamallBusStopType, HyperlapseType, OpenStreetMapType, YouTubeType } from "../types";
-import type { Route } from "./+types/api.bus-update";
+import type { Route } from "./+types/api.update";
 
 async function fetchYouTube(playlistId: string) {
     const endpoint = process.env.YOUTUBE_PLAYLIST_URL;
@@ -90,40 +90,46 @@ async function* fetchOpenStreetMap(ids: number[]) {
     }
 }
 
-async function buildBusMap(bucket: ReturnType<Storage["bucket"]>) {
-    let rootElements: OpenStreetMapType[] = [];
-    for await (const { elements } of fetchOpenStreetMap([1152539])) rootElements = elements;
-    const routeIds = new Set(rootElements
-        .filter((element): element is Extract<OpenStreetMapType, { type: "relation" }> => element.type === "relation" && element.id !== 1152539)
-        .flatMap(relation => relation.members.filter(member => member.type === "relation").map(member => member.ref)));
+async function buildMap(bucket: ReturnType<Storage["bucket"]>) {
+    for (const rootId of [1152539, 3149676]) {
+        let rootElements: OpenStreetMapType[] = [];
+        for await (const { elements } of fetchOpenStreetMap([rootId])) rootElements = elements;
+        const routeIds = new Set(rootElements
+            .filter((element): element is Extract<OpenStreetMapType, { type: "relation" }> => element.type === "relation" && element.id !== rootId)
+            .flatMap(relation => relation.members.filter(member => member.type === "relation").map(member => member.ref)));
 
-    const files = new Map<string, { type: string; properties: Record<string, string | number>; geometry: { type: string; coordinates: number[][] } }[]>();
-    for await (const { relation: route, elements } of fetchOpenStreetMap([...routeIds])) {
-        const id = route.id;
-        const nodes = new Map(elements.filter(element => element.type === "node").map(node => [node.id, [node.lon, node.lat]]));
-        const ways = new Map(elements.filter(element => element.type === "way").map(way => [way.id, way.nodes]));
-        const tags = route.tags;
-        if (!tags?.ref) throw new Error(`Missing ref in OSM relation ${id}`);
-        const features = files.get(tags.ref) ?? [];
-        for (const member of route.members) {
-            if (member.type !== "way") continue;
-            const way = ways.get(member.ref);
-            if (!way) throw new Error(`Missing OSM way ${member.ref} in relation ${id}`);
-            const coordinates = way.map(nodeId => {
-                const node = nodes.get(nodeId);
-                if (!node) throw new Error(`Missing OSM node ${nodeId} in relation ${id}`);
-                return node;
-            });
-            features.push({
-                type: "Feature",
-                properties: { relation: id, ...tags },
-                geometry: { type: "LineString", coordinates },
-            });
+        const files = new Map<string, { type: string; properties: Record<string, string | number>; geometry: { type: string; coordinates: number[][] } }[]>();
+        for await (const { relation: route, elements } of fetchOpenStreetMap([...routeIds])) {
+            const id = route.id;
+            if (rootId === 3149676 && route.tags?.type !== "route") {
+                console.warn(`Skipping non-route OSM relation ${id} in train network`);
+                continue;
+            }
+            const nodes = new Map(elements.filter(element => element.type === "node").map(node => [node.id, [node.lon, node.lat]]));
+            const ways = new Map(elements.filter(element => element.type === "way").map(way => [way.id, way.nodes]));
+            const tags = route.tags;
+            if (!tags?.ref) throw new Error(`Missing ref in OSM relation ${id}`);
+            const features = files.get(tags.ref) ?? [];
+            for (const member of route.members) {
+                if (member.type !== "way") continue;
+                const way = ways.get(member.ref);
+                if (!way) throw new Error(`Missing OSM way ${member.ref} in relation ${id}`);
+                const coordinates = way.map(nodeId => {
+                    const node = nodes.get(nodeId);
+                    if (!node) throw new Error(`Missing OSM node ${nodeId} in relation ${id}`);
+                    return node;
+                });
+                features.push({
+                    type: "Feature",
+                    properties: { relation: id, ...tags },
+                    geometry: { type: "LineString", coordinates },
+                });
+            }
+            files.set(tags.ref, features);
         }
-        files.set(tags.ref, features);
+        await Promise.all([...files].map(([name, features]) =>
+            bucket.file(`map/${name}.geojson`).save(JSON.stringify({ type: "FeatureCollection", features }))));
     }
-    await Promise.all([...files].map(([name, features]) =>
-        bucket.file(`map/${name}.geojson`).save(JSON.stringify({ type: "FeatureCollection", features }))));
 }
 
 async function fetchDatamall<T>(endpoint: string) {
@@ -153,6 +159,9 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         fetchDatamall<DatamallBusServiceType>(process.env.DATAMALL_BUS_SERVICES_URL!),
     ]);
     const stopsByCode = new Map(stops.map(stop => [stop.BusStopCode, stop]));
+    const stopAbbreviations: Record<string, string> = { ...abbreviations.roads, ...abbreviations.stops };
+    const expandServiceName = (name: string) => name.split(/(\s+|[()/])/)
+        .map(word => stopAbbreviations[word] ?? word).join("");
     const files = new Map<string, BusRouteType>();
     for (const service of services) {
         if (!/^\d+[A-Za-z]?$/.test(service.ServiceNo)) continue;
@@ -161,8 +170,9 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         const file = files.get(service.ServiceNo) ?? { services: [], stops: [] };
         file.services.push({
             ...service,
-            OriginName: stopsByCode.get(service.OriginCode)!.Description,
-            DestinationName: stopsByCode.get(service.DestinationCode)!.Description,
+            OriginName: expandServiceName(stopsByCode.get(service.OriginCode)!.Description),
+            DestinationName: expandServiceName(stopsByCode.get(service.DestinationCode)!.Description),
+            LoopDesc: expandServiceName(service.LoopDesc),
         });
         files.set(service.ServiceNo, file);
     }
@@ -192,7 +202,7 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
                 Latitude: stop.Latitude,
                 Longitude: stop.Longitude,
                 Operator: route.Operator,
-                RoadName: stop.RoadName.split(/\s+/).map(word => (roadNames as Record<string, string>)[word] ?? word).join(" "),
+                RoadName: stop.RoadName.split(/\s+/).map(word => (abbreviations.roads as Record<string, string>)[word] ?? word).join(" "),
                 SAT_FirstBus: route.SAT_FirstBus,
                 SAT_LastBus: route.SAT_LastBus,
                 ServiceNo: serviceNo,
@@ -224,7 +234,11 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         files.get(name)!.stops.push(row);
     }
     for (const file of files.values()) file.services.sort((a, b) => a.Direction - b.Direction);
-    await Promise.all([...files].map(([name, data]) => bucket.file(`bus/${name}.json`).save(JSON.stringify(data))));
+    const uploads = [...files];
+    for (let i = 0; i < uploads.length; i += 10) {
+        await Promise.all(uploads.slice(i, i + 10).map(([name, data]) =>
+            bucket.file(`bus/${name}.json`).save(JSON.stringify(data), { resumable: false })));
+    }
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -246,7 +260,7 @@ export async function action({ request }: Route.ActionArgs) {
         return "Updated hyperlapse data.";
     }
     if (update === "map") {
-        await buildBusMap(bucket);
+        await buildMap(bucket);
         await bucket.file("map/updated.json").save(JSON.stringify(new Date().toISOString()));
         return "Updated map data.";
     }

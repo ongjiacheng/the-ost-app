@@ -1,5 +1,9 @@
 import Container from '@mui/material/Container';
+import DirectionsBusIcon from '@mui/icons-material/DirectionsBus';
+import Box from '@mui/material/Box';
+import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Link from '@mui/material/Link'
+import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -22,27 +26,33 @@ export default function Buses() {
     const view = searchParams.get("view") === "package" ? "package" : "type";
     const operator = searchParams.get("operator");
     return (
-        <Container>
-            <Typography variant="h2">Bus Services</Typography>
+        <Container sx={{ pb: 4, textAlign: "left" }}>
+            <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">Bus Services</Typography></Breadcrumbs>
+            <Box sx={{ textAlign: { xs: "center", sm: "left" }, py: 2 }}>
+                <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
+                    Bus<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
+                </Typography>
+                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore bus services by type or package.</Typography>
+            </Box>
             <ToggleButtonGroup value={view} size="small" exclusive onChange={(_, view) => { if (view) setSearchParams({ view }); }}>
                 <ToggleButton value="type">By Type / Number</ToggleButton>
                 <ToggleButton value="package">By Package / Operator</ToggleButton>
             </ToggleButtonGroup>
             {view === "package" &&
                 busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
-                    <Container key={pack.name} id={`package-${pack.name}`}>
-                        <Typography variant="h4">{pack.name} Bus Package</Typography>
-                        Operated by {pack.operator} from {pack.depot} Bus Depot
+                    <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
+                        <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{pack.name} Bus Package</Typography>
+                        <Typography color="text.secondary" sx={{ mb: 1 }}>Operated by {pack.operator} from {pack.depot} Bus Depot</Typography>
                         <BusTable table={pack.services} />
-                    </Container>
+                    </Box>
                 ))
             }
             {view === "type" && (
                 busType.map(type => (
-                    <Container key={type.name} id={`type-${type.name}`}>
-                        <Typography variant="h4">{type.name}</Typography>
+                    <Box component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 3 }}>
+                        <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{type.name}</Typography>
                         <BusTable table={type.services} />
-                    </Container>
+                    </Box>
                 ))
             )}
         </Container>
@@ -51,7 +61,7 @@ export default function Buses() {
 
 function BusTable(props: { table: (string | null)[][] }) {
     return (
-        <Container>
+        <Paper variant="outlined" sx={{ borderRadius: 2, overflowX: "auto" }}>
             <Table>
                 <TableBody>
                     {props.table.map((row, rowNo) => (
@@ -69,6 +79,6 @@ function BusTable(props: { table: (string | null)[][] }) {
                     ))}
                 </TableBody>
             </Table>
-        </Container>
+        </Paper>
     )
 }

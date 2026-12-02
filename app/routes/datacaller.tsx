@@ -1,9 +1,12 @@
 import Box from "@mui/material/Box";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Button from "@mui/material/Button";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import Container from "@mui/material/Container";
 import DownloadIcon from "@mui/icons-material/Download";
 import FormControl from "@mui/material/FormControl";
 import InputLabel from "@mui/material/InputLabel";
+import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Select from "@mui/material/Select";
@@ -21,7 +24,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 
-import { useFetcher, useLoaderData } from "react-router";
+import { Link as RouterLink, useFetcher, useLoaderData } from "react-router";
 import { useState } from "react";
 
 const channels = [
@@ -78,8 +81,11 @@ export default function Infobar() {
     }
 
     return (
-        <Box sx={{ width: { xs: "100%", sm: "80%" }, mx: "auto", px: { xs: 2, sm: 0 }, py: 2 }}>
-            <Typography variant="h2">DataCaller 6.2.1</Typography>
+        <Container>
+            <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">DataCaller</Typography></Breadcrumbs>
+            <Box sx={{ py: 2, textAlign: { xs: "center", sm: "left" } }}>
+                <Typography component="h1" variant="h2" sx={{ py: 0 }}>DataCaller 6.2.1</Typography>
+            </Box>
             <Typography sx={{ mb: 2 }}>27 Oct 2026: Add functionality to update data online.</Typography>
             <TableContainer sx={{ mb: 2, maxWidth: "100%", overflowX: "auto" }}>
                 <Table size="small" sx={{ width: "fit-content", mx: "auto" }}>
@@ -142,13 +148,13 @@ export default function Infobar() {
             <Stack spacing={2} sx={{ mt: 4 }}>
                 <TextField label="Password" type="password" size="small" value={secret} onChange={event => setSecret(event.target.value)} fullWidth />
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: "center", flexWrap: { sm: "wrap" }, justifyContent: "center" }}>
-                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "bus" }, { method: "post", action: "/api/bus-update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "bus" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         {updater.formData?.get("update") === "bus" && updater.state !== "idle" ? "Loading..." : "Refresh Datamall"}
                     </Button>
-                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "map" }, { method: "post", action: "/api/bus-update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "map" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         {updater.formData?.get("update") === "map" && updater.state !== "idle" ? "Loading..." : "Refresh OpenStreetMap"}
                     </Button>
-                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "hyperlapse" }, { method: "post", action: "/api/bus-update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "hyperlapse" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         {updater.formData?.get("update") === "hyperlapse" && updater.state !== "idle" ? "Loading..." : "Refresh YouTube"}
                     </Button>
                     <Button variant="contained" onClick={() => setTimecodeDialogOpen(true)} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
@@ -176,7 +182,7 @@ export default function Infobar() {
                             if (!timecodeFile) return;
                             const formData = new FormData();
                             Object.entries({ secret, update: "upload-timecodes", file: timecodeFile }).forEach(([key, value]) => formData.set(key, value));
-                            updater.submit(formData, { method: "post", action: "/api/bus-update", encType: "multipart/form-data" });
+                            updater.submit(formData, { method: "post", action: "/api/update", encType: "multipart/form-data" });
                             setTimecodeDialogOpen(false);
                         }}
                     >
@@ -184,6 +190,6 @@ export default function Infobar() {
                     </Button>
                 </DialogActions>
             </Dialog>
-        </Box>
+        </Container>
     );
 }

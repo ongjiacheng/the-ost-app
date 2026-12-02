@@ -1,5 +1,9 @@
 import Container from '@mui/material/Container';
+import TramIcon from '@mui/icons-material/Tram';
+import Box from '@mui/material/Box';
+import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Link from '@mui/material/Link'
+import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -18,13 +22,19 @@ export function meta() {
 
 export default function LRT() {
     return (
-        <Container>
-            <Typography variant="h2">LRT Stations</Typography>
+        <Container sx={{ pb: 4 }}>
+            <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">LRT Stations</Typography></Breadcrumbs>
+            <Box sx={{ textAlign: { xs: "center", sm: "left" }, py: 2 }}>
+                <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
+                    LRT<TramIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
+                </Typography>
+                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore LRT stations by line.</Typography>
+            </Box>
             {stations.map(line => (
-                <Container>
-                    <Typography variant="h4">{line.line}</Typography>
+                <Box component="section" key={line.line} sx={{ mt: 1, mb: 3, textAlign: "left" }}>
+                    <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{line.line}</Typography>
                     <LRTTable line={line.stations} />
-                </Container>
+                </Box>
             ))
             }
         </Container>
@@ -33,14 +43,14 @@ export default function LRT() {
 
 function LRTTable(props: { line: TrainStationType[] }) {
     return (
-        <Container>
-            <Table>
+        <Paper variant="outlined" sx={{ borderRadius: 2, overflowX: "auto" }}>
+            <Table aria-label="LRT stations" sx={{ py: 1, borderColor: "divider", tableLayout: "fixed", minWidth: 650 }}>
                 <TableHead>
                     <TableRow>
-                        <TableCell>Code</TableCell>
-                        <TableCell>English (Malay) Name</TableCell>
-                        <TableCell>Chinese</TableCell>
-                        <TableCell>Tamil</TableCell>
+                        <TableCell sx={{ width: "15%" }}>Code</TableCell>
+                        <TableCell sx={{ width: "35%" }}>English (Malay) Name</TableCell>
+                        <TableCell sx={{ width: "20%" }}>Chinese</TableCell>
+                        <TableCell sx={{ width: "30%" }}>Tamil</TableCell>
                     </TableRow>
                 </TableHead>
                 <TableBody>
@@ -62,6 +72,6 @@ function LRTTable(props: { line: TrainStationType[] }) {
                     ))}
                 </TableBody>
             </Table>
-        </Container >
+        </Paper>
     )
 }

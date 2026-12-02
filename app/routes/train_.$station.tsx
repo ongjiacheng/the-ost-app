@@ -1,5 +1,9 @@
 import Container from "@mui/material/Container";
+import Box from "@mui/material/Box";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
+import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
+import { Link as RouterLink } from "react-router";
 
 import mrt from "../assets/mrt_stations.json";
 import lrt from "../assets/lrt_stations.json";
@@ -30,13 +34,22 @@ export default function Train({
 }: Route.ComponentProps) {
     return (
         <Container>
-            <Typography variant="h3">
-                {master.codes.map(code =>
-                    <Typography key={code} variant="h3" sx={{ color: lineMap[code.slice(0, 2)], display: 'inline' }}>
-                        {`${code} `}
-                    </Typography>
-                )}{master.english}
-            </Typography>
+            <Breadcrumbs aria-label="Breadcrumb" sx={{ textAlign: "left" }}>
+                <Link component={RouterLink} to="/" underline="hover">Home</Link>
+                {mrt.some(line => line.stations.some(station => station.url === master.url))
+                    ? <Link component={RouterLink} to="/train/mrt" underline="hover">MRT Stations</Link>
+                    : <Link component={RouterLink} to="/train/lrt" underline="hover">LRT Stations</Link>}
+                <Typography color="text.primary" aria-current="page">{master.english}</Typography>
+            </Breadcrumbs>
+            <Box sx={{ py: 2, textAlign: { xs: "center", sm: "left" } }}>
+                <Typography component="h1" variant="h3" sx={{ py: 0 }}>
+                    {master.codes.map(code =>
+                        <Typography component="span" key={code} variant="inherit" sx={{ color: lineMap[code.slice(0, 2)] }}>
+                            {`${code} `}
+                        </Typography>
+                    )}{master.english}
+                </Typography>
+            </Box>
             Useful information to come!
         </Container>
     );

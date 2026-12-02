@@ -4,6 +4,7 @@ import PlayCircleIcon from '@mui/icons-material/PlayCircle';
 import SyncIcon from "@mui/icons-material/Sync";
 
 import Box from "@mui/material/Box";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Card from "@mui/material/Card";
 import CardMedia from "@mui/material/CardMedia";
 import Chip from "@mui/material/Chip";
@@ -47,7 +48,10 @@ import busType from "../assets/bus_type.json";
 import { lineMap, occupancyMap, typeMap } from "../types";
 
 export function meta({ loaderData }: Route.MetaArgs) {
-    return [{ title: [loaderData.pack?.operator, loaderData.category, `Bus Service ${loaderData.serviceNo} | One Stop Transport`].filter(Boolean).join(" ") }];
+    return [
+        { title: [loaderData.pack?.operator, loaderData.category, `Bus Service ${loaderData.serviceNo} | One Stop Transport`].filter(Boolean).join(" ") },
+        { name: "description", content: loaderData.description }
+    ];
 }
 
 export async function loader({ params, request }: Route.LoaderArgs) {
@@ -64,10 +68,60 @@ export async function loader({ params, request }: Route.LoaderArgs) {
         )
     ) as [BusStopType[], BusServiceType[], HyperlapseType[], FeatureCollection<LineString>, Partial<Record<number, TimecodeType[]>>];
 
+    const pack = busPackage.find(pack => pack.services.flat().includes(params.svc));
+    const category = busType.find(type => type.services.flat().includes(params.svc))?.type;
+    const service = services.find(service => service.Direction === 1) ?? services[0];
+    const route = routes.filter(stop => stop.Direction === (service?.Direction ?? 1)).sort((a, b) => a.StopSequence - b.StopSequence);
+    const normalize = (name: string) => ` ${name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+    const endpoints = [service?.OriginName, service?.LoopDesc, service?.DestinationName].map(name => normalize(name ?? ""));
+    const roads = new Map<string, { name: string, count: number, stations: number, first: number, last: number }>();
+    route.forEach(stop => {
+        const name = stop.RoadName.trim();
+        if (!name || endpoints.some(endpoint => endpoint.includes(normalize(name)))) return;
+        const key = name.toLowerCase();
+        const road = roads.get(key) ?? { name, count: 0, stations: 0, first: stop.Distance, last: stop.Distance };
+        road.count++;
+        road.stations += stop.StnCode.filter(code => code.trim()).length;
+        road.last = stop.Distance;
+        roads.set(key, road);
+    });
+    const list = new Intl.ListFormat("en");
+    const roadList = list.format([...roads.values()]
+        .sort((a, b) => b.count - a.count || b.stations - a.stations || (b.last - b.first) - (a.last - a.first))
+        .slice(0, 5)
+        .sort((a, b) => a.first - b.first)
+        .map(road => road.name));
+    const stations = new Map<string, { name: string, codes: Set<string>, count: number, first: number }>();
+    route.forEach((stop, first) => stop.StnCode.forEach((code, i) => {
+        const name = stop.StnName[i]?.trim();
+        if (!name || !code.trim()) return;
+        const key = name.toLowerCase();
+        const station = stations.get(key) ?? { name, codes: new Set<string>(), count: 0, first };
+        code.trim().split(/\s+/).forEach(c => station.codes.add(c));
+        station.count++;
+        stations.set(key, station);
+    }));
+    const stationList = list.format([...stations.values()]
+        .sort((a, b) => Number(b.codes.size > 1) - Number(a.codes.size > 1) || b.count - a.count || a.first - b.first)
+        .slice(0, 5).sort((a, b) => a.first - b.first).map(station => station.name));
+    const type = category?.toLowerCase();
+    const distance = route.length ? Number((route.at(-1)!.Distance - route[0].Distance).toFixed(1)) : 0;
+    const duration = route.length ? Math.max(5, Math.round((route.length + 2 * distance) / 5) * 5) : 0;
+    const description = `${pack?.operator ? `${pack.operator} ` : ""}Bus Service ${params.svc} is `
+        + `${type ? `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}` : "a bus"} route`
+        + (service?.OriginName && (service.LoopDesc || service.DestinationName)
+            ? ` linking ${service.OriginName} and ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
+            : " in Singapore")
+        + (roadList ? `, travelling via ${roadList}` : "")
+        + (stationList ? `${roadList ? ", and" : ","} passing by ${stationList} stations` : "")
+        + (route.length ? `${roadList || stationList ? "," : ""} over ${route.length} stops${duration ? "," : " and"} `
+            + `${distance} kilometres`
+            + (duration ? `, and about ${duration} minutes` : "") : "")
+        + ".";
+
     return {
         serviceNo: params.svc,
-        pack: busPackage.find(pack => pack.services.flat().includes(params.svc)),
-        category: busType.find(type => type.services.flat().includes(params.svc))?.type,
+        pack, category, description,
         routes, services, hyperlapses, maps, timecodes
     };
 }
@@ -714,7 +768,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
 }
 
 export default function Bus({
-    loaderData: { serviceNo, pack, category, routes, services, hyperlapses, maps, timecodes }
+    loaderData: { serviceNo, pack, category, description, routes, services, hyperlapses, maps, timecodes }
 }: Route.ComponentProps) {
     const typeName = busType.find(type => type.services.flat().includes(serviceNo))?.name;
     const { palette } = useTheme();
@@ -769,10 +823,20 @@ export default function Bus({
     }, []);
 
     return (
-        <Box sx={{ pt: 2, textAlign: { xs: "center", md: "left" } }}>
-            <Typography component="h1" variant="h3" sx={{ fontWeight: 700 }}>
-                Bus Service {serviceNo}
-            </Typography>
+        <Container sx={{ textAlign: { xs: "center", md: "left" } }}>
+            <Breadcrumbs aria-label="Breadcrumb" maxItems={3}>
+                <Link component={RouterLink} to="/" underline="hover">Home</Link>
+                <Link component={RouterLink} to="/bus" underline="hover">Bus Services</Link>
+                <Typography color="text.primary" aria-current="page">{serviceNo}</Typography>
+            </Breadcrumbs>
+            <Box sx={{ py: 2, textAlign: { xs: "center", sm: "left" } }}>
+                <Typography component="h1" variant="h3" sx={{ py: 0 }}>
+                    Bus Service {serviceNo}
+                </Typography>
+                <Typography component="p" sx={{ mt: 1, color: "text.secondary" }}>
+                    {description}
+                </Typography>
+            </Box>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1, mb: 1 }}>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                     {[
@@ -811,7 +875,7 @@ export default function Bus({
                 {hyperlapse && <BusHyperlapses hyperlapse={hyperlapse} iframe={iframe} />}
             </Stack>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mb: 1 }}>
-                <Typography component="h2" variant="h4" sx={{ display: { xs: "none", md: "block" }, fontWeight: 700 }}>{journey ? "Origin-Destination Volumes" : "Route Information"}</Typography>
+                <Typography component="h2" variant="h4" sx={{ display: { xs: "none", md: "block" } }}>{journey ? "Origin-Destination Volumes" : "Route Information"}</Typography>
                 <ToggleButtonGroup value={journey} size="small" exclusive onChange={(_, value) => {
                     if (typeof value === "boolean") {
                         setJourney(value);
@@ -828,6 +892,6 @@ export default function Bus({
                     {volume === `${serviceNo}-${direction}` && <BusVolume key={volume} route={route} />}
                 </Box>
             </Box>
-        </Box>
+        </Container>
     );
 }
