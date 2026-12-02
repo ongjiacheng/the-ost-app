@@ -42,7 +42,10 @@ const theme = createTheme({
     components: {
         MuiBreadcrumbs: {
             styleOverrides: {
-                ol: { flexWrap: "nowrap", overflowX: "auto", whiteSpace: "nowrap" }
+                ol: ({ theme }) => ({
+                    flexWrap: "nowrap", overflowX: "auto", whiteSpace: "nowrap",
+                    [theme.breakpoints.down("sm")]: { width: "max-content", maxWidth: "100%", marginInline: "auto" }
+                })
             }
         },
         MuiLink: {
@@ -66,13 +69,16 @@ const theme = createTheme({
         },
         MuiTableCell: {
             styleOverrides: {
-                root: {
+                root: ({ theme, ownerState }) => ({
                     paddingTop: 6,
                     paddingBottom: 6,
                     paddingLeft: 6,
                     paddingRight: 6,
-                    whiteSpace: "pre-wrap"
-                }
+                    whiteSpace: "pre-wrap",
+                    ...(["inherit", "left"].includes(ownerState.align ?? "inherit") && {
+                        [theme.breakpoints.down("sm")]: { textAlign: "center" }
+                    })
+                })
             }
         },
         MuiTypography: {

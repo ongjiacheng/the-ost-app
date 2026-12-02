@@ -86,11 +86,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
         roads.set(key, road);
     });
     const list = new Intl.ListFormat("en");
-    const roadList = list.format([...roads.values()]
-        .sort((a, b) => b.count - a.count || b.stations - a.stations || (b.last - b.first) - (a.last - a.first))
-        .slice(0, 5)
-        .sort((a, b) => a.first - b.first)
-        .map(road => road.name));
     const stations = new Map<string, { name: string, codes: Set<string>, count: number, first: number }>();
     route.forEach((stop, first) => stop.StnCode.forEach((code, i) => {
         const name = stop.StnName[i]?.trim();
@@ -101,19 +96,30 @@ export async function loader({ params, request }: Route.LoaderArgs) {
         station.count++;
         stations.set(key, station);
     }));
-    const stationList = list.format([...stations.values()]
-        .sort((a, b) => Number(b.codes.size > 1) - Number(a.codes.size > 1) || b.count - a.count || a.first - b.first)
-        .slice(0, 5).sort((a, b) => a.first - b.first).map(station => station.name));
+    const [roadList, stationList] = [
+        [...roads.values()].map(({ name, first, count, stations, last }) => ({ name, first, rank: [count, stations, last - first] })),
+        [...stations.values()].map(({ name, first, count, codes }) => ({ name, first, rank: [Number(codes.size > 1), count] }))
+    ].map(items => {
+        const selected: typeof items = [];
+        while (items.length && selected.length < 5) {
+            items.sort((a, b) => a.rank.reduce((order, value, i) => order || b.rank[i] - value, 0)
+                || (selected.length ? Math.min(...selected.map(s => Math.abs(b.first - s.first)))
+                    - Math.min(...selected.map(s => Math.abs(a.first - s.first))) : 0)
+                || a.first - b.first);
+            selected.push(items.shift()!);
+        }
+        return list.format(selected.sort((a, b) => a.first - b.first).map(item => item.name));
+    });
     const type = category?.toLowerCase();
     const distance = route.length ? Number((route.at(-1)!.Distance - route[0].Distance).toFixed(1)) : 0;
     const duration = route.length ? Math.max(5, Math.round((route.length + 2 * distance) / 5) * 5) : 0;
     const description = `${pack?.operator ? `${pack.operator} ` : ""}Bus Service ${params.svc} is `
         + `${type ? `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}` : "a bus"} route`
         + (service?.OriginName && (service.LoopDesc || service.DestinationName)
-            ? ` linking ${service.OriginName} and ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
+            ? ` connecting ${service.OriginName} and ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
             : " in Singapore")
-        + (roadList ? `, travelling via ${roadList}` : "")
-        + (stationList ? `${roadList ? ", and" : ","} passing by ${stationList} stations` : "")
+        + (roadList ? `. It travels via ${roadList}` : "")
+        + (stationList ? `${roadList ? ", and" : ","} and passes by ${stationList} stations` : "")
         + (route.length ? `${roadList || stationList ? "," : ""} over ${route.length} stops${duration ? "," : " and"} `
             + `${distance} kilometres`
             + (duration ? `, and about ${duration} minutes` : "") : "")
@@ -487,7 +493,7 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                 </TableCell>
             </TableRow>}
         <TableRow ref={activeRef} sx={{ backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[status] }}>
-            <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
+            <TableCell align="left" sx={{ whiteSpace: "nowrap", textAlign: "left" }}>
                 <IconButton aria-label="Play video" size="small" onClick={play}>
                     <PlayCircleIcon />
                 </IconButton>

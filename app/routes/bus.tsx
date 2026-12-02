@@ -8,6 +8,7 @@ import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableRow from '@mui/material/TableRow';
+import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
@@ -26,18 +27,20 @@ export default function Buses() {
     const view = searchParams.get("view") === "package" ? "package" : "type";
     const operator = searchParams.get("operator");
     return (
-        <Container sx={{ pb: 4, textAlign: "left" }}>
+        <Container sx={{ pb: 4 }}>
             <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">Bus Services</Typography></Breadcrumbs>
-            <Box sx={{ textAlign: { xs: "center", sm: "left" }, py: 2 }}>
-                <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
-                    Bus<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
-                </Typography>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore bus services by type or package.</Typography>
-            </Box>
-            <ToggleButtonGroup value={view} size="small" exclusive onChange={(_, view) => { if (view) setSearchParams({ view }); }}>
-                <ToggleButton value="type">By Type / Number</ToggleButton>
-                <ToggleButton value="package">By Package / Operator</ToggleButton>
-            </ToggleButtonGroup>
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ alignItems: { xs: "center", sm: "flex-start", md: "center" }, justifyContent: "space-between", textAlign: { xs: "center", sm: "left" }, py: 2 }}>
+                <Box>
+                    <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
+                        Bus<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
+                    </Typography>
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>Explore bus services by type or package.</Typography>
+                </Box>
+                <ToggleButtonGroup aria-label="Group bus services by" sx={{ flexShrink: 0 }} value={view} size="small" exclusive onChange={(_, view) => { if (view) setSearchParams({ view }); }}>
+                    <ToggleButton value="type">By Type / Number</ToggleButton>
+                    <ToggleButton value="package">By Package / Operator</ToggleButton>
+                </ToggleButtonGroup>
+            </Stack>
             {view === "package" &&
                 busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
                     <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
