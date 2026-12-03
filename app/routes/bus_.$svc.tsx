@@ -45,7 +45,7 @@ import type { Route } from "./+types/bus_.$svc";
 import type { BusArrivalType, BusStopType, BusServiceType, HyperlapseType, TimecodeType, StatusType, volumeMap } from "../types";
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
-import { lineMap, occupancyMap, typeMap } from "../types";
+import { lineMap, occupancyMap, operatorMap, typeMap } from "../types";
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
@@ -112,16 +112,15 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     });
     const type = category?.toLowerCase();
     const distance = route.length ? Number((route.at(-1)!.Distance - route[0].Distance).toFixed(1)) : 0;
-    const duration = route.length ? Math.max(5, Math.round((route.length + 2 * distance) / 5) * 5) : 0;
+    const duration = route.length ? Math.max(5, Math.round((route.length + 2 * distance - 0.008 * distance ** 2) / 5) * 5) : 0;
     const part1 = `${pack?.operator ? `${pack.operator} ` : ""}Bus Service ${params.svc} is `
         + `${type ? `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}` : "a bus"} route`
         + (service?.OriginName && (service.LoopDesc || service.DestinationName)
             ? ` connecting ${service.OriginName} and ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
-            : " in Singapore") + ".";
-    const part2 = (roadList ? ` It travels via ${roadList}` : "")
-        + (stationList ? `${roadList ? ", and" : " It"} passes by ${stationList} stations` : "")
-        + (roadList || stationList ? "." : "");
-    const part3 = route.length ? ` It covers ${route.length} stops and `
+            : " in Singapore") + (route.length ? "" : ".");
+    const part2 = (roadList ? `, travelling via ${roadList}` : "")
+        + (stationList ? `${roadList ? ", and" : ","} passing by ${stationList} stations` : "");
+    const part3 = route.length ? `, covering ${route.length} stops and `
             + `${distance} kilometres`
             + (duration ? ` in about ${duration} minutes.` : ".") : "";
 
@@ -194,9 +193,10 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
 }) {
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<MapLibreMap | null>(null);
-    const { palette } = useTheme();
+    const { palette, colorSchemes } = useTheme();
     const { mode, systemMode } = useColorScheme();
     const colorMode = mode === "system" ? systemMode : mode;
+    const routeColor = operatorMap[service.Operator]?.[colorMode === "dark" ? "dark" : "light"] ?? palette.primary.main;
 
     useEffect(() => {
         if (!colorMode) return;
@@ -219,7 +219,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
 
         map.on("load", () => {
             map.addSource("route", { type: "geojson", data: collection });
-            map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#96D600", "line-width": 4 } });
+            map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": routeColor, "line-width": 4 } });
             const features = route.map((stop, index) => ({
                 type: "Feature" as const,
                 id: index,
@@ -238,7 +238,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             map.addLayer({
                 id: "stops", type: "circle", source: "stops",
                 paint: {
-                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", "#96D600"],
+                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], colorSchemes?.[colorMode]?.palette.background.paper ?? palette.background.paper, routeColor],
                     "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
                 }
             });
@@ -339,7 +339,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             mapRef.current = null;
             map.remove();
         };
-    }, [collection, route, service, timecodes, handlePlay, palette, colorMode]);
+    }, [collection, route, service, timecodes, handlePlay, palette, colorMode, colorSchemes, routeColor]);
 
     useEffect(() => {
         const map = mapRef.current;
@@ -493,7 +493,12 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                     <Typography>{currentStop.RoadName}</Typography>
                 </TableCell>
             </TableRow>}
-        <TableRow ref={activeRef} sx={{ backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[status] }}>
+        <TableRow ref={activeRef} sx={theme => ({
+            backgroundColor: { current: "secondary.light", next: "primary.light", previous: undefined, later: undefined }[status],
+            ...theme.applyStyles("dark", {
+                backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[status]
+            })
+        })}>
             <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
                 <IconButton aria-label="Play video" size="small" onClick={play}>
                     <PlayCircleIcon />
@@ -833,7 +838,7 @@ export default function Bus({
         <Container sx={{ textAlign: { xs: "center", md: "left" } }}>
             <Breadcrumbs aria-label="Breadcrumb" maxItems={3}>
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
-                <Link component={RouterLink} to="/bus" underline="hover">Bus Services</Link>
+                <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
                 <Typography color="text.primary" aria-current="page">{serviceNo}</Typography>
             </Breadcrumbs>
             <Typography component="h1" variant="h3" sx={{ my: 1, textAlign: { xs: "center", sm: "left" } }}>

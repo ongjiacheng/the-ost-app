@@ -135,11 +135,11 @@ export const occupancyMap: Record<string, string> = {
     "LSD": "High"
 };
 
-export const operatorMap: Record<string, string> = {
-    "SBST": "SBS Transit",
-    "SMRT": "SMRT Buses",
-    "TTS": "Tower Transit",
-    "GAS": "Go-Ahead"
+export const operatorMap: Record<string, { name: string, light: string, dark: string }> = {
+    "SBST": { name: "SBS Transit", light: "#792585", dark: "#B669B2" },
+    "SMRT": { name: "SMRT Buses", light: "#CB2C21", dark: "#E06F69" },
+    "TTS": { name: "Tower Transit", light: "#429450", dark: "#87CC93" },
+    "GAS": { name: "Go-Ahead", light: "#EBBB44", dark: "#F5EB80" }
 };
 
 export const typeMap: Record<string, string> = {
@@ -150,15 +150,17 @@ export const typeMap: Record<string, string> = {
 
 export type volumeMap = Record<string, Record<string, { wd: number[]; we: number[] }>>;
 
-export const lineMap: Record<string, string> = {
-    "EW": "#71CE8D",
-    "CG": "#71CE8D",
-    "NS": "#FC8061",
-    "NE": "#C461C8",
-    "CC": "#FCD452",
-    "DT": "#5BB1Fa",
-    "TE": "#B57C4A"
-};
+export const lineMap: Record<string, string> = Object.fromEntries([
+    ["EW CG", "#009645", "#71CE8D"],
+    ["NS", "#E23716", "#FC8061"],
+    ["NE", "#8600A3", "#C360C7"],
+    ["CC", "#FA9F0D", "#FCD452"],
+    ["DT", "#0070D6", "#5BB1FA"],
+    ["TE", "#C46F26", "#E49E6C"],
+    ["JR JS JE JW", "#0099AA", "#4ED2E4"],
+    ["CR CP", "#70A200", "#B8D76B"],
+    ["BP SE SW ST PE PW PT", "#5F6C5D", "#DCECDA"]
+].flatMap(([codes, light, dark]) => codes.split(" ").map(code => [code, `light-dark(${light}, ${dark})`])));
 
 export type DatamallBusRouteType = Pick<BusStopType, "BusStopCode" | "Direction" | "Distance" | "Operator" | "StopSequence"
     | "WD_FirstBus" | "WD_LastBus" | "SAT_FirstBus" | "SAT_LastBus" | "SUN_FirstBus" | "SUN_LastBus"> & { ServiceNo: string };

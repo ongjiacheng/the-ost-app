@@ -163,7 +163,7 @@ export function Layout({
 export default function Root() {
     return (
         <ThemeProvider theme={theme} defaultMode="system">
-            <CssBaseline />
+            <CssBaseline enableColorScheme />
             <Box sx={{ height: "100vh", display: "flex", flexDirection: "column" }}>
                 <Header />
                 <Container component="main" sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: { xs: 1, sm: 2 } }}>
@@ -180,7 +180,7 @@ export function ErrorBoundary() {
 
     return (
         <ThemeProvider theme={theme} defaultMode="system">
-            <CssBaseline />
+            <CssBaseline enableColorScheme />
             <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
                 <Header />
                 <Container component="main" sx={{ flexGrow: 1, py: 6, px: { xs: 1, sm: 2 } }}>

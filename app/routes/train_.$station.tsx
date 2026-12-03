@@ -37,8 +37,8 @@ export default function Train({
             <Breadcrumbs aria-label="Breadcrumb" sx={{ textAlign: "left" }}>
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
                 {mrt.some(line => line.stations.some(station => station.url === master.url))
-                    ? <Link component={RouterLink} to="/mrt" underline="hover">MRT Stations</Link>
-                    : <Link component={RouterLink} to="/lrt" underline="hover">LRT Stations</Link>}
+                    ? <Link component={RouterLink} to="/mrt" underline="hover">MRT</Link>
+                    : <Link component={RouterLink} to="/lrt" underline="hover">LRT</Link>}
                 <Typography color="text.primary" aria-current="page">{master.english}</Typography>
             </Breadcrumbs>
             <Box sx={{ py: 2, textAlign: { xs: "center", sm: "left" } }}>
