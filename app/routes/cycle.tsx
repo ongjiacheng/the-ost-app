@@ -22,7 +22,10 @@ export function meta() {
 
 export async function loader() {
     const bikethrough = await fetch("https://storage.googleapis.com/the-ost-app/bikethrough.json")
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) throw new Response("Failed to fetch park connector videos", { status: response.status });
+            return response.json();
+        })
         .catch(error => {
             console.error("Failed to fetch park connector videos", error);
             throw error;
@@ -64,9 +67,9 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
 
         return names
             .map(name => {
-                name = shared ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name;
+                name = (shared ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name).replace(/Park Connector/gi, "PC");
                 return {
-                    name: name.replace(/Park Connector/gi, "PC"),
+                    name,
                     slug: encodeURIComponent(name.toLowerCase().replaceAll(" ", "-")),
                     video
                 };

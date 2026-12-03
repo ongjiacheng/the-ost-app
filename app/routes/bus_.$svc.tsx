@@ -33,11 +33,11 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useColorScheme, useTheme } from "@mui/material/styles";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router";
 
 import type { FeatureCollection, LineString } from 'geojson';
-import { AttributionControl, FullscreenControl, GeolocateControl, type GeoJSONSource, LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import { AttributionControl, FullscreenControl, GeolocateControl, type GeoJSONSource, type MapLayerMouseEvent, LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
@@ -193,95 +193,142 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
 }) {
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<MapLibreMap | null>(null);
-    const { palette, colorSchemes } = useTheme();
+    const [map, setMap] = useState<MapLibreMap | null>(null);
+    const { palette } = useTheme();
     const { mode, systemMode } = useColorScheme();
     const colorMode = mode === "system" ? systemMode : mode;
-    const routeColor = operatorMap[service.Operator]?.[colorMode === "dark" ? "dark" : "light"] ?? palette.primary.main;
+    const highlight = useEffectEvent((map: MapLibreMap) => {
+        if (!map.getLayer("next-stop")) return;
+        map.setFilter("next-stop", ["in", ["id"], ["literal", [statuses.indexOf("current"), statuses.indexOf("next")]]]);
+        map.setPaintProperty("next-stop", "circle-color", ["case", ["==", ["id"], statuses.indexOf("current")], palette.secondary.main, palette.primary.main]);
+        const index = statuses.indexOf("next") >= 0 ? statuses.indexOf("next") : statuses.indexOf("current");
+        if (route[index]) {
+            const bounds = new LngLatBounds([route[index].Longitude, route[index].Latitude], [route[index].Longitude, route[index].Latitude]);
+            if (route[index - 1]) bounds.extend([route[index - 1].Longitude, route[index - 1].Latitude]);
+            map.fitBounds(bounds, { padding: 50, maxZoom: 15, duration: 1000 });
+        }
+    });
+
 
     useEffect(() => {
         if (!colorMode) return;
         const bounds = new LngLatBounds();
         route.forEach(stop => bounds.extend([stop.Longitude, stop.Latitude]));
         collection.features.forEach(f => f.geometry.coordinates.forEach(c => bounds.extend(c as [number, number])));
-        const map = new MapLibreMap({
+        const instance = new MapLibreMap({
             container: container.current!,
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
             bounds,
             fitBoundsOptions: { padding: 50 },
             attributionControl: false
         });
-        mapRef.current = map;
-        map.addControl(new AttributionControl({ compact: true }));
-        map.addControl(new ScaleControl(), "top-right");
-        map.addControl(new NavigationControl({ showZoom: false }), "top-right");
-        map.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
-        map.addControl(new FullscreenControl({ container: container.current! }), "top-right");
-
-        map.on("load", () => {
-            map.addSource("route", { type: "geojson", data: collection });
-            map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": routeColor, "line-width": 4 } });
-            const features = route.map((stop, index) => ({
-                type: "Feature" as const,
-                id: index,
-                properties: {
-                    start: timecodes[stop.Direction]?.find(s => s.code === stop.BusStopCode)?.time?.[route.slice(0, index + 1).filter(s => s.BusStopCode === stop.BusStopCode).length - 1] ?? 0,
-                    code: stop.BusStopCode,
-                    name: stop.BusStopName
-                },
-                geometry: { type: "Point" as const, coordinates: [stop.Longitude, stop.Latitude] }
-            }));
-            map.addSource("stops", { type: "geojson", data: { type: "FeatureCollection", features } });
-            map.addLayer({
-                id: "next-stop", type: "circle", source: "stops", filter: ["==", ["id"], -1],
-                paint: { "circle-color": palette.primary.light, "circle-radius": 9 }
-            });
-            map.addLayer({
-                id: "stops", type: "circle", source: "stops",
-                paint: {
-                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], colorSchemes?.[colorMode]?.palette.background.paper ?? palette.background.paper, routeColor],
-                    "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
-                }
-            });
-            const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8 });
-            let hoveredStop: string | number | undefined;
-            map.on("click", "stops", event => {
-                const start = event.features?.[0]?.properties?.start;
-                if (typeof start === "number") handlePlay(service.Direction, start);
-            });
-            map.on("mousemove", "stops", event => {
-                const stop = event.features?.[0];
-                if (!stop?.properties || stop.id === undefined || hoveredStop === stop.id) return;
-                if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
-                hoveredStop = stop.id;
-                map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
-                const content = document.createElement("div");
-                content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
-                content.textContent = `${stop.properties.code} ${stop.properties.name}`;
-                popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
-                map.getCanvas().style.cursor = "pointer";
-            });
-            map.on("mouseleave", "stops", () => {
-                if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
-                hoveredStop = undefined;
-                popup.remove();
-                map.getCanvas().style.cursor = "";
-            });
-            map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-            map.addLayer({
-                id: "buses", type: "circle", source: "buses",
-                paint: { "circle-color": ["get", "color"], "circle-radius": 7, "circle-stroke-width": 1, "circle-stroke-color": "#FFFFFF" }
-            });
-            map.addLayer({
-                id: "bus-types", type: "symbol", source: "buses",
-                layout: { "text-field": ["get", "type"], "text-size": 7 },
-                paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
-            });
+        mapRef.current = instance;
+        instance.addControl(new AttributionControl({ compact: true }));
+        instance.addControl(new ScaleControl(), "top-right");
+        instance.addControl(new NavigationControl({ showZoom: false }), "top-right");
+        instance.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
+        instance.addControl(new FullscreenControl({ container: container.current! }), "top-right");
+        instance.once("load", () => {
+            if (mapRef.current === instance) setMap(instance);
         });
+        return () => {
+            mapRef.current = null;
+            instance.remove();
+        };
+    }, [collection, route, colorMode]);
 
+    useEffect(() => {
+        if (!map || mapRef.current !== map || !colorMode) return;
+        const routeColor = operatorMap[service.Operator]?.[colorMode] ?? palette.primary.main;
+        map.addSource("route", { type: "geojson", data: collection });
+        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": routeColor, "line-width": 4 } });
+        const features = route.map((stop, index) => ({
+            type: "Feature" as const,
+            id: index,
+            properties: {
+                start: timecodes[stop.Direction]?.find(s => s.code === stop.BusStopCode)?.time?.[route.slice(0, index + 1).filter(s => s.BusStopCode === stop.BusStopCode).length - 1] ?? 0,
+                code: stop.BusStopCode,
+                name: stop.BusStopName
+            },
+            geometry: { type: "Point" as const, coordinates: [stop.Longitude, stop.Latitude] }
+        }));
+        map.addSource("stops", { type: "geojson", data: { type: "FeatureCollection", features } });
+        map.addLayer({
+            id: "next-stop", type: "circle", source: "stops", filter: ["==", ["id"], -1],
+            paint: { "circle-color": palette.primary.light, "circle-radius": 9 }
+        });
+        map.addLayer({
+            id: "stops", type: "circle", source: "stops",
+            paint: {
+                "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], routeColor],
+                "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+            }
+        });
+        map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map.addLayer({
+            id: "buses", type: "circle", source: "buses",
+            paint: { "circle-color": ["get", "color"], "circle-radius": 7, "circle-stroke-width": 1, "circle-stroke-color": "#FFFFFF" }
+        });
+        map.addLayer({
+            id: "bus-types", type: "symbol", source: "buses",
+            layout: { "text-field": ["get", "type"], "text-size": 7 },
+            paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
+        });
+        highlight(map);
+        return () => {
+            if (mapRef.current !== map) return;
+            ["bus-types", "buses", "stops", "next-stop", "route"].forEach(id => map.removeLayer(id));
+            ["buses", "stops", "route"].forEach(id => map.removeSource(id));
+        };
+    }, [map, collection, route, service.Operator, timecodes, palette, colorMode]);
+
+    useEffect(() => {
+        if (!map || mapRef.current !== map) return;
+        const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        let hoveredStop: string | number | undefined;
+        const click = (event: MapLayerMouseEvent) => {
+            const start = event.features?.[0]?.properties?.start;
+            if (typeof start === "number") handlePlay(service.Direction, start);
+        };
+        const mousemove = (event: MapLayerMouseEvent) => {
+            const stop = event.features?.[0];
+            if (!stop?.properties || stop.id === undefined || hoveredStop === stop.id) return;
+            if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
+            hoveredStop = stop.id;
+            map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
+            const content = document.createElement("div");
+            content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
+            content.textContent = `${stop.properties.code} ${stop.properties.name}`;
+            popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
+            map.getCanvas().style.cursor = "pointer";
+        };
+        const mouseleave = () => {
+            if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
+            hoveredStop = undefined;
+            popup.remove();
+            map.getCanvas().style.cursor = "";
+        };
+        map.on("click", "stops", click);
+        map.on("mousemove", "stops", mousemove);
+        map.on("mouseleave", "stops", mouseleave);
+        return () => {
+            popup.remove();
+            if (mapRef.current !== map) return;
+            map.off("click", "stops", click);
+            map.off("mousemove", "stops", mousemove);
+            map.off("mouseleave", "stops", mouseleave);
+            if (hoveredStop !== undefined && map.getSource("stops")) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
+            map.getCanvas().style.cursor = "";
+        };
+    }, [map, collection, route, timecodes, service, handlePlay, palette, colorMode]);
+
+    useEffect(() => {
+        if (!map || mapRef.current !== map || !route.length) return;
         let active = true;
-        (async () => {
-            await map.once("load");
-            while (active) {
+        let timer: ReturnType<typeof setTimeout>;
+        const controller = new AbortController();
+        async function refresh() {
+            try {
                 const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Singapore", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
                 const frequency = "06:30" <= time && time <= "08:30" ? "AM_Peak_Freq" : time <= "17:00" ? "AM_Offpeak_Freq" : time <= "19:00" ? "PM_Peak_Freq" : "PM_Offpeak_Freq";
                 const spacing = 0.75 * Math.min((service[frequency].match(/\d+/g)?.map(Number).reduce((sum, value, _, values) => sum + value / values.length, 0)) ?? 14, 14);
@@ -293,18 +340,18 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
                 );
 
                 const arrivals = await Promise.allSettled(sampled.map(stop =>
-                    fetch(`/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`)
+                    fetch(`/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`, { signal: controller.signal })
                         .then(response => {
                             if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
                             return response.json() as Promise<BusArrivalType>;
                         })
                         .catch(error => {
-                            console.error(`Failed to fetch bus arrivals for ${stop.BusStopCode}`, error);
+                            if (!controller.signal.aborted) console.error(`Failed to fetch bus arrivals for ${stop.BusStopCode}`, error);
                             throw error;
                         })
                 ));
 
-                if (!active) return;
+                if (!active || !map || mapRef.current !== map) return;
                 const unique: { coordinates: [number, number], color: string, type: string, sources: Set<number> }[] = [];
                 arrivals.forEach((arrival, source) => {
                     const svc = arrival.status === "fulfilled" ? arrival.value?.Services?.[0] : undefined;
@@ -330,34 +377,23 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
                         geometry: { type: "Point" as const, coordinates }
                     }))
                 });
-                await new Promise(resolve => setTimeout(resolve, 20_000));
+            } catch (error) {
+                if (active) console.error("Failed to update bus positions", error);
+            } finally {
+                if (active) timer = setTimeout(refresh, 20_000);
             }
-        })();
-
+        }
+        void refresh();
         return () => {
             active = false;
-            mapRef.current = null;
-            map.remove();
+            controller.abort();
+            clearTimeout(timer);
         };
-    }, [collection, route, service, timecodes, handlePlay, palette, colorMode, colorSchemes, routeColor]);
+    }, [map, collection, route, service, palette, colorMode]);
 
     useEffect(() => {
-        const map = mapRef.current;
-        if (!map) return;
-        const highlight = () => {
-            map.setFilter("next-stop", ["in", ["id"], ["literal", [statuses.indexOf("current"), statuses.indexOf("next")]]]);
-            map.setPaintProperty("next-stop", "circle-color", ["case", ["==", ["id"], statuses.indexOf("current")], palette.secondary.main, palette.primary.main]);
-            const index = statuses.indexOf("next") >= 0 ? statuses.indexOf("next") : statuses.indexOf("current");
-            if (route[index]) {
-                const bounds = new LngLatBounds([route[index].Longitude, route[index].Latitude], [route[index].Longitude, route[index].Latitude]);
-                if (route[index - 1]) bounds.extend([route[index - 1].Longitude, route[index - 1].Latitude]);
-                map.fitBounds(bounds, { padding: 50, maxZoom: 15, duration: 1000 });
-            }
-        };
-        if (map.getLayer("next-stop")) highlight();
-        else map.once("load", highlight);
-        return () => { map.off("load", highlight); };
-    }, [collection, route, service, statuses, timecodes, handlePlay, palette, colorMode]);
+        if (map && mapRef.current === map) highlight(map);
+    }, [map, statuses]);
 
     return (
         <Paper ref={container} sx={{ flex: { md: 1 }, minWidth: 0, width: "100%", aspectRatio: { xs: "16 / 9", md: "auto" } }} />

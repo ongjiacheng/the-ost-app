@@ -19,12 +19,10 @@ export async function loader({ params }: Route.LoaderArgs) {
     const pcns = videos.flatMap(video => {
         const names = video.title.split(" & ");
         const sharedSuffix = names.length > 1 && names[names.length - 1].endsWith(" Park Connectors");
-
-        return names
-            .map(name => ({
-                name: sharedSuffix ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name,
-                video
-            }));
+        return names.map(name => ({
+            name: (sharedSuffix ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name).replace(/Park Connector/gi, "PC"),
+            video
+        }));
     });
     const pcn = pcns.find(item => item.name.toLowerCase().replaceAll(" ", "-") === params.pcn);
     if (!pcn) {
@@ -51,7 +49,7 @@ export default function ParkConnector({ loaderData: { pcn: { name, video } } }: 
             </Box>
             <CardMedia
                 component="iframe"
-                title={video.title}
+                title={name}
                 src={`https://www.youtube.com/embed/${encodeURIComponent(video.videoId)}`}
                 sx={{ width: "100%", aspectRatio: "16 / 9", border: 0 }}
                 allowFullScreen
