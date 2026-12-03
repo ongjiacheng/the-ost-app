@@ -159,9 +159,6 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         fetchDatamall<DatamallBusServiceType>(process.env.DATAMALL_BUS_SERVICES_URL!),
     ]);
     const stopsByCode = new Map(stops.map(stop => [stop.BusStopCode, stop]));
-    const stopAbbreviations: Record<string, string> = { ...abbreviations.roads, ...abbreviations.stops };
-    const expandServiceName = (name: string) => name.split(/(\s+|[()/])/)
-        .map(word => stopAbbreviations[word] ?? word).join("");
     const files = new Map<string, BusRouteType>();
     for (const service of services) {
         if (!/^\d+[A-Za-z]?$/.test(service.ServiceNo)) continue;
@@ -170,9 +167,8 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         const file = files.get(service.ServiceNo) ?? { services: [], stops: [] };
         file.services.push({
             ...service,
-            OriginName: expandServiceName(stopsByCode.get(service.OriginCode)!.Description),
-            DestinationName: expandServiceName(stopsByCode.get(service.DestinationCode)!.Description),
-            LoopDesc: expandServiceName(service.LoopDesc),
+            OriginName: stopsByCode.get(service.OriginCode)!.Description,
+            DestinationName: stopsByCode.get(service.DestinationCode)!.Description,
         });
         files.set(service.ServiceNo, file);
     }
@@ -202,7 +198,7 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
                 Latitude: stop.Latitude,
                 Longitude: stop.Longitude,
                 Operator: route.Operator,
-                RoadName: stop.RoadName.split(/\s+/).map(word => (abbreviations.roads as Record<string, string>)[word] ?? word).join(" "),
+                RoadName: stop.RoadName.split(/\s+/).map(word => (abbreviations as Record<string, string>)[word] ?? word).join(" "),
                 SAT_FirstBus: route.SAT_FirstBus,
                 SAT_LastBus: route.SAT_LastBus,
                 ServiceNo: serviceNo,

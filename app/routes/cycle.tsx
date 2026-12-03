@@ -40,8 +40,11 @@ export default function Cycle({
     loaderData: { bikethrough, cyclingTours }
 }: Route.ComponentProps) {
     return (
-        <Container sx={{ pb: 4 }}>
-            <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">Cycle</Typography></Breadcrumbs>
+        <Container sx={{ pb: 2 }}>
+            <Breadcrumbs aria-label="Breadcrumb">
+                <Link component={RouterLink} to="/" underline="hover">Home</Link>
+                <Typography color="text.primary" aria-current="page">Cycle</Typography>
+            </Breadcrumbs>
             <Box sx={{ textAlign: { xs: "center", sm: "left" }, py: 2 }}>
                 <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
                     Cycle<DirectionsBikeIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
@@ -60,22 +63,26 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
         const shared = names.length > 1 && names[names.length - 1].endsWith(" Park Connectors");
 
         return names
-            .map(name => ({
-                name: shared ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name,
-                video
-            }));
-    }).sort((a, b) => a.name.localeCompare(b.name));
+            .map(name => {
+                name = shared ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name;
+                return {
+                    name: name.replace(/Park Connector/gi, "PC"),
+                    slug: encodeURIComponent(name.toLowerCase().replaceAll(" ", "-")),
+                    video
+                };
+            });
+    }).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 
     return (
         <Box component="section" sx={{ mt: 1, textAlign: "left" }}>
             <Typography component="h2" variant="h5" sx={{ mb: 1 }}>Park Connectors</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
-                <Table aria-label="Park connectors">
+                <Table aria-label="PCs">
                     <TableBody>
-                        {pcns.map(({ name, video }) => (
+                        {pcns.map(({ name, slug, video }) => (
                             <TableRow key={`${video.videoId}-${name}`}>
                                 <TableCell sx={{ p: 0, borderColor: "divider" }}>
-                                    <Link component={RouterLink} to={`/pc/${encodeURIComponent(name.toLowerCase().replaceAll(" ", "-"))}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, px: 2.5, py: 1.75, fontWeight: 500, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" } }}>
+                                    <Link component={RouterLink} to={`/pc/${slug}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, px: 2.5, py: 1.75, fontWeight: 500, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" } }}>
                                         {name}
                                         <ArrowForwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>

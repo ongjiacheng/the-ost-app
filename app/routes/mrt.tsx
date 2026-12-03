@@ -22,8 +22,11 @@ export function meta() {
 
 export default function MRT() {
     return (
-        <Container sx={{ pb: 4 }}>
-            <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">MRT Stations</Typography></Breadcrumbs>
+        <Container sx={{ pb: 2 }}>
+            <Breadcrumbs aria-label="Breadcrumb">
+                <Link component={RouterLink} to="/" underline="hover">Home</Link>
+                <Typography color="text.primary" aria-current="page">MRT</Typography>
+            </Breadcrumbs>
             <Box sx={{ textAlign: { xs: "center", sm: "left" }, py: 2 }}>
                 <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
                     MRT<SubwayIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
@@ -62,7 +65,7 @@ function MRTTable(props: { line: TrainStationType[] }) {
                                 </Typography>
                             </TableCell>
                             <TableCell>
-                                <Link component={RouterLink} to={`../train/${station.url}`} underline="hover">
+                                <Link component={RouterLink} to={`/train/${station.url}`} underline="hover">
                                     {station.english} {station.malay && `\n(${station.malay})`}
                                 </Link>
                             </TableCell>

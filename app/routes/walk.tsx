@@ -33,8 +33,11 @@ export default function Walk({
     loaderData: { walkingTours }
 }: Route.ComponentProps) {
     return (
-        <Container sx={{ pb: 4 }}>
-            <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">Walk</Typography></Breadcrumbs>
+        <Container sx={{ pb: 2 }}>
+            <Breadcrumbs aria-label="Breadcrumb">
+                <Link component={RouterLink} to="/" underline="hover">Home</Link>
+                <Typography color="text.primary" aria-current="page">Walk</Typography>
+            </Breadcrumbs>
             <Box sx={{ textAlign: { xs: "center", sm: "left" }, py: 2 }}>
                 <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
                     Walk<DirectionsWalkIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />

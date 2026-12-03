@@ -27,8 +27,11 @@ export default function Buses() {
     const view = searchParams.get("view") === "package" ? "package" : "type";
     const operator = searchParams.get("operator");
     return (
-        <Container sx={{ pb: 4 }}>
-            <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">Bus Services</Typography></Breadcrumbs>
+        <Container sx={{ pb: 2 }}>
+            <Breadcrumbs aria-label="Breadcrumb">
+                <Link component={RouterLink} to="/" underline="hover">Home</Link>
+                <Typography color="text.primary" aria-current="page">Bus</Typography>
+            </Breadcrumbs>
             <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ alignItems: { xs: "center", sm: "flex-start", md: "center" }, justifyContent: "space-between", textAlign: { xs: "center", sm: "left" }, py: 2 }}>
                 <Box>
                     <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
@@ -43,7 +46,7 @@ export default function Buses() {
             </Stack>
             {view === "package" &&
                 busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
-                    <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
+                    <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 1 }}>
                         <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{pack.name} Bus Package</Typography>
                         <Typography color="text.secondary" sx={{ mb: 1 }}>Operated by {pack.operator} from {pack.depot} Bus Depot</Typography>
                         <BusTable table={pack.services} />
@@ -52,7 +55,7 @@ export default function Buses() {
             }
             {view === "type" && (
                 busType.map(type => (
-                    <Box component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 3 }}>
+                    <Box component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 1 }}>
                         <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{type.name}</Typography>
                         <BusTable table={type.services} />
                     </Box>

@@ -120,10 +120,10 @@ export async function loader({ params, request }: Route.LoaderArgs) {
             : " in Singapore") + ".";
     const part2 = (roadList ? ` It travels via ${roadList}` : "")
         + (stationList ? `${roadList ? ", and" : " It"} passes by ${stationList} stations` : "")
-        + (!route.length && (roadList || stationList) ? "." : "");
-    const part3 = route.length ? `${part2 ? ", over" : " It covers"} ${route.length} stops${duration ? "," : " and"} `
+        + (roadList || stationList ? "." : "");
+    const part3 = route.length ? ` It covers ${route.length} stops and `
             + `${distance} kilometres`
-            + (duration ? `, and about ${duration} minutes.` : ".") : "";
+            + (duration ? ` in about ${duration} minutes.` : ".") : "";
 
     return {
         serviceNo: params.svc,
@@ -410,8 +410,8 @@ function BusJourney({ route, timecodes, handlePlay, statuses }: {
                         <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>#</TableCell>
                         <TableCell align="center">km</TableCell>
                         <TableCell align="center">Code</TableCell>
-                        <TableCell colSpan={2}>Name</TableCell>
-                        <TableCell>Station</TableCell>
+                        <TableCell align="left" colSpan={2}>Name</TableCell>
+                        <TableCell align="left">Station</TableCell>
                         <TableCell></TableCell>
                     </TableRow>
                 </TableHead>
@@ -494,7 +494,7 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                 </TableCell>
             </TableRow>}
         <TableRow ref={activeRef} sx={{ backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[status] }}>
-            <TableCell align="left" sx={{ whiteSpace: "nowrap", textAlign: "left" }}>
+            <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
                 <IconButton aria-label="Play video" size="small" onClick={play}>
                     <PlayCircleIcon />
                 </IconButton>
@@ -836,17 +836,10 @@ export default function Bus({
                 <Link component={RouterLink} to="/bus" underline="hover">Bus Services</Link>
                 <Typography color="text.primary" aria-current="page">{serviceNo}</Typography>
             </Breadcrumbs>
-            <Box sx={{ py: 2, textAlign: { xs: "center", sm: "left" } }}>
-                <Typography component="h1" variant="h3" sx={{ py: 0 }}>
-                    Bus Service {serviceNo}
-                </Typography>
-                <Typography component="p" sx={{ mt: 1, color: "text.secondary" }}>
-                    {part1}
-                    <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{part2}{part3}</Box>
-                    <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>{part3.replace(/^, over/, " It covers")}</Box>
-                </Typography>
-            </Box>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1, mb: 1 }}>
+            <Typography component="h1" variant="h3" sx={{ my: 1, textAlign: { xs: "center", sm: "left" } }}>
+                Bus Service {serviceNo}
+            </Typography>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1 }}>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                     {[
                         { label: category, to: `/bus?view=type#${encodeURIComponent(`type-${typeName}`)}` },
@@ -876,14 +869,19 @@ export default function Bus({
                     </Stack>
                 }
             </Stack>
-            <Box sx={{ pb: 2 }}>
+            <Typography component="p" sx={{ my: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>
+                {part1}
+                <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{part2}</Box>
+                {part3}
+            </Typography>
+            <Box sx={{ my: 1 }}>
                 <BusInfo service={service} />
             </Box>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mb: 1 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, my: 1 }}>
                 <BusMap map={map} route={route} service={service} timecodes={timecodes} handlePlay={handlePlay} statuses={statuses} />
                 {hyperlapse && <BusHyperlapses hyperlapse={hyperlapse} iframe={iframe} />}
             </Stack>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mb: 1 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, my: 1 }}>
                 <Typography component="h2" variant="h4" sx={{ display: { xs: "none", md: "block" } }}>{journey ? "Origin-Destination Volumes" : "Route Information"}</Typography>
                 <ToggleButtonGroup value={journey} size="small" exclusive onChange={(_, value) => {
                     if (typeof value === "boolean") {
@@ -895,7 +893,7 @@ export default function Bus({
                     <ToggleButton value={true}>O-D Volumes</ToggleButton>
                 </ToggleButtonGroup>
             </Stack>
-            <Box sx={{ pb: 2 }}>
+            <Box sx={{ my: 1 }}>
                 {!journey && <BusJourney route={route} service={service} timecodes={timecodes} handlePlay={handlePlay} statuses={statuses} />}
                 <Box hidden={!journey}>
                     {volume === `${serviceNo}-${direction}` && <BusVolume key={volume} route={route} />}

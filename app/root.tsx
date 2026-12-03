@@ -69,16 +69,13 @@ const theme = createTheme({
         },
         MuiTableCell: {
             styleOverrides: {
-                root: ({ theme, ownerState }) => ({
+                root: {
                     paddingTop: 6,
                     paddingBottom: 6,
                     paddingLeft: 6,
                     paddingRight: 6,
-                    whiteSpace: "pre-wrap",
-                    ...(["inherit", "left"].includes(ownerState.align ?? "inherit") && {
-                        [theme.breakpoints.down("sm")]: { textAlign: "center" }
-                    })
-                })
+                    whiteSpace: "pre-wrap"
+                }
             }
         },
         MuiTypography: {
@@ -112,13 +109,13 @@ function Header() {
                             <IconButton component={Link} to="/cycle" aria-label="Cycle" sx={{ p: 0.5 }}>
                                 <Box component="img" src={cycle} alt="Cycle" sx={{ width: 32, height: 32 }} />
                             </IconButton>
-                            <IconButton component={Link} to="/train/mrt" aria-label="MRT" sx={{ p: 0.5 }}>
+                            <IconButton component={Link} to="/mrt" aria-label="MRT" sx={{ p: 0.5 }}>
                                 <Box component="img" src={mrt} alt="MRT" sx={{ width: 32, height: 32 }} />
                             </IconButton>
                             <IconButton component={Link} to="/bus" aria-label="Bus" sx={{ p: 0.5 }}>
                                 <Box component="img" src={bus} alt="Bus" sx={{ width: 32, height: 32 }} />
                             </IconButton>
-                            <IconButton component={Link} to="/train/lrt" aria-label="LRT" sx={{ p: 0.5 }}>
+                            <IconButton component={Link} to="/lrt" aria-label="LRT" sx={{ p: 0.5 }}>
                                 <Box component="img" src={lrt} alt="LRT" sx={{ width: 32, height: 32 }} />
                             </IconButton>
                         </Box>
