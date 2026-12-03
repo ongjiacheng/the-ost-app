@@ -24,7 +24,7 @@ export async function loader({ params }: Route.LoaderArgs) {
             video
         }));
     });
-    const pcn = pcns.find(item => item.name.toLowerCase().replaceAll(" ", "-") === params.pcn);
+    const pcn = pcns.find(item => item.name.toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, "") === params.pcn);
     if (!pcn) {
         throw new Response("Park connector not found", { status: 404 });
     }

@@ -70,7 +70,7 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
                 name = (shared ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name).replace(/Park Connector/gi, "PC");
                 return {
                     name,
-                    slug: encodeURIComponent(name.toLowerCase().replaceAll(" ", "-")),
+                    slug: encodeURIComponent(name.toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, "")),
                     video
                 };
             });
