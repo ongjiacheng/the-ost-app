@@ -90,7 +90,8 @@ export type VideoType = {
     position: number,
     publishedAt: string,
     title: string,
-    videoId: string
+    videoId: string,
+    description?: string
 };
 
 export type HyperlapseType = VideoType & {
@@ -173,3 +174,41 @@ export type OpenStreetMapType =
     | { type: "node"; id: number; lon: number; lat: number }
     | { type: "way"; id: number; nodes: number[] }
     | { type: "relation"; id: number; members: { type: string; ref: number }[]; tags?: Record<string, string> };
+
+export type PCTrack = {
+    id: string;
+    title: string;
+    video_id: string;
+    routes: string[];
+    direction: {
+        bound: string;
+        start: {
+            road: string;
+            pc: string;
+            time: number;
+        };
+        end: {
+            road: string;
+            pc: string;
+            time: number;
+        };
+        next?: {
+            id: string;
+            bound: string;
+            time: number;
+        };
+        tracks: {
+            time: number;
+            latitude: number;
+            longitude: number;
+        }[];
+    }[];
+    labels: {
+        time: number;
+        text: string;
+        link: {
+            id: string;
+            time: number;
+        } | null;
+    }[];
+};

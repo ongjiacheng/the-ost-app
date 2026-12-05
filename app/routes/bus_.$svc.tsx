@@ -205,7 +205,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
         if (route[index]) {
             const bounds = new LngLatBounds([route[index].Longitude, route[index].Latitude], [route[index].Longitude, route[index].Latitude]);
             if (route[index - 1]) bounds.extend([route[index - 1].Longitude, route[index - 1].Latitude]);
-            map.fitBounds(bounds, { padding: 50, maxZoom: 15, duration: 1000 });
+            map.fitBounds(bounds, { padding: 20, maxZoom: 15, duration: 1000 });
         }
     });
 
@@ -401,12 +401,19 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
 }
 
 function BusHyperlapses({ hyperlapse, iframe }: { hyperlapse: HyperlapseType, iframe: React.RefObject<HTMLIFrameElement | null> }) {
+    const params = new URLSearchParams({
+        rel: "0",
+        playsinline: "1",
+        enablejsapi: "1",
+        mute: "1",
+        cc_load_policy: "0"
+    });
     return (
         <Card sx={{ flex: { md: 1 }, minWidth: 0, width: "100%" }}>
             <CardMedia
                 component="iframe"
                 ref={iframe}
-                src={`https://www.youtube.com/embed/${hyperlapse.videoId}?rel=0&playsinline=1&enablejsapi=1&mute=1`}
+                src={`https://www.youtube.com/embed/${encodeURIComponent(hyperlapse.videoId)}?${params}`}
                 allow="autoplay; encrypted-media"
                 sx={{ aspectRatio: "16 / 9", border: 0 }}
             />
@@ -877,7 +884,7 @@ export default function Bus({
                 <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
                 <Typography color="text.primary" aria-current="page">{serviceNo}</Typography>
             </Breadcrumbs>
-            <Typography component="h1" variant="h3" sx={{ my: 1, textAlign: { xs: "center", sm: "left" } }}>
+            <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
                 Bus Service {serviceNo}
             </Typography>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1 }}>
@@ -902,7 +909,7 @@ export default function Bus({
                         }}>
                             {services.map(s => (
                                 <ToggleButton key={s.Direction} value={s.Direction} aria-label={`Direction ${s.Direction} to ${s.DestinationName}`} style={{
-                                    border: 0, borderRadius: "50%", width: 30, height: 30, padding: 0,
+                                    border: 0, borderRadius: 20, width: 30, height: 30, padding: 0,
                                     backgroundColor: s.Direction === direction ? palette.primary.main : undefined
                                 }}>{s.Direction}</ToggleButton>
                             ))}
@@ -910,9 +917,9 @@ export default function Bus({
                     </Stack>
                 }
             </Stack>
-            <Typography component="p" sx={{ my: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>
+            <Typography component="p" sx={{ my: 1, color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>
                 {part1}
-                <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{part2}</Box>
+                <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>{part2}</Box>
                 {part3}
             </Typography>
             <Box sx={{ my: 1 }}>

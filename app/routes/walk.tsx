@@ -42,7 +42,7 @@ export default function Walk({
                 <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
                     Walk<DirectionsWalkIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                 </Typography>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>Discover walking transfers between stations.</Typography>
+                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore walking transfers between stations.</Typography>
             </Box>
             <WalkingTransfers videos={walkingTours} />
         </Container>
@@ -57,9 +57,9 @@ function WalkingTransfers({ videos }: { videos: VideoType[] }) {
                 <Table aria-label="Walking transfers">
                     <TableBody>
                         {videos.map(video => (
-                            <TableRow key={video.videoId}>
-                                <TableCell sx={{ p: 0, borderColor: "divider" }}>
-                                    <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, px: 2.5, py: 1.75, fontWeight: 500, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" } }}>
+                            <TableRow key={video.videoId} hover>
+                                <TableCell sx={{ p: 0 }}>
+                                    <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
                                         {video.title}
                                         <ArrowOutwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>

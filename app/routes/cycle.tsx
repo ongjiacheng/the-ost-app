@@ -83,9 +83,9 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
                 <Table aria-label="PCs">
                     <TableBody>
                         {pcns.map(({ name, slug, video }) => (
-                            <TableRow key={`${video.videoId}-${name}`}>
-                                <TableCell sx={{ p: 0, borderColor: "divider" }}>
-                                    <Link component={RouterLink} to={`/pc/${slug}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, px: 2.5, py: 1.75, fontWeight: 500, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" } }}>
+                            <TableRow key={`${video.videoId}-${name}`} hover>
+                                <TableCell sx={{ p: 0 }}>
+                                    <Link component={RouterLink} to={`/pc/${slug}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
                                         {name}
                                         <ArrowForwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>
@@ -107,9 +107,9 @@ function CyclingTowns({ videos }: { videos: VideoType[] }) {
                 <Table aria-label="Cycling towns">
                     <TableBody>
                         {videos.map(video => (
-                            <TableRow key={video.videoId}>
-                                <TableCell sx={{ p: 0, borderColor: "divider" }}>
-                                    <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, px: 2.5, py: 1.75, fontWeight: 500, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" } }}>
+                            <TableRow key={video.videoId} hover>
+                                <TableCell sx={{ p: 0 }}>
+                                    <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
                                         {video.title}
                                         <ArrowOutwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>
