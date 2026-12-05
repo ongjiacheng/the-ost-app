@@ -333,11 +333,9 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
         ? d.bound === selected.bound
         : d.start.time <= (navState?.t ?? NaN) && (navState?.t ?? NaN) <= d.end.time
     ) ?? track.direction[0];
-    const start = bound.start.time + 2;
-    const end = bound.end.time - 2;
     const time = selected?.key === location.key || navState?.t === undefined
-        ? start
-        : Math.min(Math.max(navState.t, start), end);
+        ? bound.start.time
+        : Math.min(Math.max(navState.t, bound.start.time), bound.end.time);
 
     const [playback, setPlayback] = useState<{ id: string; bound: string; time: number } | null>(null);
     const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
@@ -377,14 +375,14 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
     const handlePlay = useCallback((seek: number) => {
         const target = iframe.current?.contentWindow;
         if (!target) return;
-        seek = Math.min(Math.max(seek, start), end);
+        seek = Math.min(Math.max(seek, bound.start.time), bound.end.time);
         handledEnd.current = false;
         setPlayback({ id: track.id, bound: bound.bound, time: seek });
         const send = (func: string, args: unknown[] = []) =>
             target.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
         send("seekTo", [seek, true]);
         send("playVideo");
-    }, [track.id, bound.bound, start, end]);
+    }, [track.id, bound.bound, bound.start.time, bound.end.time]);
 
     useEffect(() => {
         const listen = window.setInterval(() => iframe.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "https://www.youtube.com"), 1000);
@@ -395,11 +393,11 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
             if (type !== "infoDelivery" || typeof time !== "number" || !Number.isFinite(time)) return;
             const send = (func: string, args: unknown[] = []) =>
                 iframe.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
-            setPlayback({ id: track.id, bound: bound.bound, time: Math.min(Math.max(time, start), end) });
-            if (time < start) {
-                send("seekTo", [start, true]);
-            } else if (time >= end) {
-                if (time > end + 1) send("seekTo", [end, true]);
+            setPlayback({ id: track.id, bound: bound.bound, time: Math.min(Math.max(time, bound.start.time), bound.end.time) });
+            if (time < bound.start.time) {
+                send("seekTo", [bound.start.time, true]);
+            } else if (time >= bound.end.time) {
+                if (time > bound.end.time) send("seekTo", [bound.end.time, true]);
                 send("pauseVideo");
                 if (!handledEnd.current && bound.next) {
                     handledEnd.current = true;
@@ -414,7 +412,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
             window.clearInterval(listen);
             window.removeEventListener("message", onMessage);
         };
-    }, [track.id, bound, start, end, navigate]);
+    }, [track.id, bound, navigate]);
 
     return (
         <Container sx={{ textAlign: { xs: "center", md: "left" } }}>
@@ -441,7 +439,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                         <ToggleButtonGroup aria-label="Direction" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={bound.bound} size="small" exclusive onChange={(_, value) => {
                             if (value) {
                                 setSelected({ key: location.key, bound: value });
-                                handlePlay(track.direction.find(d => d.bound === value)!.start.time + 1);
+                                handlePlay(track.direction.find(d => d.bound === value)!.start.time);
                             }
                         }}>
                             {track.direction.map(d => (
