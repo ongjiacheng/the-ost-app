@@ -240,8 +240,9 @@ function ParkConnectorVideo({ title, videoId, start, autoplay, iframe }: {
         rel: "0",
         playsinline: "1",
         enablejsapi: "1",
+        mute: "1",
         start: String(start),
-        ...(autoplay ? { autoplay: "1", mute: "1" } : {})
+        ...(autoplay ? { autoplay: "1" } : {})
     });
     return (
         <Card sx={{ flex: { md: 1 }, minWidth: 0, width: "100%" }}>
@@ -340,7 +341,9 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
     const [playback, setPlayback] = useState<{ id: string; bound: string; time: number } | null>(null);
     const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
     const labels = useMemo(() => {
-        const visible = track.labels.filter(l => bound.start.time <= l.time && l.time <= bound.end.time);
+        const visible = track.labels
+            .filter(l => bound.start.time <= l.time && l.time <= bound.end.time)
+            .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
         return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b).map(time => ({
             time,
             entries: visible.filter(l => l.time === time).sort((a, b) => a.text.localeCompare(b.text))
