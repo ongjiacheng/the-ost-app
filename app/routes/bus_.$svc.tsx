@@ -37,7 +37,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { Link as RouterLink } from "react-router";
 
 import type { FeatureCollection, LineString } from 'geojson';
-import { AttributionControl, FullscreenControl, GeolocateControl, type GeoJSONSource, type MapLayerMouseEvent, LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import * as maplibre from "maplibre-gl";
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
@@ -181,7 +181,7 @@ function BusInfo({ service }: { service: BusServiceType }) {
     );
 }
 
-setWorkerUrl(workerUrl);
+maplibre.setWorkerUrl(workerUrl);
 
 function BusMap({ map: collection, route, service, timecodes, handlePlay, statuses }: {
     map: FeatureCollection<LineString>,
@@ -192,18 +192,18 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
     statuses: StatusType[]
 }) {
     const container = useRef<HTMLDivElement>(null);
-    const mapRef = useRef<MapLibreMap | null>(null);
-    const [map, setMap] = useState<MapLibreMap | null>(null);
+    const mapRef = useRef<maplibre.Map | null>(null);
+    const [map, setMap] = useState<maplibre.Map | null>(null);
     const { palette } = useTheme();
     const { mode, systemMode } = useColorScheme();
     const colorMode = mode === "system" ? systemMode : mode;
-    const highlight = useEffectEvent((map: MapLibreMap) => {
+    const highlight = useEffectEvent((map: maplibre.Map) => {
         if (!map.getLayer("next-stop")) return;
         map.setFilter("next-stop", ["in", ["id"], ["literal", [statuses.indexOf("current"), statuses.indexOf("next")]]]);
         map.setPaintProperty("next-stop", "circle-color", ["case", ["==", ["id"], statuses.indexOf("current")], palette.secondary.main, palette.primary.main]);
         const index = statuses.indexOf("next") >= 0 ? statuses.indexOf("next") : statuses.indexOf("current");
         if (route[index]) {
-            const bounds = new LngLatBounds([route[index].Longitude, route[index].Latitude], [route[index].Longitude, route[index].Latitude]);
+            const bounds = new maplibre.LngLatBounds([route[index].Longitude, route[index].Latitude], [route[index].Longitude, route[index].Latitude]);
             if (route[index - 1]) bounds.extend([route[index - 1].Longitude, route[index - 1].Latitude]);
             map.fitBounds(bounds, { padding: 20, maxZoom: 15, duration: 1000 });
         }
@@ -212,10 +212,10 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
 
     useEffect(() => {
         if (!colorMode) return;
-        const bounds = new LngLatBounds();
+        const bounds = new maplibre.LngLatBounds();
         route.forEach(stop => bounds.extend([stop.Longitude, stop.Latitude]));
         collection.features.forEach(f => f.geometry.coordinates.forEach(c => bounds.extend(c as [number, number])));
-        const instance = new MapLibreMap({
+        const instance = new maplibre.Map({
             container: container.current!,
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
             bounds,
@@ -223,11 +223,11 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             attributionControl: false
         });
         mapRef.current = instance;
-        instance.addControl(new AttributionControl({ compact: true }));
-        instance.addControl(new ScaleControl(), "top-right");
-        instance.addControl(new NavigationControl({ showZoom: false }), "top-right");
-        instance.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
-        instance.addControl(new FullscreenControl({ container: container.current! }), "top-right");
+        instance.addControl(new maplibre.AttributionControl({ compact: true }));
+        instance.addControl(new maplibre.ScaleControl(), "top-right");
+        instance.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
+        instance.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
+        instance.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
         instance.once("load", () => {
             if (mapRef.current === instance) setMap(instance);
         });
@@ -284,13 +284,13 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
 
     useEffect(() => {
         if (!map || mapRef.current !== map) return;
-        const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
         let hoveredStop: string | number | undefined;
-        const click = (event: MapLayerMouseEvent) => {
+        const click = (event: maplibre.MapLayerMouseEvent) => {
             const start = event.features?.[0]?.properties?.start;
             if (typeof start === "number") handlePlay(service.Direction, start);
         };
-        const mousemove = (event: MapLayerMouseEvent) => {
+        const mousemove = (event: maplibre.MapLayerMouseEvent) => {
             const stop = event.features?.[0];
             if (!stop?.properties || stop.id === undefined || hoveredStop === stop.id) return;
             if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
@@ -369,7 +369,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
                     });
                 });
 
-                (map.getSource("buses") as GeoJSONSource).setData({
+                (map.getSource("buses") as maplibre.GeoJSONSource).setData({
                     type: "FeatureCollection",
                     features: unique.map(({ coordinates, color, type }) => ({
                         type: "Feature" as const,

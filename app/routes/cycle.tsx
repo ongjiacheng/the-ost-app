@@ -9,12 +9,20 @@ import Paper from "@mui/material/Paper";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, useNavigate } from "react-router";
+import { useEffect, useRef } from "react";
+import { useColorScheme, useTheme } from "@mui/material/styles";
+import * as maplibre from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import type { Route } from "./+types/cycle";
 import type { VideoType } from "../types";
+
+maplibre.setWorkerUrl(workerUrl);
 
 export function meta() {
     return [{ title: "Cycle | One Stop Transport" }];
@@ -60,6 +68,94 @@ export default function Cycle({
     )
 }
 
+function CycleMap() {
+    const container = useRef<HTMLDivElement>(null);
+    const navigate = useNavigate();
+    const { palette } = useTheme();
+    const { mode, systemMode } = useColorScheme();
+    const colorMode = mode === "system" ? systemMode : mode;
+
+    useEffect(() => {
+        if (!colorMode) return;
+        const map = new maplibre.Map({
+            container: container.current!,
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
+            bounds: [[103.6, 1.22], [104.03, 1.48]],
+            fitBoundsOptions: { padding: 20 },
+            attributionControl: false
+        });
+        map.addControl(new maplibre.AttributionControl({ compact: true }));
+        map.addControl(new maplibre.ScaleControl(), "top-right");
+        map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
+        map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
+        map.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
+        const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        map.once("load", () => {
+            const routeColor = palette.primary.main;
+            map.addSource("network", { type: "geojson", data: "https://storage.googleapis.com/download/storage/v1/b/the-ost-app/o/bikethrough.geojson?alt=media" });
+            map.addLayer({
+                id: "network-lines", type: "line", source: "network",
+                paint: { "line-color": routeColor, "line-width": 4 }
+            });
+            map.addLayer({
+                id: "network-hover", type: "line", source: "network",
+                filter: ["==", ["get", "id"], ""],
+                paint: { "line-color": routeColor, "line-width": 5 }
+            });
+            map.addLayer({
+                id: "network-hit-area", type: "line", source: "network",
+                paint: { "line-width": 10, "line-opacity": 0 }
+            });
+
+            const clearHover = () => {
+                map.setFilter("network-hover", ["==", ["get", "id"], ""]);
+                popup.remove();
+                map.getCanvas().style.cursor = "";
+            };
+            const move = (event: maplibre.MapLayerMouseEvent) => {
+                const properties = event.features?.[0]?.properties;
+                if (typeof properties?.id !== "string") {
+                    clearHover();
+                    return;
+                }
+                map.setFilter("network-hover", ["==", ["get", "id"], properties.id]);
+                const content = document.createElement("div");
+                content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
+                content.textContent = properties.title;
+                popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
+                map.getCanvas().style.cursor = "pointer";
+            };
+            const click = (event: maplibre.MapLayerMouseEvent) => {
+                const properties = event.features?.[0]?.properties;
+                if (typeof properties?.id !== "string") return;
+                navigate(`/pc/${encodeURIComponent(properties.id)}`, {
+                    state: {
+                        position: [event.lngLat.lng, event.lngLat.lat],
+                        bound: properties.bound,
+                        autoplay: true
+                    }
+                });
+            };
+            map.on("mousemove", "network-hit-area", move);
+            map.on("mouseleave", "network-hit-area", clearHover);
+            map.on("click", "network-hit-area", click);
+        });
+        return () => {
+            popup.remove();
+            map.remove();
+        };
+    }, [colorMode, palette.primary.main, navigate]);
+
+    return (
+        <Paper
+            ref={container}
+            role="region"
+            aria-label="Park connector network map"
+            sx={{ minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3 }}
+        />
+    );
+}
+
 function ParkConnectors({ videos }: { videos: VideoType[] }) {
     const pcns = videos.flatMap(video => {
         const names = video.title.split(" & ");
@@ -78,8 +174,9 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
 
     return (
         <Box component="section" sx={{ mt: 1, textAlign: "left" }}>
+            <CycleMap />
             <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Park Connectors</Typography>
-            <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
+            <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Park connectors" sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", mb: 1, bgcolor: "action.hover" }}>
                 <Table aria-label="PCs">
                     <TableBody>
                         {pcns.map(({ name, slug, video }) => (
@@ -94,7 +191,7 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
                         ))}
                     </TableBody>
                 </Table>
-            </Paper>
+            </TableContainer>
         </Box>
     )
 }

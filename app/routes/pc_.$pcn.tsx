@@ -24,7 +24,7 @@ import { useColorScheme, useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 
-import { AttributionControl, FullscreenControl, GeolocateControl, type MapLayerMouseEvent, LngLat, LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl } from "maplibre-gl";
+import * as maplibre from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
@@ -74,36 +74,37 @@ export async function loader({ params }: Route.LoaderArgs) {
     const connections = list.format([...new Set(fetched.map(([, pc]) => pc.title))].filter(t => t !== first?.start.pc && t !== first?.end.pc).slice(0, 5));
     const part2 = connections ? `, linking to ${connections}` : "";
     const distance = (first?.tracks ?? []).reduce((sum, p, i, arr) =>
-        i ? sum + new LngLat(arr[i - 1].longitude, arr[i - 1].latitude).distanceTo(new LngLat(p.longitude, p.latitude)) / 1000 : 0, 0);
+        i ? sum + new maplibre.LngLat(arr[i - 1].longitude, arr[i - 1].latitude).distanceTo(new maplibre.LngLat(p.longitude, p.latitude)) / 1000 : 0, 0);
     const part3 = distance > 0 ? `, covering ${distance.toFixed(1)} kilometres.` : ".";
 
     return { track, linked, part1, part2, part3, description: part1 + part2 + part3 };
 }
 
-setWorkerUrl(workerUrl);
+maplibre.setWorkerUrl(workerUrl);
 
-function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex }: {
+function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
+    id: string,
     tracks: PCTrack["direction"][number]["tracks"],
     linked: [number, number][][],
     handlePlay: (start: number) => void,
     currentIndex: number
 }) {
     const container = useRef<HTMLDivElement>(null);
-    const mapRef = useRef<MapLibreMap | null>(null);
-    const [map, setMap] = useState<MapLibreMap | null>(null);
+    const mapRef = useRef<maplibre.Map | null>(null);
+    const [map, setMap] = useState<maplibre.Map | null>(null);
     const { palette } = useTheme();
     const { mode, systemMode } = useColorScheme();
     const colorMode = mode === "system" ? systemMode : mode;
-    const highlight = useEffectEvent((map: MapLibreMap) => {
+    const highlight = useEffectEvent((map: maplibre.Map) => {
         if (!map.getLayer("current-point")) return;
         map.setFilter("current-point", ["==", ["id"], currentIndex]);
     });
 
     useEffect(() => {
         if (!colorMode || !tracks.length) return;
-        const bounds = new LngLatBounds();
+        const bounds = new maplibre.LngLatBounds();
         tracks.forEach(point => bounds.extend([point.longitude, point.latitude]));
-        const instance = new MapLibreMap({
+        const instance = new maplibre.Map({
             container: container.current!,
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
             bounds,
@@ -111,11 +112,11 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex }: {
             attributionControl: false
         });
         mapRef.current = instance;
-        instance.addControl(new AttributionControl({ compact: true }));
-        instance.addControl(new ScaleControl(), "top-right");
-        instance.addControl(new NavigationControl({ showZoom: false }), "top-right");
-        instance.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
-        instance.addControl(new FullscreenControl({ container: container.current! }), "top-right");
+        instance.addControl(new maplibre.AttributionControl({ compact: true }));
+        instance.addControl(new maplibre.ScaleControl(), "top-right");
+        instance.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
+        instance.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
+        instance.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
         instance.once("load", () => {
             if (mapRef.current === instance) setMap(instance);
         });
@@ -128,6 +129,16 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex }: {
     useEffect(() => {
         if (!map || mapRef.current !== map || !colorMode) return;
         const routeColor = palette.primary.main;
+        map.addSource("network", {
+            type: "geojson",
+            data: "https://storage.googleapis.com/download/storage/v1/b/the-ost-app/o/bikethrough.geojson?alt=media"
+        });
+        map.addLayer({
+            id: "network", type: "line", source: "network",
+            filter: ["!=", ["get", "id"], id],
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": routeColor, "line-width": 3, "line-opacity": 0.1 }
+        });
         map.addSource("linked", {
             type: "geojson",
             data: {
@@ -151,7 +162,7 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex }: {
                 }
             }
         });
-        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": routeColor, "line-width": 4 } });
+        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": routeColor, "line-width": 5 } });
         const features = tracks.map((point, index) => ({
             type: "Feature" as const,
             id: index,
@@ -174,20 +185,20 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex }: {
         highlight(map);
         return () => {
             if (mapRef.current !== map) return;
-            ["points", "current-point", "route", "linked"].forEach(id => map.removeLayer(id));
-            ["points", "route", "linked"].forEach(id => map.removeSource(id));
+            ["points", "current-point", "route", "linked", "network"].forEach(id => map.removeLayer(id));
+            ["points", "route", "linked", "network"].forEach(id => map.removeSource(id));
         };
-    }, [map, tracks, linked, palette, colorMode]);
+    }, [map, tracks, linked, palette, colorMode, id]);
 
     useEffect(() => {
         if (!map || mapRef.current !== map) return;
-        const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
         let hoveredPoint: string | number | undefined;
-        const click = (event: MapLayerMouseEvent) => {
+        const click = (event: maplibre.MapLayerMouseEvent) => {
             const time = event.features?.[0]?.properties?.time;
             if (typeof time === "number") handlePlay(time);
         };
-        const mousemove = (event: MapLayerMouseEvent) => {
+        const mousemove = (event: maplibre.MapLayerMouseEvent) => {
             const point = event.features?.[0];
             if (!point?.properties || point.id === undefined || hoveredPoint === point.id) return;
             if (hoveredPoint !== undefined) map.setFeatureState({ source: "points", id: hoveredPoint }, { hover: false });
@@ -305,7 +316,7 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
                                 {row.entries.map(entry => (
                                     <Box key={entry.text}>
                                         {entry.link ? (
-                                            <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ t: entry.link.time, a: true }} underline="hover">
+                                            <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ time: entry.link.time, autoplay: true }} underline="hover">
                                                 {entry.text}
                                             </Link>
                                         ) : entry.text}
@@ -325,18 +336,30 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
     const { palette } = useTheme();
     const location = useLocation();
     const navigate = useNavigate();
-    const navState = location.state as { t?: number; a?: boolean } | null;
+    const navState = location.state as { time?: number; autoplay?: boolean; position?: [number, number]; bound?: string } | null;
     const iframe = useRef<HTMLIFrameElement>(null);
     const handledEnd = useRef(false);
     const [selected, setSelected] = useState<{ key: string; bound: string } | null>(null);
 
-    const bound = track.direction.find(d => selected?.key === location.key
-        ? d.bound === selected.bound
-        : d.start.time <= (navState?.t ?? NaN) && (navState?.t ?? NaN) <= d.end.time
-    ) ?? track.direction[0];
-    const time = selected?.key === location.key || navState?.t === undefined
-        ? bound.start.time
-        : Math.min(Math.max(navState.t, bound.start.time), bound.end.time);
+    const bound = track.direction.find(d => {
+        if (selected?.key === location.key) return d.bound === selected.bound;
+        else if (navState?.bound) return d.bound === navState.bound;
+        return navState?.time !== undefined && d.start.time <= navState.time && navState.time <= d.end.time;
+    }) ?? track.direction[0];
+    const time = useMemo(() => {
+        if (selected?.key === location.key) return bound.start.time;
+        else if (navState?.time !== undefined) return Math.min(Math.max(navState.time, bound.start.time), bound.end.time);
+        else if (navState?.position && bound.tracks.length) {
+            const clicked = new maplibre.LngLat(...navState.position);
+            return Math.min(Math.max(bound.tracks.reduce((best, point) =>
+                clicked.distanceTo(new maplibre.LngLat(point.longitude, point.latitude)) <
+                clicked.distanceTo(new maplibre.LngLat(best.longitude, best.latitude))
+                    ? point
+                    : best
+            ).time, bound.start.time), bound.end.time);
+        }
+        return bound.start.time;
+    }, [bound, navState, selected, location.key]);
 
     const [playback, setPlayback] = useState<{ id: string; bound: string; time: number } | null>(null);
     const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
@@ -405,7 +428,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                 if (!handledEnd.current && bound.next) {
                     handledEnd.current = true;
                     navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
-                        state: { t: bound.next.time, a: true }
+                        state: { time: bound.next.time, autoplay: true }
                     });
                 }
             }
@@ -463,10 +486,11 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, my: 1 }}>
                 {bound.tracks.length > 0 && (
                     <ParkConnectorMap
+                        id={track.id}
                         tracks={bound.tracks}
                         linked={linkedTracks}
                         handlePlay={handlePlay}
-                        currentIndex={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), -1)}
+                        currentIndex={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), 0)}
                     />
                 )}
                 <ParkConnectorVideo
@@ -474,7 +498,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                     title={track.title}
                     videoId={track.video_id}
                     start={time}
-                    autoplay={Boolean(navState?.a) && selected?.key !== location.key}
+                    autoplay={Boolean(navState?.autoplay) && selected?.key !== location.key}
                     iframe={iframe}
                 />
             </Stack>
