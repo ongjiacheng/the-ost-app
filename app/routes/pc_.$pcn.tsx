@@ -434,6 +434,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                 if (!handledEnd.current && bound.next) {
                     handledEnd.current = true;
                     navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
+                        preventScrollReset: true,
                         state: { bound: bound.next.bound, time: bound.next.time, autoplay: true }
                     });
                 }
