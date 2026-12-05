@@ -240,9 +240,10 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
     );
 }
 
-function ParkConnectorVideo({ title, videoId, start, autoplay, iframe }: {
+function ParkConnectorVideo({ title, videoId, publishedAt, start, autoplay, iframe }: {
     title: string,
     videoId: string,
+    publishedAt?: string,
     start: number,
     autoplay: boolean,
     iframe: React.RefObject<HTMLIFrameElement | null>
@@ -266,6 +267,11 @@ function ParkConnectorVideo({ title, videoId, start, autoplay, iframe }: {
                 sx={{ aspectRatio: "16 / 9", border: 0 }}
                 allowFullScreen
             />
+            {publishedAt && (
+                <Box sx={{ bgcolor: "action.selected", color: "text.secondary", textAlign: "center", p: 0.5 }}>
+                    Updated {new Date(publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                </Box>
+            )}
         </Card>
     );
 }
@@ -428,7 +434,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                 if (!handledEnd.current && bound.next) {
                     handledEnd.current = true;
                     navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
-                        state: { time: bound.next.time, autoplay: true }
+                        state: { bound: bound.next.bound, time: bound.next.time, autoplay: true }
                     });
                 }
             }
