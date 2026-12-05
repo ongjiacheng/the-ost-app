@@ -241,7 +241,7 @@ function ParkConnectorVideo({ title, videoId, start, autoplay, iframe }: {
         playsinline: "1",
         enablejsapi: "1",
         start: String(start),
-        ...(autoplay ? { autoplay: "1" } : {})
+        ...(autoplay ? { autoplay: "1", mute: "1" } : {})
     });
     return (
         <Card sx={{ flex: { md: 1 }, minWidth: 0, width: "100%" }}>
@@ -304,7 +304,7 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
                                 {row.entries.map(entry => (
                                     <Box key={entry.text}>
                                         {entry.link ? (
-                                            <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ t: entry.link.time }} underline="hover">
+                                            <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ t: entry.link.time, a: true }} underline="hover">
                                                 {entry.text}
                                             </Link>
                                         ) : entry.text}
@@ -324,16 +324,14 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
     const { palette } = useTheme();
     const location = useLocation();
     const navigate = useNavigate();
-    const navState = location.state as { b?: string; t?: number; a?: boolean } | null;
+    const navState = location.state as { t?: number; a?: boolean } | null;
     const iframe = useRef<HTMLIFrameElement>(null);
     const handledEnd = useRef(false);
     const [selected, setSelected] = useState<{ key: string; bound: string } | null>(null);
 
     const bound = track.direction.find(d => selected?.key === location.key
         ? d.bound === selected.bound
-        : navState?.b
-            ? d.bound === navState.b
-            : d.start.time <= (navState?.t ?? NaN) && (navState?.t ?? NaN) <= d.end.time
+        : d.start.time <= (navState?.t ?? NaN) && (navState?.t ?? NaN) <= d.end.time
     ) ?? track.direction[0];
     const start = bound.start.time + 2;
     const end = bound.end.time - 2;
@@ -353,8 +351,8 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
     const linkedTracks = useMemo(() => {
         const lines = new Set<[number, number][]>();
         if (bound.next) {
-            const nextDir = linked[bound.next.id]?.find(d => d.bound === bound.next!.bound);
-            if (nextDir) lines.add(nextDir.coordinates);
+            const direction = linked[bound.next.id]?.find(d => d.start <= bound.next!.time && bound.next!.time <= d.end) ?? linked[bound.next.id]?.[0];
+            if (direction) lines.add(direction.coordinates);
         }
         labels.forEach(row => row.entries.forEach(entry => {
             if (!entry.link) return;
@@ -406,7 +404,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                 if (!handledEnd.current && bound.next) {
                     handledEnd.current = true;
                     navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
-                        state: { b: bound.next.bound, t: bound.next.time, a: true }
+                        state: { t: bound.next.time, a: true }
                     });
                 }
             }
@@ -458,6 +456,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
             </Stack>
             <Typography component="p" sx={{ my: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>
                 {part1}
+                <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>.</Box>
                 <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{part2}{part3}</Box>
             </Typography>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, my: 1 }}>
