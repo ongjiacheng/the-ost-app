@@ -78,7 +78,7 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
 
     return (
         <Box component="section" sx={{ mt: 1, textAlign: "left" }}>
-            <Typography component="h2" variant="h5" sx={{ mb: 1 }}>Park Connectors</Typography>
+            <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Park Connectors</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
                 <Table aria-label="PCs">
                     <TableBody>
@@ -102,7 +102,7 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
 function CyclingTowns({ videos }: { videos: VideoType[] }) {
     return (
         <Box component="section" sx={{ mt: 3, textAlign: "left" }}>
-            <Typography component="h2" variant="h5" sx={{ mb: 1 }}>Cycling Towns</Typography>
+            <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Cycling Towns</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
                 <Table aria-label="Cycling towns">
                     <TableBody>

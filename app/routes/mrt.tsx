@@ -35,7 +35,7 @@ export default function MRT() {
             </Box>
             {stations.map(line => (
                 <Box component="section" key={line.line} sx={{ mt: 1, mb: 3, textAlign: "left" }}>
-                    <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{line.line}</Typography>
+                    <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>{line.line}</Typography>
                     <MRTTable line={line.stations} />
                 </Box>
             ))

@@ -52,7 +52,7 @@ export default function Walk({
 function WalkingTransfers({ videos }: { videos: VideoType[] }) {
     return (
         <Box component="section" sx={{ mt: 1, textAlign: "left" }}>
-            <Typography component="h2" variant="h5" sx={{ mb: 1 }}>Walking Transfers</Typography>
+            <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Walking Transfers</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
                 <Table aria-label="Walking transfers">
                     <TableBody>
