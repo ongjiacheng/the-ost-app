@@ -283,8 +283,8 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
                 <TableHead>
                     <TableRow>
                         <TableCell></TableCell>
-                        <TableCell align="center">Time</TableCell>
-                        <TableCell align="left">Label</TableCell>
+                        <TableCell align="center">Timestamp</TableCell>
+                        <TableCell align="left">Connections</TableCell>
                     </TableRow>
                 </TableHead>
                 <TableBody>
