@@ -196,7 +196,15 @@ export type PCTrack = {
     id: string;
     title: string;
     video_id: string;
-    routes: string[];
+    routes: {
+        names: string[];
+        sections: {
+            bound: string;
+            start: number;
+            end: number;
+            names: string[];
+        }[];
+    };
     direction: {
         bound: string;
         start: {
@@ -216,8 +224,7 @@ export type PCTrack = {
         };
         tracks: {
             time: number;
-            latitude: number;
-            longitude: number;
+            coordinate: [number, number];
         }[];
     }[];
     labels: {

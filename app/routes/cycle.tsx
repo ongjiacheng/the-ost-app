@@ -12,7 +12,7 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { Link as RouterLink, useNavigate } from "react-router";
+import { Link as RouterLink, useLoaderData, useNavigate } from "react-router";
 import { useEffect, useRef } from "react";
 import { useColorScheme, useTheme } from "@mui/material/styles";
 import * as maplibre from "maplibre-gl";
@@ -21,6 +21,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import type { Route } from "./+types/cycle";
 import type { VideoType } from "../types";
+import type { FeatureCollection } from "geojson";
+import { parkConnectorMap } from "../types";
 
 maplibre.setWorkerUrl(workerUrl);
 
@@ -44,7 +46,11 @@ export async function loader() {
             console.error("Failed to fetch cycling tours", error);
             throw error;
         }) as VideoType[];
-    return { bikethrough, cyclingTours };
+    const network = await fetch("https://storage.googleapis.com/the-ost-app/bikethrough.geojson").then(response => {
+        if (!response.ok) throw new Response("Failed to fetch park connector map", { status: response.status });
+        return response.json() as Promise<FeatureCollection>;
+    });
+    return { bikethrough, cyclingTours, network };
 }
 
 export default function Cycle({
@@ -69,6 +75,7 @@ export default function Cycle({
 }
 
 function CycleMap() {
+    const { network } = useLoaderData<typeof loader>();
     const container = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
     const { palette } = useTheme();
@@ -89,23 +96,47 @@ function CycleMap() {
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
         map.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
+        const colors = Object.fromEntries(Object.entries(parkConnectorMap).map(([name, colors]) => [name, colors[colorMode === "dark" ? "dark" : "light"]]));
+        const loops = Object.entries(colors).filter(([name]) => name.endsWith(" Loop"));
+        const legend = document.createElement("details");
+        map.addControl({
+            onAdd() {
+                legend.className = "maplibregl-ctrl maplibregl-ctrl-group loop-legend";
+                legend.setAttribute("aria-label", "Park connector loops legend");
+                legend.open = map.getContainer().clientWidth >= 600;
+                legend.innerHTML = "<summary>Park Connectors</summary><ul>" + loops
+                    .map(([name, color]) => `<li><span aria-hidden="true" style="background:${color}"></span>${name}</li>`)
+                    .join("") + "</ul>";
+                legend.onwheel = event => event.stopPropagation();
+                return legend;
+            },
+            onRemove() { legend.remove(); }
+        }, "top-left");
         const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        const content = document.createElement("div");
+        content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
         map.once("load", () => {
-            const routeColor = palette.primary.main;
-            map.addSource("network", { type: "geojson", data: "https://storage.googleapis.com/download/storage/v1/b/the-ost-app/o/bikethrough.geojson?alt=media" });
-            map.addLayer({
-                id: "network-lines", type: "line", source: "network",
-                paint: { "line-color": routeColor, "line-width": 4 }
-            });
-            map.addLayer({
-                id: "network-hover", type: "line", source: "network",
-                filter: ["==", ["get", "id"], ""],
-                paint: { "line-color": routeColor, "line-width": 5 }
-            });
-            map.addLayer({
-                id: "network-hit-area", type: "line", source: "network",
-                paint: { "line-width": 10, "line-opacity": 0 }
-            });
+            const color: maplibre.ExpressionSpecification = [
+                "match", ["get", "id"],
+                ["singapore-river-promenade", "gardens-by-the-bay"], colors["Southern Ridges Loop"],
+                "marina-promenade", colors["Central Urban Loop"],
+                loops.reduceRight<maplibre.ExpressionSpecification>(
+                    (fallback, [name, color]) => [
+                        "case", ["in", name, ["coalesce", ["get", "routes"], ["literal", []]]], color, fallback
+                    ],
+                    ["literal", palette.primary.main]
+                )
+            ];
+            map.addSource("network", { type: "geojson", data: network });
+            for (const [id, width] of [["network-lines", 4], ["network-hover", 5], ["network-hit-area", 10]] as const) {
+                const layer: maplibre.LineLayerSpecification = {
+                    id, type: "line", source: "network",
+                    layout: { "line-cap": "round", "line-join": "round" },
+                    paint: { "line-color": color, "line-width": width, "line-opacity": id === "network-hit-area" ? 0 : 1 }
+                };
+                if (id === "network-hover") layer.filter = ["==", ["get", "id"], ""];
+                map.addLayer(layer);
+            }
 
             const clearHover = () => {
                 map.setFilter("network-hover", ["==", ["get", "id"], ""]);
@@ -119,8 +150,6 @@ function CycleMap() {
                     return;
                 }
                 map.setFilter("network-hover", ["==", ["get", "id"], properties.id]);
-                const content = document.createElement("div");
-                content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
                 content.textContent = properties.title;
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
                 map.getCanvas().style.cursor = "pointer";
@@ -144,14 +173,22 @@ function CycleMap() {
             popup.remove();
             map.remove();
         };
-    }, [colorMode, palette.primary.main, navigate]);
+    }, [colorMode, palette.primary.main, navigate, network]);
 
     return (
         <Paper
             ref={container}
             role="region"
             aria-label="Park connector network map"
-            sx={{ minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3 }}
+            sx={{
+                minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3,
+                "& .maplibregl-ctrl-top-left": { maxWidth: "calc(100% - 10px)", maxHeight: "calc(100% - 10px)", overflowY: "auto", overscrollBehavior: "contain" },
+                "& .loop-legend": { p: 1, bgcolor: "background.paper", color: "text.primary", textAlign: "left", fontSize: 12 },
+                "& .loop-legend summary": { cursor: "pointer", fontWeight: 600 },
+                "& .loop-legend ul": { listStyle: "none", p: 0, m: "6px 0 0" },
+                "& .loop-legend li": { display: "flex", alignItems: "center", gap: 1, py: 0.25 },
+                "& .loop-legend li span": { width: 20, height: 4, borderRadius: 1, flexShrink: 0 }
+            }}
         />
     );
 }

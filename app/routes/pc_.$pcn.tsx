@@ -22,7 +22,7 @@ import Typography from "@mui/material/Typography";
 import { useColorScheme, useTheme } from "@mui/material/styles";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Link as RouterLink, useLocation, useNavigate } from "react-router";
+import { Link as RouterLink, useLoaderData, useLocation, useNavigate } from "react-router";
 
 import * as maplibre from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -30,6 +30,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import type { Route } from "./+types/pc_.$pcn";
 import type { PCTrack, StatusType } from "../types";
+import type { FeatureCollection } from "geojson";
+import { parkConnectorMap } from "../types";
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
@@ -57,27 +59,31 @@ export async function loader({ params }: Route.LoaderArgs) {
             return pc ? [id, pc] as const : null;
         })
     )).filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
-    const linked: Record<string, { bound: string; start: number; end: number; coordinates: [number, number][] }[]> = Object.fromEntries(
+    const linked = Object.fromEntries(
         fetched.map(([id, pc]) => [id, pc.direction.map(d => ({
             bound: d.bound,
             start: d.start.time,
             end: d.end.time,
-            coordinates: d.tracks.map(p => [p.longitude, p.latitude] as [number, number])
+            coordinates: d.tracks.map(p => p.coordinate)
         }))])
     );
 
     const list = new Intl.ListFormat("en");
     const first = track.direction[0];
     const part1 = `${track.title} is a park connector`
-        + (track.routes.length ? ` along the ${list.format(track.routes)}` : "")
+        + (track.routes.names.length ? ` along the ${list.format(track.routes.names)}` : "")
         + (first ? ` connecting ${first.start.pc || first.start.road} and ${first.end.pc || first.end.road}` : "");
     const connections = list.format([...new Set(fetched.map(([, pc]) => pc.title))].filter(t => t !== first?.start.pc && t !== first?.end.pc).slice(0, 5));
     const part2 = connections ? `, linking to ${connections}` : "";
     const distance = (first?.tracks ?? []).reduce((sum, p, i, arr) =>
-        i ? sum + new maplibre.LngLat(arr[i - 1].longitude, arr[i - 1].latitude).distanceTo(new maplibre.LngLat(p.longitude, p.latitude)) / 1000 : 0, 0);
+        i ? sum + new maplibre.LngLat(...arr[i - 1].coordinate).distanceTo(new maplibre.LngLat(...p.coordinate)) / 1000 : 0, 0);
     const part3 = distance > 0 ? `, covering ${distance.toFixed(1)} kilometres.` : ".";
 
-    return { track, linked, part1, part2, part3, description: part1 + part2 + part3 };
+    const network = await fetch("https://storage.googleapis.com/the-ost-app/bikethrough.geojson").then(response => {
+        if (!response.ok) throw new Response("Failed to fetch park connector map", { status: response.status });
+        return response.json() as Promise<FeatureCollection>;
+    });
+    return { track, linked, part1, part2, part3, description: part1 + part2 + part3, network };
 }
 
 maplibre.setWorkerUrl(workerUrl);
@@ -85,10 +91,11 @@ maplibre.setWorkerUrl(workerUrl);
 function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
     id: string,
     tracks: PCTrack["direction"][number]["tracks"],
-    linked: [number, number][][],
+    linked: { coordinates: [number, number][] }[],
     handlePlay: (start: number) => void,
     currentIndex: number
 }) {
+    const { network } = useLoaderData<typeof loader>();
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibre.Map | null>(null);
     const [map, setMap] = useState<maplibre.Map | null>(null);
@@ -103,7 +110,7 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
     useEffect(() => {
         if (!colorMode || !tracks.length) return;
         const bounds = new maplibre.LngLatBounds();
-        tracks.forEach(point => bounds.extend([point.longitude, point.latitude]));
+        tracks.forEach(point => bounds.extend(point.coordinate));
         const instance = new maplibre.Map({
             container: container.current!,
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
@@ -128,29 +135,29 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
 
     useEffect(() => {
         if (!map || mapRef.current !== map || !colorMode) return;
-        const routeColor = palette.primary.main;
+        const color = palette.primary.main;
         map.addSource("network", {
             type: "geojson",
-            data: "https://storage.googleapis.com/download/storage/v1/b/the-ost-app/o/bikethrough.geojson?alt=media"
+            data: network
         });
         map.addLayer({
             id: "network", type: "line", source: "network",
             filter: ["!=", ["get", "id"], id],
             layout: { "line-cap": "round", "line-join": "round" },
-            paint: { "line-color": routeColor, "line-width": 3, "line-opacity": 0.1 }
+            paint: { "line-color": color, "line-width": 3, "line-opacity": 0.1 }
         });
         map.addSource("linked", {
             type: "geojson",
             data: {
                 type: "FeatureCollection",
-                features: linked.map(coordinates => ({
+                features: linked.map(({ coordinates }) => ({
                     type: "Feature" as const,
                     properties: {},
                     geometry: { type: "LineString" as const, coordinates }
                 }))
             }
         });
-        map.addLayer({ id: "linked", type: "line", source: "linked", paint: { "line-color": routeColor, "line-width": 4, "line-opacity": 0.25 } });
+        map.addLayer({ id: "linked", type: "line", source: "linked", paint: { "line-color": palette.primary.main, "line-width": 4, "line-opacity": 0.25 } });
         map.addSource("route", {
             type: "geojson",
             data: {
@@ -158,16 +165,16 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
                 properties: {},
                 geometry: {
                     type: "LineString",
-                    coordinates: tracks.map(point => [point.longitude, point.latitude])
+                    coordinates: tracks.map(point => point.coordinate)
                 }
             }
         });
-        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": routeColor, "line-width": 5 } });
+        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": palette.primary.main, "line-width": 5 } });
         const features = tracks.map((point, index) => ({
             type: "Feature" as const,
             id: index,
             properties: { time: point.time },
-            geometry: { type: "Point" as const, coordinates: [point.longitude, point.latitude] }
+            geometry: { type: "Point" as const, coordinates: point.coordinate }
         }));
         map.addSource("points", { type: "geojson", data: { type: "FeatureCollection", features } });
         map.addLayer({
@@ -188,7 +195,7 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
             ["points", "current-point", "route", "linked", "network"].forEach(id => map.removeLayer(id));
             ["points", "route", "linked", "network"].forEach(id => map.removeSource(id));
         };
-    }, [map, tracks, linked, palette, colorMode, id]);
+    }, [map, tracks, linked, palette, colorMode, id, network]);
 
     useEffect(() => {
         if (!map || mapRef.current !== map) return;
@@ -358,8 +365,8 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
         else if (navState?.position && bound.tracks.length) {
             const clicked = new maplibre.LngLat(...navState.position);
             return Math.min(Math.max(bound.tracks.reduce((best, point) =>
-                clicked.distanceTo(new maplibre.LngLat(point.longitude, point.latitude)) <
-                clicked.distanceTo(new maplibre.LngLat(best.longitude, best.latitude))
+                clicked.distanceTo(new maplibre.LngLat(...point.coordinate)) <
+                clicked.distanceTo(new maplibre.LngLat(...best.coordinate))
                     ? point
                     : best
             ).time, bound.start.time), bound.end.time);
@@ -379,15 +386,15 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
         }));
     }, [track.labels, bound]);
     const linkedTracks = useMemo(() => {
-        const lines = new Set<[number, number][]>();
+        const lines = new Set<(typeof linked)[string][number]>();
         if (bound.next) {
             const direction = linked[bound.next.id]?.find(d => d.start <= bound.next!.time && bound.next!.time <= d.end) ?? linked[bound.next.id]?.[0];
-            if (direction) lines.add(direction.coordinates);
+            if (direction) lines.add(direction);
         }
         labels.forEach(row => row.entries.forEach(entry => {
             if (!entry.link) return;
             const dir = linked[entry.link.id]?.find(d => d.start <= entry.link!.time && entry.link!.time <= d.end);
-            if (dir) lines.add(dir.coordinates);
+            if (dir) lines.add(dir);
         }));
         return [...lines];
     }, [bound, labels, linked]);
@@ -457,12 +464,16 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
             </Typography>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1 }}>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    {track.routes.map(route => (
-                        <Chip
-                            key={route}
-                            label={route}
-                            sx={{ borderRadius: 1, fontSize: "1rem" }}
-                        />
+                    {track.routes.names.map(route => (
+                        <Chip key={route} label={route} sx={theme => ({
+                            borderRadius: 1, fontSize: "1rem",
+                            bgcolor: parkConnectorMap[route]?.light ?? theme.palette.primary.main,
+                            color: theme.palette.common.white,
+                            ...theme.applyStyles("dark", {
+                                bgcolor: parkConnectorMap[route]?.dark ?? theme.palette.primary.main,
+                                color: theme.palette.common.black
+                            })
+                        })} />
                     ))}
                 </Stack>
                 {track.direction.length > 1 && (
