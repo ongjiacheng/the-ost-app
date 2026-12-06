@@ -103,7 +103,7 @@ function CycleMap() {
                 legend.className = "maplibregl-ctrl maplibregl-ctrl-group route-legend";
                 legend.setAttribute("aria-label", "Park connector routes legend");
                 legend.open = map.getContainer().clientWidth >= 600;
-                legend.innerHTML = "<summary>Park Connectors</summary><ul>" + Object.entries({ ...colors, "Other park connectors": palette.primary.main })
+                legend.innerHTML = "<summary>Park Connectors</summary><ul>" + Object.entries(colors)
                     .map(([name, color]) => `<li><span aria-hidden="true" style="background:${color}"></span>${name}</li>`)
                     .join("") + "</ul>";
                 legend.onwheel = event => event.stopPropagation();
