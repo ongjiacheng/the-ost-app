@@ -22,7 +22,6 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Route } from "./+types/cycle";
 import type { VideoType } from "../types";
 import type { FeatureCollection } from "geojson";
-import { parkConnectorMap } from "../types";
 
 maplibre.setWorkerUrl(workerUrl);
 
@@ -96,37 +95,16 @@ function CycleMap() {
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
         map.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
-        const colors = Object.fromEntries(Object.entries(parkConnectorMap).map(([name, colors]) => [name, colors[colorMode === "dark" ? "dark" : "light"]]));
-        const legend = document.createElement("details");
-        map.addControl({
-            onAdd() {
-                legend.className = "maplibregl-ctrl maplibregl-ctrl-group route-legend";
-                legend.setAttribute("aria-label", "Park connector routes legend");
-                legend.open = map.getContainer().clientWidth >= 600;
-                legend.innerHTML = "<summary>Park Connectors</summary><ul>" + Object.entries(colors)
-                    .map(([name, color]) => `<li><span aria-hidden="true" style="background:${color}"></span>${name}</li>`)
-                    .join("") + "</ul>";
-                legend.onwheel = event => event.stopPropagation();
-                return legend;
-            },
-            onRemove() { legend.remove(); }
-        }, "top-left");
         const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
         const content = document.createElement("div");
         content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
         map.once("load", () => {
-            const color = Object.entries(colors).reduceRight<maplibre.ExpressionSpecification>(
-                (fallback, [name, color]) => [
-                    "case", ["in", name, ["coalesce", ["get", "routes"], ["literal", []]]], color, fallback
-                ],
-                ["literal", palette.primary.main]
-            );
             map.addSource("network", { type: "geojson", data: network });
             for (const [id, width] of [["network-lines", 4], ["network-hover", 5], ["network-hit-area", 10]] as const) {
                 const layer: maplibre.LineLayerSpecification = {
                     id, type: "line", source: "network",
                     layout: { "line-cap": "round", "line-join": "round" },
-                    paint: { "line-color": color, "line-width": width, "line-opacity": id === "network-hit-area" ? 0 : 1 }
+                    paint: { "line-color": palette.primary.main, "line-width": width, "line-opacity": id === "network-hit-area" ? 0 : 1 }
                 };
                 if (id === "network-hover") layer.filter = ["==", ["get", "id"], ""];
                 map.addLayer(layer);
@@ -175,13 +153,7 @@ function CycleMap() {
             role="region"
             aria-label="Park connector network map"
             sx={{
-                minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3,
-                "& .maplibregl-ctrl-top-left": { maxWidth: "calc(100% - 10px)", maxHeight: "calc(100% - 10px)", overflowY: "auto", overscrollBehavior: "contain" },
-                "& .route-legend": { p: 1, bgcolor: "background.paper", color: "text.primary", textAlign: "left", fontSize: 12 },
-                "& .route-legend summary": { cursor: "pointer", fontWeight: 600 },
-                "& .route-legend ul": { listStyle: "none", p: 0, m: "6px 0 0" },
-                "& .route-legend li": { display: "flex", alignItems: "center", gap: 1, py: 0.25 },
-                "& .route-legend li span": { width: 20, height: 4, borderRadius: 1, flexShrink: 0 }
+                minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3
             }}
         />
     );
