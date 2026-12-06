@@ -3660,6 +3660,18 @@
         "StnExit":"B"
     },
     {
+        "BusStopCode":"85019",
+        "StnCode":"TE31",
+        "StnName":"Sungei Bedok",
+        "StnExit":"2"
+    },
+    {
+        "BusStopCode":"85021",
+        "StnCode":"TE31",
+        "StnName":"Sungei Bedok",
+        "StnExit":"2"
+    },
+    {
         "BusStopCode":"85091",
         "StnCode":"EW4 CG",
         "StnName":"Tanah Merah",
@@ -3798,6 +3810,42 @@
         "StnExit":"3"
     },
     {
+        "BusStopCode":"94051",
+        "StnCode":"TE30",
+        "StnName":"Bedok South",
+        "StnExit":"5"
+    },
+    {
+        "BusStopCode":"94059",
+        "StnCode":"TE30",
+        "StnName":"Bedok South",
+        "StnExit":"4"
+    },
+    {
+        "BusStopCode":"94061",
+        "StnCode":"TE30",
+        "StnName":"Bedok South",
+        "StnExit":"1"
+    },
+    {
+        "BusStopCode":"94069",
+        "StnCode":"TE30",
+        "StnName":"Bedok South",
+        "StnExit":"1"
+    },
+    {
+        "BusStopCode":"94071",
+        "StnCode":"TE31",
+        "StnName":"Sungei Bedok",
+        "StnExit":"2"
+    },
+    {
+        "BusStopCode":"94079",
+        "StnCode":"TE31",
+        "StnName":"Sungei Bedok",
+        "StnExit":"1"
+    },
+    {
         "BusStopCode":"94101",
         "StnCode":"TE29",
         "StnName":"Bayshore",
@@ -3807,6 +3855,18 @@
         "BusStopCode":"94109",
         "StnCode":"TE29",
         "StnName":"Bayshore",
+        "StnExit":"3"
+    },
+    {
+        "BusStopCode":"94111",
+        "StnCode":"TE30",
+        "StnName":"Bedok South",
+        "StnExit":"3"
+    },
+    {
+        "BusStopCode":"94119",
+        "StnCode":"TE30",
+        "StnName":"Bedok South",
         "StnExit":"3"
     },
     {
