@@ -97,14 +97,13 @@ function CycleMap() {
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
         map.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
         const colors = Object.fromEntries(Object.entries(parkConnectorMap).map(([name, colors]) => [name, colors[colorMode === "dark" ? "dark" : "light"]]));
-        const loops = Object.entries(colors).filter(([name]) => name.endsWith(" Loop"));
         const legend = document.createElement("details");
         map.addControl({
             onAdd() {
-                legend.className = "maplibregl-ctrl maplibregl-ctrl-group loop-legend";
-                legend.setAttribute("aria-label", "Park connector loops legend");
+                legend.className = "maplibregl-ctrl maplibregl-ctrl-group route-legend";
+                legend.setAttribute("aria-label", "Park connector routes legend");
                 legend.open = map.getContainer().clientWidth >= 600;
-                legend.innerHTML = "<summary>Park Connectors</summary><ul>" + loops
+                legend.innerHTML = "<summary>Park Connectors</summary><ul>" + Object.entries({ ...colors, "Other park connectors": palette.primary.main })
                     .map(([name, color]) => `<li><span aria-hidden="true" style="background:${color}"></span>${name}</li>`)
                     .join("") + "</ul>";
                 legend.onwheel = event => event.stopPropagation();
@@ -116,17 +115,12 @@ function CycleMap() {
         const content = document.createElement("div");
         content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
         map.once("load", () => {
-            const color: maplibre.ExpressionSpecification = [
-                "match", ["get", "id"],
-                ["singapore-river-promenade", "gardens-by-the-bay"], colors["Southern Ridges Loop"],
-                "marina-promenade", colors["Central Urban Loop"],
-                loops.reduceRight<maplibre.ExpressionSpecification>(
-                    (fallback, [name, color]) => [
-                        "case", ["in", name, ["coalesce", ["get", "routes"], ["literal", []]]], color, fallback
-                    ],
-                    ["literal", palette.primary.main]
-                )
-            ];
+            const color = Object.entries(colors).reduceRight<maplibre.ExpressionSpecification>(
+                (fallback, [name, color]) => [
+                    "case", ["in", name, ["coalesce", ["get", "routes"], ["literal", []]]], color, fallback
+                ],
+                ["literal", palette.primary.main]
+            );
             map.addSource("network", { type: "geojson", data: network });
             for (const [id, width] of [["network-lines", 4], ["network-hover", 5], ["network-hit-area", 10]] as const) {
                 const layer: maplibre.LineLayerSpecification = {
@@ -183,11 +177,11 @@ function CycleMap() {
             sx={{
                 minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3,
                 "& .maplibregl-ctrl-top-left": { maxWidth: "calc(100% - 10px)", maxHeight: "calc(100% - 10px)", overflowY: "auto", overscrollBehavior: "contain" },
-                "& .loop-legend": { p: 1, bgcolor: "background.paper", color: "text.primary", textAlign: "left", fontSize: 12 },
-                "& .loop-legend summary": { cursor: "pointer", fontWeight: 600 },
-                "& .loop-legend ul": { listStyle: "none", p: 0, m: "6px 0 0" },
-                "& .loop-legend li": { display: "flex", alignItems: "center", gap: 1, py: 0.25 },
-                "& .loop-legend li span": { width: 20, height: 4, borderRadius: 1, flexShrink: 0 }
+                "& .route-legend": { p: 1, bgcolor: "background.paper", color: "text.primary", textAlign: "left", fontSize: 12 },
+                "& .route-legend summary": { cursor: "pointer", fontWeight: 600 },
+                "& .route-legend ul": { listStyle: "none", p: 0, m: "6px 0 0" },
+                "& .route-legend li": { display: "flex", alignItems: "center", gap: 1, py: 0.25 },
+                "& .route-legend li span": { width: 20, height: 4, borderRadius: 1, flexShrink: 0 }
             }}
         />
     );
