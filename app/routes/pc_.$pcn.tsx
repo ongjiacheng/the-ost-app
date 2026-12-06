@@ -394,8 +394,8 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
 
     const nextIndex = labels.findIndex((label, index) => index === labels.length - 1 || current < label.time + 3);
     const statuses: StatusType[] = labels.map((label, index) =>
-        index < labels.length - 1 && current >= label.time + 3 ? "previous"
-            : current >= label.time - 2 ? "current"
+        index < labels.length - 1 && current >= label.time + 4 ? "previous"
+            : current >= label.time ? "current"
                 : index === nextIndex ? "next"
                     : "later"
     );
