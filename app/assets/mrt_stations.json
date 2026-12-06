@@ -1052,6 +1052,20 @@
         "tamil": "எக்ஸ்போ",
         "code": "DT35",
         "url": "expo"
+      },
+      {
+        "english": "Xilin",
+        "chinese": "锡林",
+        "tamil": "ஸீலின்",
+        "code": "DT36",
+        "url": "xilin"
+      },
+      {
+        "english": "Sungei Bedok",
+        "chinese": "双溪勿洛",
+        "tamil": "சுங்கை பிடோக்",
+        "code": "DT37",
+        "url": "sungei-bedok"
       }
     ]
   },
@@ -1247,6 +1261,20 @@
         "tamil": "பேஷோர்",
         "code": "TE29",
         "url": "bayshore"
+      },
+      {
+        "english": "Bedok South",
+        "chinese": "双溪勿洛",
+        "tamil": "சுங்கை பிடோக்",
+        "code": "TE30",
+        "url": "bedok-south"
+      },
+      {
+        "english": "Sungei Bedok",
+        "chinese": "双溪勿洛",
+        "tamil": "சுங்கை பிடோக்",
+        "code": "TE31",
+        "url": "sungei-bedok"
       }
     ]
   }
