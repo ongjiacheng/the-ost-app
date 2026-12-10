@@ -35,7 +35,7 @@ import { parkConnectorMap } from "../types";
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
-        { title: `${loaderData.track.title} | One Stop Transport` },
+        { title: `${loaderData.track.title.replace(/\bPC\b/g, "Park Connector")} | One Stop Transport` },
         { name: "description", content: loaderData.description }
     ];
 }
@@ -468,10 +468,10 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                         <Chip key={route} label={route} sx={theme => ({
                             borderRadius: 1, fontSize: "1rem",
                             bgcolor: parkConnectorMap[route]?.light ?? theme.palette.primary.main,
-                            color: theme.palette.common.white,
+                            color: theme.palette.common.black,
                             ...theme.applyStyles("dark", {
                                 bgcolor: parkConnectorMap[route]?.dark ?? theme.palette.primary.main,
-                                color: theme.palette.common.black
+                                color: theme.palette.common.white
                             })
                         })} />
                     ))}

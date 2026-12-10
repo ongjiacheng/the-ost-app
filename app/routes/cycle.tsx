@@ -97,34 +97,52 @@ function CycleMap() {
         map.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
         const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
         const content = document.createElement("div");
-        content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
+        content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line;text-align:center";
         map.once("load", () => {
             map.addSource("network", { type: "geojson", data: network });
             for (const [id, width] of [["network-lines", 4], ["network-hover", 5], ["network-hit-area", 10]] as const) {
                 const layer: maplibre.LineLayerSpecification = {
                     id, type: "line", source: "network",
                     layout: { "line-cap": "round", "line-join": "round" },
-                    paint: { "line-color": palette.primary.main, "line-width": width, "line-opacity": id === "network-hit-area" ? 0 : 1 }
+                    paint: {
+                        "line-color": palette.primary.main,
+                        "line-width": width,
+                        "line-offset": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 0, 12, -1, 18, -8],
+                        "line-opacity": id === "network-hit-area" ? 0 : 1
+                    }
                 };
                 if (id === "network-hover") layer.filter = ["==", ["get", "id"], ""];
                 map.addLayer(layer);
             }
+            map.addImage("network-arrow", {
+                width: 7, height: 7,
+                data: new Uint8Array([...["...#...", "....#..", ".....#.", "#######", ".....#.", "....#..", "...#..."].join("")].flatMap(pixel => [255, 255, 255, pixel === "#" ? 255 : 0]))
+            });
+            map.addLayer({
+                id: "network-arrows", type: "symbol", source: "network",
+                layout: {
+                    "symbol-placement": "line",
+                    "symbol-spacing": 160,
+                    "icon-image": "network-arrow",
+                    "icon-offset": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, ["literal", [0, 0]], 12, ["literal", [0, -1]], 18, ["literal", [0, -8]]],
+                    "icon-keep-upright": false,
+                    "icon-ignore-placement": true
+                },
+                paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0, 22, 1] }
+            });
 
-            const clearHover = () => {
+            const mousemove = (event: maplibre.MapLayerMouseEvent) => {
+                const properties = event.features?.[0]?.properties;
+                if (typeof properties?.id !== "string") return;
+                map.setFilter("network-hover", ["==", ["get", "id"], properties.id]);
+                content.textContent = `${properties.title} (${properties.bound})`;
+                popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
+                map.getCanvas().style.cursor = "pointer";
+            };
+            const mouseleave = () => {
                 map.setFilter("network-hover", ["==", ["get", "id"], ""]);
                 popup.remove();
                 map.getCanvas().style.cursor = "";
-            };
-            const move = (event: maplibre.MapLayerMouseEvent) => {
-                const properties = event.features?.[0]?.properties;
-                if (typeof properties?.id !== "string") {
-                    clearHover();
-                    return;
-                }
-                map.setFilter("network-hover", ["==", ["get", "id"], properties.id]);
-                content.textContent = properties.title;
-                popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
-                map.getCanvas().style.cursor = "pointer";
             };
             const click = (event: maplibre.MapLayerMouseEvent) => {
                 const properties = event.features?.[0]?.properties;
@@ -137,8 +155,8 @@ function CycleMap() {
                     }
                 });
             };
-            map.on("mousemove", "network-hit-area", move);
-            map.on("mouseleave", "network-hit-area", clearHover);
+            map.on("mousemove", "network-hit-area", mousemove);
+            map.on("mouseleave", "network-hit-area", mouseleave);
             map.on("click", "network-hit-area", click);
         });
         return () => {
@@ -209,7 +227,8 @@ function CyclingTowns({ videos }: { videos: VideoType[] }) {
                         {videos.map(video => (
                             <TableRow key={video.videoId} hover>
                                 <TableCell sx={{ p: 0 }}>
-                                    <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
+                                    <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
+                                        underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
                                         {video.title}
                                         <ArrowOutwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>
