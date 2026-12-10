@@ -5,16 +5,14 @@ import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import { Link as RouterLink } from "react-router";
 
-import mrt from "../assets/mrt_stations.json";
-import lrt from "../assets/lrt_stations.json";
+import stations from "../assets/stations.json";
 
 import { lineMap } from "../types";
 import type { TrainStationType } from "../types";
 import type { Route } from "./+types/train_.$station";
 
 export async function loader({ params }: Route.LoaderArgs) {
-    const match = mrt
-        .concat(lrt)
+    const match = stations
         .flatMap(line => line.stations)
         .filter(station => station.url === params.station) as TrainStationType[];
     const master = {
@@ -36,7 +34,7 @@ export default function Train({
         <Container>
             <Breadcrumbs aria-label="Breadcrumb" sx={{ textAlign: "left" }}>
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
-                {mrt.some(line => line.stations.some(station => station.url === master.url))
+                {stations.some(line => line.line.endsWith(" MRT Line") && line.stations.some(station => station.url === master.url))
                     ? <Link component={RouterLink} to="/mrt" underline="hover">MRT</Link>
                     : <Link component={RouterLink} to="/lrt" underline="hover">LRT</Link>}
                 <Typography color="text.primary" aria-current="page">{master.english}</Typography>

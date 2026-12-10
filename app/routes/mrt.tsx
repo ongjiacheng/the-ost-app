@@ -12,7 +12,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from "react-router";
 
-import stations from "../assets/mrt_stations.json";
+import stations from "../assets/stations.json";
 import type { TrainStationType } from "../types";
 import { lineMap } from "../types";
 
@@ -33,7 +33,7 @@ export default function MRT() {
                 </Typography>
                 <Typography color="text.secondary" sx={{ mt: 1 }}>Explore MRT stations by line.</Typography>
             </Box>
-            {stations.map(line => (
+            {stations.filter(line => line.line.endsWith(" MRT Line")).map(line => (
                 <Box component="section" key={line.line} sx={{ mt: 1, mb: 3, textAlign: "left" }}>
                     <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>{line.line}</Typography>
                     <MRTTable line={line.stations} />
