@@ -31,7 +31,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Route } from "./+types/pc_.$pcn";
 import type { PCTrack, StatusType } from "../types";
 import type { FeatureCollection } from "geojson";
-import { parkConnectorMap } from "../types";
+import { lineMap, parkConnectorMap } from "../types";
+import trainStations from "../assets/stations.json";
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
@@ -326,9 +327,15 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
                             </TableCell>
                             <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>{`${Math.floor(row.time / 60)}:${String(Math.floor(row.time) % 60).padStart(2, "0")}`}</TableCell>
                             <TableCell align="left">
-                                {row.entries.map(entry => (
+                                {row.entries.map(entry => ({ ...entry, station: trainStations.flatMap(line => line.stations).find(station => station.code.split(/\s+/).some(code => entry.text.split(/\W+/).includes(code))) })).map(entry => (
                                     <Box key={entry.text}>
-                                        {entry.link ? (
+                                        {entry.station ? (
+                                            <Link component={RouterLink} to={`/station/${entry.station.english.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
+                                                {entry.text.split(/\b([A-Z]{1,3}\d+|STC|PTC|CG)\b/g).map((text, index) => (
+                                                    <Box component="span" key={index} sx={{ color: lineMap[text.slice(0, 2)] ? `light-dark(${lineMap[text.slice(0, 2)].light}, ${lineMap[text.slice(0, 2)].dark})` : "inherit" }}>{text}</Box>
+                                                ))}
+                                            </Link>
+                                        ) : entry.link ? (
                                             <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ time: entry.link.time, autoplay: true }} underline="hover">
                                                 {entry.text}
                                             </Link>
@@ -366,7 +373,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
             const clicked = new maplibre.LngLat(...navState.position);
             return Math.min(Math.max(bound.tracks.reduce((best, point) =>
                 clicked.distanceTo(new maplibre.LngLat(...point.coordinate)) <
-                clicked.distanceTo(new maplibre.LngLat(...best.coordinate))
+                    clicked.distanceTo(new maplibre.LngLat(...best.coordinate))
                     ? point
                     : best
             ).time, bound.start.time), bound.end.time);

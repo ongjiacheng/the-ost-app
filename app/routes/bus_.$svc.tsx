@@ -144,8 +144,8 @@ export async function loader({ params }: Route.LoaderArgs) {
     const part2 = (roadList ? `, travelling via ${roadList}` : "")
         + (stationList ? `${roadList ? ", and" : ","} passing by ${stationList} stations` : "");
     const part3 = route.length ? `, covering ${route.length} stops and `
-            + `${distance} kilometres`
-            + (duration ? ` in about ${duration} minutes.` : ".") : "";
+        + `${distance} kilometres`
+        + (duration ? ` in about ${duration} minutes.` : ".") : "";
 
     return {
         serviceNo: params.svc,
@@ -581,11 +581,13 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             <TableCell align="left">
                 {currentStop.StnCode?.map((codes, i, a) => (
                     <Box key={i}>
-                        {codes.split(" ").map((code, j) =>
-                            <Typography component="span" key={j} variant="body2" sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
-                                {code}{" "}
-                            </Typography>
-                        )}
+                        <Link component={RouterLink} to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
+                            {codes.split(" ").map((code, j) => (
+                                <Box component="span" key={j} sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
+                                    {code}
+                                </Box>
+                            ))}
+                        </Link>
                         {i < a.length - 1 && "\n"}
                     </Box>
                 ))}
@@ -643,12 +645,14 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                 <Typography sx={{ mb: 1 }}>Nearby Stations</Typography>
                 {stop.StnCode.map((codes, i, a) => (
                     <Box key={i}>
-                        {codes.split(" ").map((code, j) =>
-                            <Typography component="span" key={j} variant="body2" sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
-                                {code}{" "}
-                            </Typography>
-                        )}
-                        {`${stop.StnName[i]} Exit ${stop.StnExit[i]}`}
+                        <Link component={RouterLink} to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
+                            {codes.split(" ").map((code, j) => (
+                                <Box component="span" key={j} sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
+                                    {code}{" "}
+                                </Box>
+                            ))}
+                            {`${stop.StnName[i]} Exit ${stop.StnExit[i]}`}
+                        </Link>
                         {i < a.length - 1 && "\n"}
                     </Box>
                 ))}
