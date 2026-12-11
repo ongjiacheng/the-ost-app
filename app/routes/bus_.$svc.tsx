@@ -42,7 +42,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
 import type { Route } from "./+types/bus_.$svc";
-import type { BusArrivalType, BusStopType, BusServiceType, HyperlapseType, TimecodeType, StatusType, volumeMap } from "../types";
+import type { BusArrivalType, BusRouteType, BusStopType, BusServiceType, HyperlapseType, TimecodeType, StatusType, volumeMap } from "../types";
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
 import { lineMap, occupancyMap, operatorMap, typeMap } from "../types";
@@ -54,19 +54,42 @@ export function meta({ loaderData }: Route.MetaArgs) {
     ];
 }
 
-export async function loader({ params, request }: Route.LoaderArgs) {
-    const busParams = new URLSearchParams({ ServiceNo: params.svc })
-    const [routes, services, hyperlapses, maps, timecodes] = await Promise.all(
-        ["bus-route", "bus-service", "hyperlapse", "bus-map", "bus-timecodes"].map(api =>
-            fetch(new URL(`/api/${api}?${busParams}`, request.url)).then(async response => {
-                if (!response.ok) throw new Response(await response.text(), { status: response.status });
+export async function loader({ params }: Route.LoaderArgs) {
+    const serviceNo = params.svc;
+    const storageUrl = "https://storage.googleapis.com/the-ost-app";
+    const [bus, hyperlapses, maps, timecodes] = await Promise.all([
+        fetch(`${storageUrl}/bus/${serviceNo}.json`)
+            .then(async (response): Promise<BusRouteType> => {
+                if (response.status === 404) return { stops: [], services: [] };
+                if (!response.ok) throw new Response("Failed to fetch bus service.", { status: 502 });
                 return response.json();
-            }).catch(error => {
-                console.error(`Failed to fetch ${api} for ${params.svc}`, error);
-                throw error;
             })
-        )
-    ) as [BusStopType[], BusServiceType[], HyperlapseType[], FeatureCollection<LineString>, Partial<Record<number, TimecodeType[]>>];
+            .catch(error => {
+                console.error(`Failed to fetch bus service for ${serviceNo}`, error);
+                throw error;
+            }),
+        fetch(`${storageUrl}/hyperlapse/${serviceNo}.json`, { headers: { accept: "application/json" } })
+            .then(response => response.ok ? response.json() : [])
+            .catch(error => {
+                console.error(`Failed to fetch hyperlapses for ${serviceNo}`, error);
+                throw error;
+            }) as Promise<HyperlapseType[]>,
+        fetch(`${storageUrl}/map/${serviceNo}.geojson`)
+            .then(response => response.ok ? response.json() : null)
+            .catch(error => {
+                console.error(`Failed to fetch bus map for ${serviceNo}`, error);
+                throw error;
+            }) as Promise<FeatureCollection<LineString>>,
+        Promise.all([1, 2].map(direction =>
+            fetch(`${storageUrl}/timecodes/${serviceNo}_${direction}.json`, { headers: { accept: "application/json" } })
+                .then(response => response.ok ? response.json() : undefined)
+                .catch(error => {
+                    console.error(`Failed to fetch timecodes for ${serviceNo} direction ${direction}`, error);
+                    throw error;
+                }) as Promise<TimecodeType[] | undefined>
+        )).then(data => Object.fromEntries(data.flatMap((timecodes, index) => timecodes ? [[index + 1, timecodes]] : [])))
+    ]);
+    const { stops: routes, services } = bus;
 
     const pack = busPackage.find(pack => pack.services.flat().includes(params.svc));
     const category = busType.find(type => type.services.flat().includes(params.svc))?.type;
