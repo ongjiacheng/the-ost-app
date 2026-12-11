@@ -84,7 +84,7 @@ export default function Infobar() {
         <Container>
             <Breadcrumbs aria-label="Breadcrumb"><Link component={RouterLink} to="/" underline="hover">Home</Link><Typography color="text.primary" aria-current="page">DataCaller</Typography></Breadcrumbs>
             <Box sx={{ py: 2, textAlign: { xs: "center", sm: "left" } }}>
-                <Typography component="h1" variant="h2" sx={{ py: 0 }}>DataCaller 6.2.1</Typography>
+                <Typography component="h1" variant="h2" sx={{ py: 0, textAlign: "center" }}>DataCaller 6.2.1</Typography>
             </Box>
             <Typography sx={{ mb: 2 }}>27 Oct 2026: Add functionality to update data online.</Typography>
             <TableContainer sx={{ mb: 2, maxWidth: "100%", overflowX: "auto" }}>

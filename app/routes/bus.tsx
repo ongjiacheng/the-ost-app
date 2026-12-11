@@ -13,16 +13,32 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 
-import { Link as RouterLink, useSearchParams } from "react-router";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useRef } from "react";
+import { useColorScheme, useTheme } from "@mui/material/styles";
+import * as maplibre from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import type { FeatureCollection, Point } from "geojson";
 
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
+import type { Route } from "./+types/bus";
+
+maplibre.setWorkerUrl(workerUrl);
 
 export function meta() {
     return [{ title: "Bus Services | One Stop Transport" }];
 }
 
-export default function Buses() {
+export async function loader() {
+    const response = await fetch("https://storage.googleapis.com/the-ost-app/bus.geojson");
+    if (!response.ok) throw new Response("Failed to fetch bus stop map", { status: response.status });
+    const stops = await response.json() as FeatureCollection<Point, { code: string; name: string }>;
+    return { stops };
+}
+
+export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
     const [searchParams, setSearchParams] = useSearchParams();
     const view = searchParams.get("view") === "package" ? "package" : "type";
     const operator = searchParams.get("operator");
@@ -44,10 +60,11 @@ export default function Buses() {
                     <ToggleButton value="package">By Package / Operator</ToggleButton>
                 </ToggleButtonGroup>
             </Stack>
+            <BusMap stops={stops} />
             {view === "package" &&
                 busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
                     <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 1 }}>
-                        <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{pack.name} Bus Package</Typography>
+                        <Typography component="h2" variant="h5" sx={{ mb: 0 }}>{pack.name} Bus Package</Typography>
                         <Typography color="text.secondary" sx={{ mb: 1 }}>Operated by {pack.operator} from {pack.depot} Bus Depot</Typography>
                         <BusTable table={pack.services} />
                     </Box>
@@ -63,6 +80,84 @@ export default function Buses() {
             )}
         </Container>
     )
+}
+
+function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; name: string }> }) {
+    const container = useRef<HTMLDivElement>(null);
+    const navigate = useNavigate();
+    const { palette } = useTheme();
+    const { mode, systemMode } = useColorScheme();
+    const colorMode = mode === "system" ? systemMode : mode;
+
+    useEffect(() => {
+        if (!colorMode) return;
+        const map = new maplibre.Map({
+            container: container.current!,
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
+            bounds: [[103.600, 1.235], [104.045, 1.475]],
+            fitBoundsOptions: { padding: 20 },
+            attributionControl: false
+        });
+        map.addControl(new maplibre.AttributionControl({ compact: true }));
+        map.addControl(new maplibre.ScaleControl(), "top-right");
+        map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
+        map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
+        map.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
+        const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        const content = document.createElement("div");
+        content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
+        map.once("load", () => {
+            map.addSource("stops", { type: "geojson", data: stops, generateId: true });
+            map.addLayer({
+                id: "stops", type: "circle", source: "stops",
+                paint: {
+                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], "#A1D242"],
+                    "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                }
+            });
+            let hoveredStop: string | number | undefined;
+            const clearStop = () => {
+                if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
+                hoveredStop = undefined;
+                popup.remove();
+                map.getCanvas().style.cursor = "";
+            };
+            const showStop = (event: maplibre.MapLayerMouseEvent) => {
+                const stop = event.features?.[0];
+                if (!stop?.properties || stop.id === undefined || hoveredStop === stop.id) return;
+                if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
+                hoveredStop = stop.id;
+                map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
+                content.textContent = `${stop.properties.code} ${stop.properties.name}`;
+                popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
+                map.getCanvas().style.cursor = "pointer";
+            };
+            map.on("mousemove", "stops", showStop);
+            map.on("mouseleave", "stops", clearStop);
+            map.on("click", "stops", (event: maplibre.MapLayerMouseEvent) => {
+                const code = event.features?.[0]?.properties?.code;
+                if (typeof code === "string") navigate(`/stop/${encodeURIComponent(code)}`);
+            });
+            map.on("click", event => {
+                if (!map.queryRenderedFeatures(event.point, { layers: ["stops"] }).length) clearStop();
+            });
+        });
+        return () => {
+            popup.remove();
+            map.remove();
+        };
+    }, [colorMode, stops, palette.common, navigate]);
+
+    return (
+        <Paper
+            ref={container}
+            role="region"
+            aria-label="Singapore bus stop map"
+            sx={{
+                minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3
+            }}
+        />
+    );
 }
 
 function BusTable(props: { table: (string | null)[][] }) {

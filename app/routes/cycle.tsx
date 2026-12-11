@@ -86,7 +86,7 @@ function CycleMap() {
         const map = new maplibre.Map({
             container: container.current!,
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
-            bounds: [[103.6, 1.22], [104.03, 1.48]],
+            bounds: [[103.600, 1.235], [104.045, 1.475]],
             fitBoundsOptions: { padding: 20 },
             attributionControl: false
         });

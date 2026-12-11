@@ -1,4 +1,5 @@
 import { Storage } from "@google-cloud/storage";
+import type { Feature, FeatureCollection, LineString, Point } from "geojson";
 import nearbyStations from "../assets/nearby_stations.json";
 import abbreviations from "../assets/abbreviations.json";
 import type { BusRouteType, BusStopType, DatamallBusRouteType, DatamallBusServiceType, DatamallBusStopType, HyperlapseType, OpenStreetMapType, YouTubeType } from "../types";
@@ -79,6 +80,7 @@ async function* fetchOpenStreetMap(ids: number[]) {
         });
         let response = await fetchRelation();
         if (response.status === 509) {
+            console.log(`Retrying OSM relation ${id} in 10 seconds`);
             await new Promise(resolve => setTimeout(resolve, 10000));
             response = await fetchRelation();
         }
@@ -86,6 +88,7 @@ async function* fetchOpenStreetMap(ids: number[]) {
         const data: { elements: OpenStreetMapType[] } = await response.json();
         const relation = data.elements.find(element => element.type === "relation" && element.id === id);
         if (!relation || relation.type !== "relation") throw new Error(`Missing OSM relation ${id}`);
+        console.log(`Read OSM relation ${id}: ${relation.tags?.ref ?? relation.tags?.name ?? "unnamed"} (${data.elements.length} elements)`);
         yield { relation, elements: data.elements };
     }
 }
@@ -96,28 +99,45 @@ async function buildMap(bucket: ReturnType<Storage["bucket"]>) {
         for await (const { elements } of fetchOpenStreetMap([rootId])) rootElements = elements;
         const routeIds = new Set(rootElements
             .filter((element): element is Extract<OpenStreetMapType, { type: "relation" }> => element.type === "relation" && element.id !== rootId)
-            .flatMap(relation => relation.members.filter(member => member.type === "relation").map(member => member.ref)));
+            .flatMap(relation => {
+                if (relation.tags?.type === "route") return [relation.id];
+                if (relation.tags?.type !== "route_master") return [];
+                return relation.members.filter(member => member.type === "relation").map(member => member.ref);
+            }));
 
-        const files = new Map<string, { type: string; properties: Record<string, string | number>; geometry: { type: string; coordinates: number[][] } }[]>();
+        const files = new Map<string, Feature<LineString | Point>[]>();
         for await (const { relation: route, elements } of fetchOpenStreetMap([...routeIds])) {
             const id = route.id;
-            if (rootId === 3149676 && route.tags?.type !== "route") {
-                console.warn(`Skipping non-route OSM relation ${id} in train network`);
+            if (route.tags?.type !== "route") {
+                console.warn(`Skipping non-route OSM relation ${id} in transport network`);
                 continue;
             }
-            const nodes = new Map(elements.filter(element => element.type === "node").map(node => [node.id, [node.lon, node.lat]]));
+            const nodes = new Map(elements.filter(element => element.type === "node").map(node => [node.id, node]));
             const ways = new Map(elements.filter(element => element.type === "way").map(way => [way.id, way.nodes]));
             const tags = route.tags;
             if (!tags?.ref) throw new Error(`Missing ref in OSM relation ${id}`);
             const features = files.get(tags.ref) ?? [];
             for (const member of route.members) {
+                if (rootId === 3149676 && member.type === "node") {
+                    const node = nodes.get(member.ref);
+                    if (!node) throw new Error(`Missing OSM node ${member.ref} in relation ${id}`);
+                    if (!member.role?.startsWith("stop") && !["station", "halt"].includes(node.tags?.railway ?? "")) continue;
+                    if (features.some(feature => feature.geometry.type === "Point" && feature.properties?.node === node.id)) continue;
+                    features.push({
+                        type: "Feature",
+                        properties: { relation: id, ...node.tags, node: node.id },
+                        geometry: { type: "Point", coordinates: [node.lon, node.lat] }
+                    });
+                    continue;
+                }
                 if (member.type !== "way") continue;
+                if (rootId === 3149676 && member.role?.startsWith("platform")) continue;
                 const way = ways.get(member.ref);
                 if (!way) throw new Error(`Missing OSM way ${member.ref} in relation ${id}`);
                 const coordinates = way.map(nodeId => {
                     const node = nodes.get(nodeId);
                     if (!node) throw new Error(`Missing OSM node ${nodeId} in relation ${id}`);
-                    return node;
+                    return [node.lon, node.lat];
                 });
                 features.push({
                     type: "Feature",
@@ -230,6 +250,16 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         files.get(name)!.stops.push(row);
     }
     for (const file of files.values()) file.services.sort((a, b) => a.Direction - b.Direction);
+    const busStops: FeatureCollection<Point, { code: string; name: string }> = {
+        type: "FeatureCollection",
+        features: stops.map(stop => ({
+            type: "Feature",
+            id: stop.BusStopCode,
+            properties: { code: stop.BusStopCode, name: stop.Description },
+            geometry: { type: "Point", coordinates: [stop.Longitude, stop.Latitude] }
+        }))
+    };
+    await bucket.file("bus.geojson").save(JSON.stringify(busStops), { resumable: false });
     const uploads = [...files];
     for (let i = 0; i < uploads.length; i += 10) {
         await Promise.all(uploads.slice(i, i + 10).map(([name, data]) =>

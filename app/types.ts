@@ -118,8 +118,7 @@ export type TrainStationType = {
     chinese: string,
     malay?: string,
     tamil: string,
-    code: string,
-    url: string
+    code: string
 }
 
 export const categoryMap: Record<string, string> = {
@@ -151,17 +150,28 @@ export const typeMap: Record<string, string> = {
 
 export type volumeMap = Record<string, Record<string, { wd: number[]; we: number[] }>>;
 
-export const lineMap: Record<string, string> = Object.fromEntries([
-    ["EW CG", "#009645", "#71CE8D"],
-    ["NS", "#E23716", "#FC8061"],
-    ["NE", "#8600A3", "#C360C7"],
-    ["CC", "#FA9F0D", "#FCD452"],
-    ["DT", "#0070D6", "#5BB1FA"],
-    ["TE", "#C46F26", "#E49E6C"],
-    ["JR JS JE JW", "#0099AA", "#4ED2E4"],
-    ["CR CP", "#70A200", "#B8D76B"],
-    ["BP SE SW ST PE PW PT", "#5F6C5D", "#DCECDA"]
-].flatMap(([codes, light, dark]) => codes.split(" ").map(code => [code, `light-dark(${light}, ${dark})`])));
+export const lineMap: Record<string, { light: string; dark: string }> = {
+    "EW": { light: "#009645", dark: "#71CE8D" },
+    "CG": { light: "#009645", dark: "#71CE8D" },
+    "NS": { light: "#E23716", dark: "#FC8061" },
+    "NE": { light: "#8600A3", dark: "#C360C7" },
+    "CC": { light: "#FA9F0D", dark: "#FCD452" },
+    "DT": { light: "#0070D6", dark: "#5BB1FA" },
+    "TE": { light: "#C46F26", dark: "#E49E6C" },
+    "JR": { light: "#0099AA", dark: "#4ED2E4" },
+    "JS": { light: "#0099AA", dark: "#4ED2E4" },
+    "JE": { light: "#0099AA", dark: "#4ED2E4" },
+    "JW": { light: "#0099AA", dark: "#4ED2E4" },
+    "CR": { light: "#70A200", dark: "#B8D76B" },
+    "CP": { light: "#70A200", dark: "#B8D76B" },
+    "BP": { light: "#5F6C5D", dark: "#DCECDA" },
+    "SE": { light: "#5F6C5D", dark: "#DCECDA" },
+    "SW": { light: "#5F6C5D", dark: "#DCECDA" },
+    "ST": { light: "#5F6C5D", dark: "#DCECDA" },
+    "PE": { light: "#5F6C5D", dark: "#DCECDA" },
+    "PW": { light: "#5F6C5D", dark: "#DCECDA" },
+    "PT": { light: "#5F6C5D", dark: "#DCECDA" }
+};
 
 export type DatamallBusRouteType = Pick<BusStopType, "BusStopCode" | "Direction" | "Distance" | "Operator" | "StopSequence"
     | "WD_FirstBus" | "WD_LastBus" | "SAT_FirstBus" | "SAT_LastBus" | "SUN_FirstBus" | "SUN_LastBus"> & { ServiceNo: string };
@@ -171,9 +181,9 @@ export type DatamallBusStopType = Pick<BusStopType, "BusStopCode" | "Latitude" |
 export type DatamallBusServiceType = Omit<BusServiceType, "OriginName" | "DestinationName">;
 
 export type OpenStreetMapType =
-    | { type: "node"; id: number; lon: number; lat: number }
-    | { type: "way"; id: number; nodes: number[] }
-    | { type: "relation"; id: number; members: { type: string; ref: number }[]; tags?: Record<string, string> };
+    | { type: "node"; id: number; lon: number; lat: number; tags?: Record<string, string> }
+    | { type: "way"; id: number; nodes: number[]; tags?: Record<string, string> }
+    | { type: "relation"; id: number; members: { type: string; ref: number; role?: string }[]; tags?: Record<string, string> };
 
 export const parkConnectorMap: Record<string, { light: string; dark: string }> = {
     "Round Island Route": { light: "#E07172", dark: "#CD2E2E" },

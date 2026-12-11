@@ -572,13 +572,17 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             </TableCell>
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
-            <TableCell align="center">{currentStop.BusStopCode}</TableCell>
+            <TableCell align="center">
+                <Link component={RouterLink} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} underline="hover">
+                    {currentStop.BusStopCode}
+                </Link>
+            </TableCell>
             <TableCell align="left" colSpan={2}>{currentStop.BusStopName}</TableCell>
             <TableCell align="left">
                 {currentStop.StnCode?.map((codes, i, a) => (
                     <Box key={i}>
                         {codes.split(" ").map((code, j) =>
-                            <Typography component="span" key={j} variant="body2" sx={{ color: lineMap[code.slice(0, 2)] ?? "#999999" }}>
+                            <Typography component="span" key={j} variant="body2" sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
                                 {code}{" "}
                             </Typography>
                         )}
@@ -640,7 +644,7 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                 {stop.StnCode.map((codes, i, a) => (
                     <Box key={i}>
                         {codes.split(" ").map((code, j) =>
-                            <Typography component="span" key={j} variant="body2" sx={{ color: lineMap[code.slice(0, 2)] ?? "#999999" }}>
+                            <Typography component="span" key={j} variant="body2" sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
                                 {code}{" "}
                             </Typography>
                         )}
