@@ -194,7 +194,7 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
     }).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 
     return (
-        <Box component="section" sx={{ mt: 1, textAlign: "left" }}>
+        <Box component="section" sx={{ textAlign: "left" }}>
             <CycleMap />
             <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Park Connectors</Typography>
             <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Park connectors" sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", mb: 1, bgcolor: "action.hover" }}>
