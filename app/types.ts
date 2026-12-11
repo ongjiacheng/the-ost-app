@@ -196,6 +196,7 @@ export type PCTrack = {
     id: string;
     title: string;
     video_id: string;
+    published_at: string;
     routes: {
         names: string[];
         sections: {

@@ -513,6 +513,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                     key={`${track.id}-${bound.bound}`}
                     title={track.title}
                     videoId={track.video_id}
+                    publishedAt={track.published_at}
                     start={time}
                     autoplay={Boolean(navState?.autoplay) && selected?.key !== location.key}
                     iframe={iframe}
