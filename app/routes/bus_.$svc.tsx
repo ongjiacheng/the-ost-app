@@ -278,13 +278,16 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
         map.addSource("stops", { type: "geojson", data: { type: "FeatureCollection", features } });
         map.addLayer({
             id: "next-stop", type: "circle", source: "stops", filter: ["==", ["id"], -1],
-            paint: { "circle-color": palette.primary.light, "circle-radius": 9 }
+            paint: { "circle-color": palette.primary.light, "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 4, 16, 9] }
         });
         map.addLayer({
             id: "stops", type: "circle", source: "stops",
             paint: {
                 "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], routeColor],
-                "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
+                    10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
+                    16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                ]
             }
         });
         map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });

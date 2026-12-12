@@ -133,7 +133,10 @@ function MRTMap({ network }: { network: FeatureCollection }) {
                 filter: ["==", ["geometry-type"], "Point"],
                 paint: {
                     "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], lineColor],
-                    "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                    "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
+                        10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
+                        16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                    ]
                 }
             });
             let hoveredStation: string | number | undefined;

@@ -111,7 +111,10 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 id: "stops", type: "circle", source: "stops",
                 paint: {
                     "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], "#A1D242"],
-                    "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                    "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
+                        10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
+                        16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                    ]
                 }
             });
             let hoveredStop: string | number | undefined;
