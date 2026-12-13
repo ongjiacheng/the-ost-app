@@ -117,14 +117,15 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                     ]
                 }
             });
+            map.addLayer({
+                id: "stops-hit-area", type: "circle", source: "stops",
+                paint: {
+                    "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 6, 16, 12],
+                    "circle-opacity": 0
+                }
+            });
             let hoveredStop: string | number | undefined;
-            const clearStop = () => {
-                if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
-                hoveredStop = undefined;
-                popup.remove();
-                map.getCanvas().style.cursor = "";
-            };
-            const showStop = (event: maplibre.MapLayerMouseEvent) => {
+            map.on("mousemove", "stops-hit-area", (event: maplibre.MapLayerMouseEvent) => {
                 const stop = event.features?.[0];
                 if (!stop?.properties || stop.id === undefined || hoveredStop === stop.id) return;
                 if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
@@ -133,15 +134,24 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 content.textContent = `${stop.properties.code} ${stop.properties.name}`;
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
                 map.getCanvas().style.cursor = "pointer";
-            };
-            map.on("mousemove", "stops", showStop);
-            map.on("mouseleave", "stops", clearStop);
-            map.on("click", "stops", (event: maplibre.MapLayerMouseEvent) => {
+            });
+            map.on("mouseleave", "stops-hit-area", () => {
+                if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
+                hoveredStop = undefined;
+                popup.remove();
+                map.getCanvas().style.cursor = "";
+            });
+            map.on("click", "stops-hit-area", (event: maplibre.MapLayerMouseEvent) => {
                 const code = event.features?.[0]?.properties?.code;
                 if (typeof code === "string") navigate(`/stop/${encodeURIComponent(code)}`);
             });
             map.on("click", event => {
-                if (!map.queryRenderedFeatures(event.point, { layers: ["stops"] }).length) clearStop();
+                if (!map.queryRenderedFeatures(event.point, { layers: ["stops-hit-area"] }).length) {
+                    if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
+                    hoveredStop = undefined;
+                    popup.remove();
+                    map.getCanvas().style.cursor = "";
+                }
             });
         });
         return () => {

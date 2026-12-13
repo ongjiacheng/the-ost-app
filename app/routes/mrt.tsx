@@ -139,10 +139,18 @@ function MRTMap({ network }: { network: FeatureCollection }) {
                     ]
                 }
             });
+            map.addLayer({
+                id: "stations-hit-area", type: "circle", source: "network",
+                filter: ["==", ["geometry-type"], "Point"],
+                paint: {
+                    "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 6, 16, 12],
+                    "circle-opacity": 0
+                }
+            });
             let hoveredStation: string | number | undefined;
-            map.on("mousemove", "stations", (event: maplibre.MapLayerMouseEvent) => {
+            map.on("mousemove", "stations-hit-area", (event: maplibre.MapLayerMouseEvent) => {
                 const station = event.features?.[0];
-                if (!station?.properties || station.id === undefined) return;
+                if (!station?.properties || station.id === undefined || hoveredStation === station.id) return;
                 if (hoveredStation !== undefined) map.setFeatureState({ source: "network", id: hoveredStation }, { hover: false });
                 hoveredStation = station.id;
                 map.setFeatureState({ source: "network", id: hoveredStation }, { hover: true });
@@ -151,19 +159,19 @@ function MRTMap({ network }: { network: FeatureCollection }) {
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
                 map.getCanvas().style.cursor = "pointer";
             });
-            map.on("mouseleave", "stations", () => {
+            map.on("mouseleave", "stations-hit-area", () => {
                 if (hoveredStation !== undefined) map.setFeatureState({ source: "network", id: hoveredStation }, { hover: false });
                 hoveredStation = undefined;
                 popup.remove();
                 map.getCanvas().style.cursor = "";
             });
-            map.on("click", "stations", (event: maplibre.MapLayerMouseEvent) => {
+            map.on("click", "stations-hit-area", (event: maplibre.MapLayerMouseEvent) => {
                 const name = event.features?.[0]?.properties?.stationName;
                 if (typeof name === "string") navigate(`/station/${encodeURIComponent(name.toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, ""))}`);
             });
 
             map.on("mousemove", "network-hit-area", (event: maplibre.MapLayerMouseEvent) => {
-                if (map.queryRenderedFeatures(event.point, { layers: ["stations"] }).length) return;
+                if (map.queryRenderedFeatures(event.point, { layers: ["stations-hit-area"] }).length) return;
                 const properties = event.features?.[0]?.properties;
                 if (typeof properties?.routeId !== "string") return;
                 map.setFilter("network-hover", ["==", ["get", "routeId"], properties.routeId]);
@@ -212,7 +220,7 @@ function MRTTable(props: { line: TrainStationType[] }) {
                     {props.line.map(station => (
                         <TableRow key={station.english}>
                             <TableCell>
-                                <Typography variant="body2" sx={{color: `light-dark(${lineMap[station.code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[station.code.slice(0, 2)]?.dark ?? "#999999"})`}}>
+                                <Typography variant="body2" sx={{ color: `light-dark(${lineMap[station.code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[station.code.slice(0, 2)]?.dark ?? "#999999"})` }}>
                                     {station.code}
                                 </Typography>
                             </TableCell>
