@@ -79,7 +79,21 @@ export async function loader({ params }: Route.LoaderArgs) {
             });
         }
     }
-    return { stop, network, now: Date.now(), nearby, roads, stations };
+    const grouped = new Map<string[], string[][]>();
+    for (const row of [...roads, ...stations]) {
+        const groups = new Map<string, string[]>();
+        for (const service of new Set(row.services)) {
+            const number = service.match(/^\d+/)?.[0] ?? service;
+            if (!groups.has(number)) groups.set(number, []);
+            groups.get(number)!.push(service);
+        }
+        grouped.set(row.services, [...groups.values()].map(group => group.sort()));
+    }
+    return {
+        stop, network, now: Date.now(), nearby,
+        roads: roads.map(row => ({ ...row, services: grouped.get(row.services)! })),
+        stations: stations.map(row => ({ ...row, services: grouped.get(row.services)! }))
+    };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -321,9 +335,13 @@ function RoadTable({ roads }: Pick<LoaderData, "roads">) {
                         <TableRow key={row.name}>
                             <TableCell component="th" scope="row">{row.name}</TableCell>
                             <TableCell>
-                                {row.services.map(code => (
-                                    <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover"
-                                        sx={{ display: "inline-block", mr: 1.5 }}>{code}</Link>
+                                {row.services.map(group => (
+                                    <Box component="span" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
+                                        {group.map((service, i) => (
+                                            <Link key={service} component={RouterLink} to={`/bus/${service}`}
+                                                underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
+                                        ))}
+                                    </Box>
                                 ))}
                             </TableCell>
                         </TableRow>
@@ -355,9 +373,13 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
                                 </Link>
                             </TableCell>
                             <TableCell>
-                                {row.services.map(code => (
-                                    <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover"
-                                        sx={{ display: "inline-block", mr: 1.5 }}>{code}</Link>
+                                {row.services.map(group => (
+                                    <Box component="span" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
+                                        {group.map((service, i) => (
+                                            <Link key={service} component={RouterLink} to={`/bus/${service}`}
+                                                underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
+                                        ))}
+                                    </Box>
                                 ))}
                             </TableCell>
                         </TableRow>
