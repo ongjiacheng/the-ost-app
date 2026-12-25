@@ -615,9 +615,8 @@ export async function action({ request }: Route.ActionArgs) {
         return "Updated map data.";
     }
     if (update === "crowd") {
-        const { date, missing, unavailable } = await buildCrowdForecast(bucket, true);
-        if (!missing.length && unavailable.length) return `Forecast ready for ${date}. No current data for ${unavailable.join(", ")}.`;
-        return missing.length ? `Forecast pending for ${missing.join(", ")}. Retry in five minutes.` : `Crowd forecast ready for ${date}.`;
+        const { missing, unavailable } = await buildCrowdForecast(bucket, true);
+        if (!missing.length && unavailable.length) return `Updated forecast.`;
     }
     if (update === "train") {
         await buildTrainSchedules(bucket);
