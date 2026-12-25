@@ -1,27 +1,34 @@
-import Container from '@mui/material/Container';
-import DirectionsBusIcon from '@mui/icons-material/DirectionsBus';
-import Box from '@mui/material/Box';
-import Breadcrumbs from '@mui/material/Breadcrumbs';
-import Link from '@mui/material/Link'
-import Paper from '@mui/material/Paper';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableRow from '@mui/material/TableRow';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import Typography from '@mui/material/Typography';
-
-import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
-import { useEffect, useRef } from "react";
-import { useColorScheme, useTheme } from "@mui/material/styles";
-import * as maplibre from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+
+import { useEffect, useRef } from "react";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
+
+import Box from "@mui/material/Box";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
+import Container from "@mui/material/Container";
+import Link from "@mui/material/Link";
+import Paper from "@mui/material/Paper";
+import { useColorScheme, useTheme } from "@mui/material/styles";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableRow from "@mui/material/TableRow";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Typography from "@mui/material/Typography";
+
+import DirectionsBusIcon from "@mui/icons-material/DirectionsBus";
+
+import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import type { FeatureCollection, Point } from "geojson";
 
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
+
+import { storageUrl } from "../constants";
+
+import type { FeatureCollection, Point } from "geojson";
 import type { Route } from "./+types/bus";
 
 maplibre.setWorkerUrl(workerUrl);
@@ -31,13 +38,14 @@ export function meta() {
 }
 
 export async function loader() {
-    const response = await fetch("https://storage.googleapis.com/the-ost-app/bus.geojson");
+    const response = await fetch(`${storageUrl}/bus.geojson`);
     if (!response.ok) throw new Response("Failed to fetch bus stop map", { status: response.status });
     const stops = await response.json() as FeatureCollection<Point, { code: string; name: string }>;
     return { stops };
 }
 
 export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
+    const { palette } = useTheme();
     const [searchParams, setSearchParams] = useSearchParams();
     const view = searchParams.get("view") === "package" ? "package" : "type";
     const operator = searchParams.get("operator");
@@ -47,22 +55,28 @@ export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
                 <Typography color="text.primary" aria-current="page">Bus</Typography>
             </Breadcrumbs>
-            <Box sx={{ textAlign: { xs: "center", sm: "left" }, py: 2 }}>
-                <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
-                    Bus<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
-                </Typography>
+            <Box sx={{ textAlign: { xs: "center", md: "left" }, py: 2 }}>
+                <Stack direction="row" sx={{ alignItems: "center", justifyContent: { xs: "center", sm: "space-between" }, flexWrap: "wrap", gap: 1 }}>
+                    <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                        Bus<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
+                    </Typography>
+                    <ToggleButtonGroup aria-label="Group bus services by" value={view} size="small" exclusive
+                        sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5, flexWrap: "wrap", justifyContent: "center" }}
+                        onChange={(_, view) => { if (view) setSearchParams({ view }); }}>
+                        {["type", "package"].map(value => (
+                            <ToggleButton key={value} value={value} style={{
+                                border: 0, borderRadius: 20,
+                                backgroundColor: value === view ? palette.primary.main : undefined
+                            }}>{value === "type" ? "By Type / Number" : "By Package / Operator"}</ToggleButton>
+                        ))}
+                    </ToggleButtonGroup>
+                </Stack>
                 <Typography color="text.secondary" sx={{ mt: 1 }}>Explore bus services by type or package.</Typography>
             </Box>
             <BusMap stops={stops} />
-            <Box sx={{ textAlign: "center", mb: 2 }}>
-                <ToggleButtonGroup aria-label="Group bus services by" value={view} size="small" exclusive onChange={(_, view) => { if (view) setSearchParams({ view }); }}>
-                    <ToggleButton value="type">By Type / Number</ToggleButton>
-                    <ToggleButton value="package">By Package / Operator</ToggleButton>
-                </ToggleButtonGroup>
-            </Box>
             {view === "package" &&
                 busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
-                    <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 1 }}>
+                    <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
                         <Typography component="h2" variant="h5" sx={{ mb: 0 }}>{pack.name} Bus Package</Typography>
                         <Typography color="text.secondary" sx={{ mb: 1 }}>Operated by {pack.operator} from {pack.depot} Bus Depot</Typography>
                         <BusTable table={pack.services} />
@@ -71,7 +85,7 @@ export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
             }
             {view === "type" && (
                 busType.map(type => (
-                    <Box component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 1 }}>
+                    <Box component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 3 }}>
                         <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{type.name}</Typography>
                         <BusTable table={type.services} />
                     </Box>
@@ -166,7 +180,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
             role="region"
             aria-label="Singapore bus stop map"
             sx={{
-                minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3
+                minWidth: 0, width: "100%", aspectRatio: "16 / 9"
             }}
         />
     );

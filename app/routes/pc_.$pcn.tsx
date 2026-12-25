@@ -1,4 +1,7 @@
-import PlayCircleIcon from "@mui/icons-material/PlayCircle";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Link as RouterLink, useLoaderData, useLocation, useNavigate } from "react-router";
 
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
@@ -10,6 +13,7 @@ import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import { useColorScheme, useTheme } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -19,20 +23,19 @@ import TableRow from "@mui/material/TableRow";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import { useColorScheme, useTheme } from "@mui/material/styles";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Link as RouterLink, useLoaderData, useLocation, useNavigate } from "react-router";
+import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 
 import * as maplibre from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
-import type { Route } from "./+types/pc_.$pcn";
-import type { PCTrack, StatusType } from "../types";
-import type { FeatureCollection } from "geojson";
-import { lineMap, parkConnectorMap } from "../types";
 import trainStations from "../assets/stations.json";
+
+import { lineMap, pcMap, storageUrl } from "../constants";
+
+import type { FeatureCollection } from "geojson";
+import type { PCTrackType, StatusType } from "../types";
+import type { Route } from "./+types/pc_.$pcn";
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
@@ -42,20 +45,20 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
-    const response = await fetch(`https://storage.googleapis.com/the-ost-app/bikethrough/${encodeURIComponent(params.pcn)}.json`);
+    const response = await fetch(`${storageUrl}/bikethrough/${encodeURIComponent(params.pcn)}.json`);
     if (!response.ok) {
         throw new Response(response.status === 404 ? "Park connector not found" : "Failed to fetch park connector", { status: response.status });
     }
 
-    const track = await response.json() as PCTrack;
+    const track = await response.json() as PCTrackType;
     const linkedIds = [...new Set([
         ...track.labels.map(l => l.link?.id),
         ...track.direction.map(d => d.next?.id)
     ].filter((id): id is string => Boolean(id)))];
     const fetched = (await Promise.all(
         linkedIds.map(async id => {
-            const pc = await fetch(`https://storage.googleapis.com/the-ost-app/bikethrough/${encodeURIComponent(id)}.json`)
-                .then(r => r.ok ? r.json() as Promise<PCTrack> : null)
+            const pc = await fetch(`${storageUrl}/bikethrough/${encodeURIComponent(id)}.json`)
+                .then(r => r.ok ? r.json() as Promise<PCTrackType> : null)
                 .catch(() => null);
             return pc ? [id, pc] as const : null;
         })
@@ -71,27 +74,22 @@ export async function loader({ params }: Route.LoaderArgs) {
 
     const list = new Intl.ListFormat("en");
     const first = track.direction[0];
-    const part1 = `${track.title} is a park connector`
+    const description = `${track.title} is a park connector`
         + (track.routes.names.length ? ` along the ${list.format(track.routes.names)}` : "")
-        + (first ? ` connecting ${first.start.pc || first.start.road} and ${first.end.pc || first.end.road}` : "");
-    const connections = list.format([...new Set(fetched.map(([, pc]) => pc.title))].filter(t => t !== first?.start.pc && t !== first?.end.pc).slice(0, 5));
-    const part2 = connections ? `, linking to ${connections}` : "";
-    const distance = (first?.tracks ?? []).reduce((sum, p, i, arr) =>
-        i ? sum + new maplibre.LngLat(...arr[i - 1].coordinate).distanceTo(new maplibre.LngLat(...p.coordinate)) / 1000 : 0, 0);
-    const part3 = distance > 0 ? `, covering ${distance.toFixed(1)} kilometres.` : ".";
+        + (first ? ` connecting ${first.start.pc || first.start.road} and ${first.end.pc || first.end.road}` : "") + ".";
 
-    const network = await fetch("https://storage.googleapis.com/the-ost-app/bikethrough.geojson").then(response => {
+    const network = await fetch(`${storageUrl}/bikethrough.geojson`).then(response => {
         if (!response.ok) throw new Response("Failed to fetch park connector map", { status: response.status });
         return response.json() as Promise<FeatureCollection>;
     });
-    return { track, linked, part1, part2, part3, description: part1 + part2 + part3, network };
+    return { track, linked, description, network };
 }
 
 maplibre.setWorkerUrl(workerUrl);
 
 function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
     id: string,
-    tracks: PCTrack["direction"][number]["tracks"],
+    tracks: PCTrackType["direction"][number]["tracks"],
     linked: { coordinates: [number, number][] }[],
     handlePlay: (start: number) => void,
     currentIndex: number
@@ -285,7 +283,7 @@ function ParkConnectorVideo({ title, videoId, publishedAt, start, autoplay, ifra
 }
 
 function ParkConnectorLabels({ labels, handlePlay, statuses }: {
-    labels: { time: number; entries: PCTrack["labels"] }[],
+    labels: { time: number; entries: PCTrackType["labels"] }[],
     handlePlay: (start: number) => void,
     statuses: StatusType[]
 }) {
@@ -303,7 +301,7 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
     }, [activeIndex, labels]);
 
     return (
-        <TableContainer component={Paper} ref={container} tabIndex={0} role="region" sx={{ maxHeight: "80vh", scrollBehavior: "smooth", mb: 1, bgcolor: "action.hover" }}>
+        <TableContainer component={Paper} ref={container} tabIndex={0} role="region" sx={{ maxHeight: "80vh", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
             <Table>
                 <TableHead>
                     <TableRow>
@@ -352,7 +350,7 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
     );
 }
 
-export default function ParkConnector({ loaderData: { track, linked, part1, part2, part3 } }: Route.ComponentProps) {
+export default function ParkConnector({ loaderData: { track, linked, description } }: Route.ComponentProps) {
     const { palette } = useTheme();
     const location = useLocation();
     const navigate = useNavigate();
@@ -460,29 +458,16 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
     }, [track.id, bound, navigate]);
 
     return (
-        <Container sx={{ textAlign: { xs: "center", md: "left" } }}>
+        <Container sx={{ pb: 2, textAlign: { xs: "center", md: "left" } }}>
             <Breadcrumbs aria-label="Breadcrumb" maxItems={3}>
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
                 <Link component={RouterLink} to="/cycle" underline="hover">Cycle</Link>
                 <Typography color="text.primary" aria-current="page">{track.title}</Typography>
             </Breadcrumbs>
-            <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
-                {track.title}
-            </Typography>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1 }}>
-                <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    {track.routes.names.map(route => (
-                        <Chip key={route} label={route} sx={theme => ({
-                            borderRadius: 1, fontSize: "1rem",
-                            bgcolor: parkConnectorMap[route]?.light ?? theme.palette.primary.main,
-                            color: theme.palette.common.black,
-                            ...theme.applyStyles("dark", {
-                                bgcolor: parkConnectorMap[route]?.dark ?? theme.palette.primary.main,
-                                color: theme.palette.common.white
-                            })
-                        })} />
-                    ))}
-                </Stack>
+            <Stack direction="row" sx={{ alignItems: "center", justifyContent: { xs: "center", sm: "space-between" }, flexWrap: "wrap", gap: 1 }}>
+                <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
+                    {track.title}
+                </Typography>
                 {track.direction.length > 1 && (
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                         <ToggleButtonGroup aria-label="Direction" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={bound.bound} size="small" exclusive onChange={(_, value) => {
@@ -501,12 +486,23 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                     </Stack>
                 )}
             </Stack>
-            <Typography component="p" sx={{ my: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>
-                {part1}
-                <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>.</Box>
-                <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{part2}{part3}</Box>
+            <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                {track.routes.names.map(route => (
+                    <Chip key={route} label={route} sx={theme => ({
+                        borderRadius: 1, fontSize: "1rem",
+                        bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
+                        color: theme.palette.common.black,
+                        ...theme.applyStyles("dark", {
+                            bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main,
+                            color: theme.palette.common.white
+                        })
+                    })} />
+                ))}
+            </Stack>
+            <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>
+                {description}
             </Typography>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, my: 1 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 {bound.tracks.length > 0 && (
                     <ParkConnectorMap
                         id={track.id}
@@ -526,7 +522,7 @@ export default function ParkConnector({ loaderData: { track, linked, part1, part
                     iframe={iframe}
                 />
             </Stack>
-            <Box sx={{ my: 1 }}>
+            <Box sx={{ mt: 1 }}>
                 <ParkConnectorLabels
                     labels={labels}
                     handlePlay={handlePlay}

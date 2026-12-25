@@ -1,8 +1,8 @@
-import Container from "@mui/material/Container";
-import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
-import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
+import { Link as RouterLink } from "react-router";
+
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
+import Container from "@mui/material/Container";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Table from "@mui/material/Table";
@@ -10,17 +10,21 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { Link as RouterLink } from "react-router";
 
-import type { Route } from "./+types/walk";
+import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
+import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
+
+import { storageUrl } from "../constants";
+
 import type { VideoType } from "../types";
+import type { Route } from "./+types/walk";
 
 export function meta() {
     return [{ title: "Walk | One Stop Transport" }];
 }
 
 export async function loader() {
-    const walkingTours = await fetch("https://storage.googleapis.com/the-ost-app/walking_tours.json")
+    const walkingTours = await fetch(`${storageUrl}/walking_tours.json`)
         .then(response => response.json())
         .catch(error => {
             console.error("Failed to fetch walking tours", error);
@@ -51,7 +55,7 @@ export default function Walk({
 
 function WalkingTransfers({ videos }: { videos: VideoType[] }) {
     return (
-        <Box component="section" sx={{ mt: 1, textAlign: "left" }}>
+        <Box component="section" sx={{ textAlign: "left" }}>
             <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Walking Transfers</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
                 <Table aria-label="Walking transfers">

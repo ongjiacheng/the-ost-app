@@ -1,3 +1,5 @@
+import { storageUrl } from "../constants";
+
 import type { BusRouteType, BusStopType } from "../types";
 import type { Route } from "./+types/api.infobar";
 
@@ -7,7 +9,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     const channel = new URL(request.url).searchParams.get("Channel");
 
     const response = await fetch(
-        `https://storage.googleapis.com/the-ost-app/bus/${serviceNo}.json`,
+        `${storageUrl}/bus/${serviceNo}.json`,
         { headers: { accept: "application/json" } }
     ).catch(error => {
         console.error(`Failed to fetch infobar route for ${serviceNo}`, error);

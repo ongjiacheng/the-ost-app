@@ -1,8 +1,8 @@
 import { Firestore } from "@google-cloud/firestore";
 import { field } from "@google-cloud/firestore/pipelines";
 
-import type { Route } from "./+types/api.bus-volume";
-import type { BusVolumeType, volumeMap } from "../types";
+import type { ODVolumeType, VolumeMapType } from "../types";
+import type { Route } from "./+types/api.od-volume";
 
 const db = new Firestore({
     projectId: "the-ost-app",
@@ -22,8 +22,8 @@ export async function loader({ request }: Route.LoaderArgs) {
         .execute();
 
     const volumes = volumeQuery.results
-        .map(doc => doc.data() as BusVolumeType)
-        .reduce((acc: volumeMap, pair) => {
+        .map(doc => doc.data() as ODVolumeType)
+        .reduce((acc: VolumeMapType, pair) => {
             acc[pair.o] = acc[pair.o] || {};
             acc[pair.o][pair.d] = {
                 wd: pair.wd,

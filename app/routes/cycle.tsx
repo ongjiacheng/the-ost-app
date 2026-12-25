@@ -1,27 +1,33 @@
-import Container from "@mui/material/Container";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
-import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
-import DirectionsBikeIcon from "@mui/icons-material/DirectionsBike";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import { useEffect, useRef } from "react";
+import { Link as RouterLink, useLoaderData, useNavigate } from "react-router";
+
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
+import Container from "@mui/material/Container";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
+import { useColorScheme, useTheme } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { Link as RouterLink, useLoaderData, useNavigate } from "react-router";
-import { useEffect, useRef } from "react";
-import { useColorScheme, useTheme } from "@mui/material/styles";
+
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
+import DirectionsBikeIcon from "@mui/icons-material/DirectionsBike";
+
 import * as maplibre from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
-import type { Route } from "./+types/cycle";
-import type { VideoType } from "../types";
+import { storageUrl } from "../constants";
+
 import type { FeatureCollection } from "geojson";
+import type { VideoType } from "../types";
+import type { Route } from "./+types/cycle";
 
 maplibre.setWorkerUrl(workerUrl);
 
@@ -30,7 +36,7 @@ export function meta() {
 }
 
 export async function loader() {
-    const bikethrough = await fetch("https://storage.googleapis.com/the-ost-app/bikethrough.json")
+    const bikethrough = await fetch(`${storageUrl}/bikethrough.json`)
         .then(response => {
             if (!response.ok) throw new Response("Failed to fetch park connector videos", { status: response.status });
             return response.json();
@@ -39,13 +45,13 @@ export async function loader() {
             console.error("Failed to fetch park connector videos", error);
             throw error;
         }) as VideoType[];
-    const cyclingTours = await fetch("https://storage.googleapis.com/the-ost-app/cycling_tours.json")
+    const cyclingTours = await fetch(`${storageUrl}/cycling_tours.json`)
         .then(response => response.json())
         .catch(error => {
             console.error("Failed to fetch cycling tours", error);
             throw error;
         }) as VideoType[];
-    const network = await fetch("https://storage.googleapis.com/the-ost-app/bikethrough.geojson").then(response => {
+    const network = await fetch(`${storageUrl}/bikethrough.geojson`).then(response => {
         if (!response.ok) throw new Response("Failed to fetch park connector map", { status: response.status });
         return response.json() as Promise<FeatureCollection>;
     });
@@ -171,7 +177,7 @@ function CycleMap() {
             role="region"
             aria-label="Park connector network map"
             sx={{
-                minWidth: 0, width: "100%", aspectRatio: "16 / 9", mb: 3
+                minWidth: 0, width: "100%", aspectRatio: "16 / 9"
             }}
         />
     );
@@ -196,8 +202,8 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
     return (
         <Box component="section" sx={{ textAlign: "left" }}>
             <CycleMap />
-            <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Park Connectors</Typography>
-            <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Park connectors" sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", mb: 1, bgcolor: "action.hover" }}>
+            <Typography component="h2" variant="h5" sx={{ mt: 3, mb: 1, textAlign: "center" }}>Park Connectors</Typography>
+            <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Park connectors" sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
                 <Table aria-label="PCs">
                     <TableBody>
                         {pcns.map(({ name, slug, video }) => (

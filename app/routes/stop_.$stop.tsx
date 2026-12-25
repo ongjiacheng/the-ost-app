@@ -1,0 +1,411 @@
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import { useEffect, useRef, useState } from "react";
+import { Link as RouterLink, useNavigate } from "react-router";
+
+import Box from "@mui/material/Box";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
+import Chip from "@mui/material/Chip";
+import Container from "@mui/material/Container";
+import Link from "@mui/material/Link";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import { useColorScheme, useTheme } from "@mui/material/styles";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
+
+import * as maplibre from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+import { lineMap, occupancyMap, storageUrl, typeMap } from "../constants";
+import type { FeatureCollection, LineString } from "geojson";
+import type { BusArrivalType, StopIndex } from "../types";
+import type { Route } from "./+types/stop_.$stop";
+
+maplibre.setWorkerUrl(workerUrl);
+
+export async function loader({ params }: Route.LoaderArgs) {
+    if (!/^\d{5}$/.test(params.stop)) throw new Response("Bus stop not found", { status: 404 });
+    const response = await fetch(`${storageUrl}/stop/${params.stop}.json`);
+    if (!response.ok) throw new Response("Failed to fetch bus stop", { status: response.status });
+    const { nearby, roads, stations, routes, services, ...stop }: StopIndex = await response.json();
+    const network: FeatureCollection = { type: "FeatureCollection", features: [] };
+    const maps = new Map(await Promise.all(services.map(async service => [service,
+        await fetch(`${storageUrl}/map/${service}.geojson`).then(response => response.ok ? response.json() as Promise<FeatureCollection<LineString>> : null)
+            .catch(() => null)
+    ] as const)));
+    for (const { name, points } of nearby) for (const { code, coordinates } of points) {
+        network.features.push({
+            type: "Feature", geometry: { type: "Point", coordinates }, properties: { station: name, code, lineCode: code.slice(0, 2) }
+        });
+    }
+    const [longitude, latitude] = stop.coordinates;
+    for (const { service, direction, distance: mileage, origin, endpoint } of routes) {
+        const segments = (maps.get(service)?.features ?? []).filter(feature => Number(feature.properties?.direction) === direction)
+            .map(feature => feature.geometry.coordinates).filter(points => points.length > 1);
+        const target = mileage / 111.32;
+        let distance = 0, best = Infinity, split = 0, point: number[] = [];
+        let start = endpoint === "end" ? segments.length : 0;
+        for (const [index, points] of segments.entries()) {
+            const [x, y] = segments[index - 1]?.at(-1) ?? origin;
+            const last = points.at(-1)!;
+            if (Math.hypot(last[0] - x, last[1] - y) < Math.hypot(points[0][0] - x, points[0][1] - y)) points.reverse();
+            if (endpoint) continue;
+            for (let i = 1; i < points.length; i++) {
+                const [lng, lat] = points[i - 1];
+                const dx = points[i][0] - lng, dy = points[i][1] - lat;
+                const len = Math.hypot(dx, dy);
+                if (!len) continue;
+                const t = Math.max(0, Math.min(1, ((longitude - lng) * dx + (latitude - lat) * dy) / len ** 2));
+                const px = lng + t * dx, py = lat + t * dy;
+                const score = Math.hypot(px - longitude, py - latitude) + Math.abs(distance + t * len - target) * 0.01;
+                if (score < best) [best, start, split, point] = [score, index, i, [px, py]];
+                distance += len;
+            }
+        }
+        if (!endpoint && !split) continue;
+        if (split) {
+            const points = segments[start];
+            segments.splice(start, 1, [...points.slice(0, split), point], [point, ...points.slice(split)]);
+            start++;
+        }
+        for (const [index, coordinates] of segments.entries()) {
+            network.features.push({
+                type: "Feature", geometry: { type: "LineString", coordinates }, properties: { service, name: `Bus ${service}`, beforeStop: index < start }
+            });
+        }
+    }
+    return { stop, network, now: Date.now(), nearby, roads, stations };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+    if (!loaderData) return [{ title: "Bus Stop Not Found | One Stop Transport" }];
+    return [{ title: `${loaderData.stop.code} ${loaderData.stop.name} | One Stop Transport` }];
+}
+
+type LoaderData = Route.ComponentProps["loaderData"];
+type Arrivals = BusArrivalType["Services"] | undefined;
+
+const panelSize = { width: "100%", aspectRatio: "16 / 9", minHeight: 320 };
+
+function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network"> & { services: Arrivals }) {
+    const [source, setSource] = useState<maplibre.GeoJSONSource>();
+    const container = useRef<HTMLDivElement>(null);
+    const navigate = useNavigate();
+    const { palette } = useTheme();
+    const { mode, systemMode } = useColorScheme();
+    const colorMode = mode === "system" ? systemMode : mode;
+
+    useEffect(() => {
+        if (!colorMode || !container.current || !stop.coordinates) return;
+        const center = stop.coordinates as [number, number];
+        const code = stop.code;
+        const map = new maplibre.Map({
+            container: container.current,
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 15, attributionControl: false
+        });
+        const colors = Object.fromEntries(Object.entries(lineMap).map(([code, value]) => [code, value[colorMode]]));
+        const routeColor = "#A1D242";
+        const pin = new maplibre.Marker({ color: routeColor }).setLngLat(center).addTo(map);
+        const pinElement = pin.getElement();
+        pinElement.setAttribute("aria-label", `Current bus stop ${code} ${stop.name}`);
+
+        map.addControl(new maplibre.AttributionControl({ compact: true }));
+        map.addControl(new maplibre.ScaleControl(), "top-right");
+        map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
+        map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
+        map.addControl(new maplibre.FullscreenControl({ container: container.current }), "top-right");
+
+        const popupText = document.createElement("span");
+        popupText.style.color = "#222";
+        const popupCode = document.createElement("strong");
+        const popupName = document.createTextNode("");
+        popupText.append(popupCode, popupName);
+        const popup = new maplibre.Popup({ closeButton: false }).setDOMContent(popupText);
+        pinElement.onmouseenter = () => {
+            popupCode.textContent = `${code} `;
+            popupName.data = stop.name;
+            popup.setOffset(42).setLngLat(pin.getLngLat()).addTo(map);
+        };
+        pinElement.onmouseleave = () => popup.remove();
+
+        map.once("load", () => {
+            const color: maplibre.ExpressionSpecification = ["to-color", ["get", ["get", "lineCode"], ["literal", colors]], "#999999"];
+            map.addSource("network", { type: "geojson", data: network });
+            map.addLayer({
+                id: "routes-before-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], true],
+                layout: { "line-cap": "round" },
+                paint: { "line-color": routeColor, "line-width": 4, "line-opacity": 0.05, "line-dasharray": [0, 2] }
+            });
+            map.addLayer({
+                id: "routes-after-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], false],
+                paint: { "line-color": routeColor, "line-width": 4 }
+            });
+            map.addLayer({
+                id: "points", type: "circle", source: "network", filter: ["has", "station"], paint: {
+                    "circle-radius": ["step", ["zoom"], 2, 14, 7], "circle-stroke-opacity": ["step", ["zoom"], 0, 14, 1],
+                    "circle-stroke-color": palette.background.paper, "circle-stroke-width": 2,
+                    "circle-color": color
+                }
+            });
+            map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+            map.addLayer({
+                id: "buses", type: "circle", source: "buses", paint: {
+                    "circle-color": ["get", "color"], "circle-radius": 7, "circle-stroke-width": 1, "circle-stroke-color": "#FFFFFF"
+                }
+            });
+            map.addLayer({
+                id: "bus-numbers", type: "symbol", source: "buses", layout: {
+                    "text-field": ["get", "service"], "text-size": ["step", ["length", ["get", "service"]], 7, 3, 6, 4, 4.5]
+                },
+                paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
+            });
+            setSource(map.getSource<maplibre.GeoJSONSource>("buses")!);
+            const layers = ["routes-before-stop", "routes-after-stop", "points", "buses"];
+            map.on("mousemove", layers, event => {
+                if (pinElement.matches(":hover")) return;
+                const data = event.features?.[0]?.properties;
+                if (!data) return;
+                map.getCanvas().style.cursor = "pointer";
+                popupCode.textContent = data.code ? `${data.code} ` : "";
+                popupName.data = data.service ?? data.station ?? data.name ?? "";
+                popup.setOffset(10).setLngLat(event.lngLat).addTo(map);
+            });
+            map.on("mouseleave", layers, () => {
+                map.getCanvas().style.cursor = "";
+                if (!pinElement.matches(":hover")) popup.remove();
+            });
+            map.on("click", layers, event => {
+                const data = event.features?.[0]?.properties;
+                if (!data) return;
+                if (data.station) navigate(`/station/${data.station.toLowerCase().replaceAll(" ", "-")}`);
+                else if (data.service) navigate(`/bus/${data.service}`);
+            });
+        });
+        return () => {
+            setSource(undefined);
+            popup.remove();
+            pin.remove();
+            map.remove();
+        };
+    }, [network, stop, colorMode, navigate, palette]);
+
+    useEffect(() => {
+        if (!source) return;
+        const loadColors: Record<string, string> = { SEA: palette.success.main, SDA: palette.warning.main, LSD: palette.error.main };
+        const features: FeatureCollection["features"] = [];
+        for (const service of services ?? []) {
+            for (const bus of [service.NextBus, service.NextBus2, service.NextBus3]) {
+                const lng = Number(bus?.Longitude), lat = Number(bus?.Latitude);
+                if (!lng || !lat || Math.abs(lng) > 180 || Math.abs(lat) > 90) continue;
+                features.push({
+                    type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] },
+                    properties: { color: loadColors[bus.Load] ?? palette.text.disabled, service: String(service.ServiceNo) }
+                });
+            }
+        }
+        source.setData({ type: "FeatureCollection", features });
+    }, [source, services, palette]);
+
+    return (
+        <Paper ref={container} role="region" aria-label="Bus stop and connecting routes" sx={panelSize}>
+            {!stop.coordinates && <Typography sx={{ p: 2 }}>Map Unavailable</Typography>}
+        </Paper>
+    );
+}
+
+function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "now"> & {
+    services: Arrivals;
+    onRefresh: (arrival?: BusArrivalType) => void;
+}) {
+    const { code } = stop;
+    const arrivalRef = useRef<HTMLDivElement>(null);
+    const { light } = useTheme().palette.secondary;
+    const [time, setTime] = useState(now);
+    const refresh = Math.floor((time - now) / 20_000);
+
+    useEffect(() => {
+        const timer = setInterval(() => setTime(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+        fetch(`/api/bus-arrival?BusStopCode=${code}`, { signal })
+            .then(response => {
+                if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
+                return response.json();
+            })
+            .then(arrival => {
+                if (signal.aborted) return;
+                onRefresh(arrival);
+                if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                    arrivalRef.current?.animate([{ outlineColor: light }, { outlineColor: "transparent" }], 1000);
+                }
+            })
+            .catch(error => {
+                if (signal.aborted) return;
+                console.error("Failed to fetch bus arrivals", error);
+                onRefresh();
+            });
+        return () => controller.abort();
+    }, [code, refresh, light, onRefresh]);
+
+    return (
+        <Paper ref={arrivalRef} component="section" aria-label="Next bus arrivals" tabIndex={0}
+            sx={{ ...panelSize, px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
+                "&:focus-visible": { outlineColor: "primary.main" } }}>
+            {!services?.length ? <Typography role="status" sx={{ py: 1 }}>Arrivals Unavailable</Typography> : (
+                <Table size="small" aria-label="Bus arrivals" sx={{ "& .MuiTableCell-root": { textAlign: "center", verticalAlign: "middle" } }}>
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>Service</TableCell>
+                            <TableCell>Next</TableCell>
+                            <TableCell />
+                            <TableCell />
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {services.map(service => (
+                            <TableRow key={service.ServiceNo}>
+                                <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
+                                    <Link component={RouterLink} to={`/bus/${service.ServiceNo}`} variant="h6" underline="hover">{service.ServiceNo}</Link>
+                                </TableCell>
+                                {[service.NextBus, service.NextBus2, service.NextBus3].map((bus, i) => {
+                                    const seconds = Math.max(0, Math.ceil((new Date(bus?.EstimatedArrival).getTime() - time) / 1000));
+                                    const load = occupancyMap[bus?.Load];
+                                    const description = `${typeMap[bus?.Type] ?? "Bus"} · ${load ? load + " Occupancy" : "Occupancy Unavailable"}`;
+                                    return (
+                                        <TableCell key={i} sx={{ p: 0.5 }}>
+                                            {Number.isFinite(seconds) ? (
+                                                <Stack direction={{ xs: "column", sm: "row" }}
+                                                    sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}>
+                                                    <Typography sx={{ fontFamily: "monospace" }}>
+                                                        {seconds === 0 ? " Now " : `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${
+                                                                String(seconds % 60).padStart(2, "0")}`}
+                                                    </Typography>
+                                                    {(bus.Type || load) && (
+                                                        <Chip label={typeMap[bus.Type] ?? (bus.Type || "Bus")}
+                                                            size="small" title={description} aria-label={description}
+                                                            color={bus.Load === "SEA" ? "success" :
+                                                                bus.Load === "SDA" ? "warning" : bus.Load === "LSD" ? "error" : "default"} />
+                                                    )}
+                                                </Stack>
+                                            ) : "—"}
+                                        </TableCell>
+                                    );
+                                })}
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </Paper>
+    );
+}
+
+function RoadTable({ roads }: Pick<LoaderData, "roads">) {
+    return (
+        <section>
+            <Typography component="h2" variant="h5" sx={{ p: 1 }}>Index To Roads</Typography>
+            <Table size="small" aria-label="Index To Roads">
+                <TableHead><TableRow><TableCell>Road</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
+                <TableBody>
+                    {!roads.length && <TableRow><TableCell colSpan={2}>—</TableCell></TableRow>}
+                    {roads.map(row => (
+                        <TableRow key={row.name}>
+                            <TableCell component="th" scope="row">{row.name}</TableCell>
+                            <TableCell>
+                                {row.services.map(code => (
+                                    <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover"
+                                        sx={{ display: "inline-block", mr: 1.5 }}>{code}</Link>
+                                ))}
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </section>
+    );
+}
+
+function StationTable({ stations }: Pick<LoaderData, "stations">) {
+    return (
+        <section>
+            <Typography component="h2" variant="h5" sx={{ p: 1 }}>Index To Stations</Typography>
+            <Table size="small" aria-label="Index To Stations">
+                <TableHead><TableRow><TableCell>Train Station</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
+                <TableBody>
+                    {!stations.length && <TableRow><TableCell colSpan={2}>—</TableCell></TableRow>}
+                    {stations.map(row => (
+                        <TableRow key={row.name}>
+                            <TableCell component="th" scope="row">
+                                <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
+                                    {row.code.split(/\s+/).map(code => (
+                                        <Box component="span" key={code} sx={{
+                                            color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${
+                                                lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>{code}{" "}</Box>
+                                    ))}
+                                    {row.name}
+                                </Link>
+                            </TableCell>
+                            <TableCell>
+                                {row.services.map(code => (
+                                    <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover"
+                                        sx={{ display: "inline-block", mr: 1.5 }}>{code}</Link>
+                                ))}
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </section>
+    );
+}
+
+export default function Stop({ loaderData: { stop, network, now, nearby, roads, stations } }: Route.ComponentProps) {
+    const [live, setLive] = useState<BusArrivalType>();
+    const services = live?.BusStopCode === stop.code ? live.Services : undefined;
+    return (
+        <Container sx={{ pb: 2 }}>
+            <Breadcrumbs aria-label="Breadcrumb">
+                <Link component={RouterLink} to="/" underline="hover">Home</Link>
+                <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
+                <Typography color="text.primary" aria-current="page">{stop.code}</Typography>
+            </Breadcrumbs>
+            <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
+                <Typography component="h1" variant="h3">{stop.code} {stop.name}</Typography>
+                <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                    {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
+                    {nearby.flatMap(row => row.exits.map(exit => (
+                        <Chip key={row.code + exit} clickable component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`}
+                            label={<>
+                                {row.code.split(/\s+/).map(code => (
+                                    <Box component="span" key={code} sx={{
+                                        color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${
+                                            lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>{code}{" "}</Box>
+                                ))}
+                                {row.name} Exit {exit}
+                            </>} sx={{ borderRadius: 1, fontSize: "1rem", height: "auto", minHeight: 32, "& .MuiChip-label": { whiteSpace: "normal" } }} />
+                    )))}
+                </Stack>
+            </Box>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
+                <Stack sx={{ flex: { md: 1 }, minWidth: 0, gap: 1 }}>
+                    <StopMap stop={stop} network={network} services={services} />
+                    <NextBus key={stop.code} stop={stop} now={now} services={services} onRefresh={setLive} />
+                </Stack>
+                <Paper role="region" aria-label="Bus connection indexes" tabIndex={0}
+                    sx={{ flex: { md: 1 }, minWidth: 0, px: 1, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" }, overflow: "auto" }}>
+                    <StationTable stations={stations} />
+                    <RoadTable roads={roads} />
+                </Paper>
+            </Stack>
+        </Container>
+    );
+}

@@ -1,7 +1,7 @@
-import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import PlayCircleIcon from '@mui/icons-material/PlayCircle';
-import SyncIcon from "@mui/icons-material/Sync";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Link as RouterLink } from "react-router";
 
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
@@ -21,6 +21,7 @@ import Paper from "@mui/material/Paper";
 import Select from "@mui/material/Select";
 import Slider from "@mui/material/Slider";
 import Stack from "@mui/material/Stack";
+import { useColorScheme, useTheme } from "@mui/material/styles";
 import Switch from "@mui/material/Switch";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -31,21 +32,23 @@ import TableRow from "@mui/material/TableRow";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import { useColorScheme, useTheme } from "@mui/material/styles";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import PlayCircleIcon from "@mui/icons-material/PlayCircle";
+import SyncIcon from "@mui/icons-material/Sync";
 
-import type { FeatureCollection, LineString } from 'geojson';
 import * as maplibre from "maplibre-gl";
-import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
-import type { Route } from "./+types/bus_.$svc";
-import type { BusArrivalType, BusRouteType, BusStopType, BusServiceType, HyperlapseType, TimecodeType, StatusType, volumeMap } from "../types";
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
-import { lineMap, occupancyMap, operatorMap, typeMap } from "../types";
+
+import { lineMap, occupancyMap, operatorMap, storageUrl, typeMap } from "../constants";
+
+import type { FeatureCollection, LineString } from "geojson";
+import type { BusArrivalType, BusRouteType, BusServiceType, BusStopType, HyperlapseType, StatusType, TimecodeType, VolumeMapType } from "../types";
+import type { Route } from "./+types/bus_.$bus";
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
@@ -55,8 +58,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
-    const serviceNo = params.svc;
-    const storageUrl = "https://storage.googleapis.com/the-ost-app";
+    const serviceNo = params.bus;
     const [bus, hyperlapses, maps, timecodes] = await Promise.all([
         fetch(`${storageUrl}/bus/${serviceNo}.json`)
             .then(async (response): Promise<BusRouteType> => {
@@ -91,66 +93,21 @@ export async function loader({ params }: Route.LoaderArgs) {
     ]);
     const { stops: routes, services } = bus;
 
-    const pack = busPackage.find(pack => pack.services.flat().includes(params.svc));
-    const category = busType.find(type => type.services.flat().includes(params.svc))?.type;
+    const pack = busPackage.find(pack => pack.services.flat().includes(serviceNo));
+    const category = busType.find(type => type.services.flat().includes(serviceNo))?.type;
     const service = services.find(service => service.Direction === 1) ?? services[0];
     const route = routes.filter(stop => stop.Direction === (service?.Direction ?? 1)).sort((a, b) => a.StopSequence - b.StopSequence);
-    const normalize = (name: string) => ` ${name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
-    const endpoints = [service?.OriginName, service?.LoopDesc, service?.DestinationName].map(name => normalize(name ?? ""));
-    const roads = new Map<string, { name: string, count: number, stations: number, first: number, last: number }>();
-    route.forEach(stop => {
-        const name = stop.RoadName.trim();
-        if (!name || endpoints.some(endpoint => endpoint.includes(normalize(name)))) return;
-        const key = name.toLowerCase();
-        const road = roads.get(key) ?? { name, count: 0, stations: 0, first: stop.Distance, last: stop.Distance };
-        road.count++;
-        road.stations += stop.StnCode.filter(code => code.trim()).length;
-        road.last = stop.Distance;
-        roads.set(key, road);
-    });
-    const list = new Intl.ListFormat("en");
-    const stations = new Map<string, { name: string, codes: Set<string>, count: number, first: number }>();
-    route.forEach((stop, first) => stop.StnCode.forEach((code, i) => {
-        const name = stop.StnName[i]?.trim();
-        if (!name || !code.trim()) return;
-        const key = name.toLowerCase();
-        const station = stations.get(key) ?? { name, codes: new Set<string>(), count: 0, first };
-        code.trim().split(/\s+/).forEach(c => station.codes.add(c));
-        station.count++;
-        stations.set(key, station);
-    }));
-    const [roadList, stationList] = [
-        [...roads.values()].map(({ name, first, count, stations, last }) => ({ name, first, rank: [count, stations, last - first] })),
-        [...stations.values()].map(({ name, first, count, codes }) => ({ name, first, rank: [Number(codes.size > 1), count] }))
-    ].map(items => {
-        const selected: typeof items = [];
-        while (items.length && selected.length < 5) {
-            items.sort((a, b) => a.rank.reduce((order, value, i) => order || b.rank[i] - value, 0)
-                || (selected.length ? Math.min(...selected.map(s => Math.abs(b.first - s.first)))
-                    - Math.min(...selected.map(s => Math.abs(a.first - s.first))) : 0)
-                || a.first - b.first);
-            selected.push(items.shift()!);
-        }
-        return list.format(selected.sort((a, b) => a.first - b.first).map(item => item.name));
-    });
-    const type = category?.toLowerCase();
     const distance = route.length ? Number((route.at(-1)!.Distance - route[0].Distance).toFixed(1)) : 0;
     const duration = route.length ? Math.max(5, Math.round((route.length + 2 * distance - 0.008 * distance ** 2) / 5) * 5) : 0;
-    const part1 = `${pack?.operator ? `${pack.operator} ` : ""}Bus Service ${params.svc} is `
-        + `${type ? `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}` : "a bus"} route`
+    const description = [pack?.operator, category, "Bus Service", serviceNo].filter(Boolean).join(" ")
         + (service?.OriginName && (service.LoopDesc || service.DestinationName)
-            ? ` connecting ${service.OriginName} and ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
-            : " in Singapore") + (route.length ? "" : ".");
-    const part2 = (roadList ? `, travelling via ${roadList}` : "")
-        + (stationList ? `${roadList ? ", and" : ","} passing by ${stationList} stations` : "");
-    const part3 = route.length ? `, covering ${route.length} stops and `
-        + `${distance} kilometres`
-        + (duration ? ` in about ${duration} minutes.` : ".") : "";
+            ? ` connects ${service.OriginName} with ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
+            : " operates in Singapore")
+        + (route.length ? `, covering ${route.length} stops and ${distance} km in about ${duration} mins.` : ".");
 
     return {
-        serviceNo: params.svc,
-        pack, category, part1, part2, part3,
-        description: part1 + part2 + part3,
+        serviceNo,
+        pack, category, description,
         routes, services, hyperlapses, maps, timecodes
     };
 }
@@ -278,15 +235,15 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
         map.addSource("stops", { type: "geojson", data: { type: "FeatureCollection", features } });
         map.addLayer({
             id: "next-stop", type: "circle", source: "stops", filter: ["==", ["id"], -1],
-            paint: { "circle-color": palette.primary.light, "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 4, 16, 9] }
+            paint: { "circle-color": palette.primary.light, "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 7, 16, 12] }
         });
         map.addLayer({
             id: "stops", type: "circle", source: "stops",
             paint: {
                 "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], routeColor],
-                "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
-                    10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
-                    16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
+                "circle-radius": ["interpolate", ["linear"], ["zoom"],
+                    10, ["case", ["boolean", ["feature-state", "hover"], false], 7, 5],
+                    16, ["case", ["boolean", ["feature-state", "hover"], false], 12, 8]
                 ]
             }
         });
@@ -471,7 +428,7 @@ function BusJourney({ route, timecodes, handlePlay, statuses }: {
     }, [activeIndex, route]);
 
     return (
-        <TableContainer component={Paper} ref={container} tabIndex={0} role="region" sx={{ maxHeight: "80vh", scrollBehavior: "smooth", mb: 1, bgcolor: "action.hover" }}>
+        <TableContainer component={Paper} ref={container} tabIndex={0} role="region" sx={{ maxHeight: "80vh", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
             <Table>
                 <TableHead>
                     <TableRow>
@@ -624,25 +581,14 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
 }
 
 function BusAltRoutes({ stop }: { stop: BusStopType }) {
-    const services = [...new Set(stop.AltSvcNo)].map(number => ({
-        number,
-        suffixes: [...new Set(stop.AltSvcSuffix.filter((_, index) => stop.AltSvcNo[index] === number))]
-    }));
+    const services = [...new Set(stop.AltSvcNo.map((number, i) => `${number}${stop.AltSvcSuffix[i]}`))];
     return (
         <Stack direction="row">
-            {stop.AltSvcNo.length > 0 && <Box sx={{ flex: 1, minWidth: 0, p: 1, textAlign: "center" }}>
+            {services.length > 0 && <Box sx={{ flex: 1, minWidth: 0, p: 1, textAlign: "center" }}>
                 <Typography sx={{ mb: 1 }}>Other Services</Typography>
-                <Stack direction="row" sx={{ justifyContent: "center", flexWrap: "wrap", gap: 1 }}>
-                    {services.map(({ number, suffixes }) => (
-                        <Box key={number} sx={{ whiteSpace: "nowrap" }}>
-                            {suffixes.map((suffix, index) => (
-                                <Link key={suffix} component={RouterLink} to={`/bus/${number}${suffix}`} underline="hover">
-                                    {index === 0 ? `${number}${suffix}` : `/${suffix}`}
-                                </Link>
-                            ))}
-                        </Box>
-                    ))}
-                </Stack>
+                {services.map(code => (
+                    <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover" sx={{ display: "inline-block", mr: 1 }}>{code}</Link>
+                ))}
             </Box>}
             {stop.StnCode.length > 0 && <Box sx={{ flex: 1, minWidth: 0, p: 1, textAlign: "center" }}>
                 <Typography sx={{ mb: 1 }}>Nearby Stations</Typography>
@@ -709,29 +655,22 @@ function BusArrival({ arrival, open }: { arrival: BusArrivalType | null, open: b
     return (
         <Box sx={{ flex: 1, minWidth: 0, p: 1 }}>
             {service ? <>
-                <Typography sx={{ mb: 1 }}>Arrivals</Typography>
-                <Stack direction="row" sx={{ justifyContent: "space-evenly", gap: 2 }}>
+                <Typography sx={{ mb: 1 }}>Next Bus</Typography>
+                <Stack direction="row" sx={{ justifyContent: "space-evenly", gap: 1 }}>
                     {timings.map((timing, i) => {
                         if (!timing.EstimatedArrival) return null;
                         const seconds = Math.max(0, Math.ceil((new Date(timing.EstimatedArrival).getTime() - now) / 1000));
+                        const load = occupancyMap[timing.Load];
+                        const description = `${typeMap[timing.Type] ?? "Bus"} · ${load ? load + " occupancy" : "Occupancy unavailable"}`;
                         return (
-                            <Box key={i} sx={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
-                                <Typography>{seconds === 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</Typography>
-                                <Chip label={typeMap[timing.Type]} size="small" sx={{ my: 1 }} />
-                                <Stack direction="row" spacing={1} aria-label={occupancyMap[timing.Load]}>
-                                    {["SEA", "SDA", "LSD"].map((load, index) => (
-                                        <Box key={load} sx={{
-                                            width: 10, height: 10,
-                                            bgcolor: index <= ["SEA", "SDA", "LSD"].indexOf(timing.Load)
-                                                ? timing.Load === "SEA"
-                                                    ? "success.light" : timing.Load === "SDA"
-                                                        ? "warning.light" : timing.Load === "LSD"
-                                                            ? "error.light" : "action.disabled"
-                                                : "action.disabled"
-                                        }} />
-                                    ))}
-                                </Stack>
-                            </Box>
+                            <Stack key={i} sx={{ flex: 1, alignItems: "center", gap: 0.5 }}>
+                                <Typography sx={{ fontFamily: "monospace" }}>{seconds === 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</Typography>
+                                {(timing.Type || load) && (
+                                    <Chip label={timing.Type || "Bus"} size="small" title={description} aria-label={description}
+                                        color={timing.Load === "SEA" ? "success" : timing.Load === "SDA" ? "warning"
+                                            : timing.Load === "LSD" ? "error" : "default"} />
+                                )}
+                            </Stack>
                         );
                     })}
                 </Stack>
@@ -746,7 +685,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
     const [hour, setHour] = useState(new Date().getHours());
     const [weekday, setWeekday] = useState([0, 6].includes(new Date().getDay()) ? false : true);
     const [loading, setLoading] = useState(false);
-    const [volume, setVolume] = useState<Record<string, volumeMap> | null>(null);
+    const [volume, setVolume] = useState<Record<string, VolumeMapType> | null>(null);
 
     useEffect(() => {
         if (loading) return;
@@ -757,7 +696,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
             const volumeParams = new URLSearchParams({ Period: period });
             route.forEach(origin => volumeParams.append("Origin", origin.BusStopCode));
             route.forEach(destination => volumeParams.append("Destination", destination.BusStopCode));
-            const volumeResponse = await fetch(`/api/bus-volume?${volumeParams}`);
+            const volumeResponse = await fetch(`/api/od-volume?${volumeParams}`);
             const volumeData = await volumeResponse.json();
             setVolume(prev => ({ ...(prev ?? {}), [period]: volumeData }));
             setLoading(false);
@@ -767,7 +706,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
     }, [period, route, volume, loading]);
 
     return (
-        <Container sx={{ maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden", mb: 1 }}>
+        <Container sx={{ maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             {loading ? "Loading" : (
                 <>
                     <Stack direction="row" spacing={2} sx={{ justifyContent: "center", flexShrink: 0 }}>
@@ -857,7 +796,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
 }
 
 export default function Bus({
-    loaderData: { serviceNo, pack, category, part1, part2, part3, routes, services, hyperlapses, maps, timecodes }
+    loaderData: { serviceNo, pack, category, description, routes, services, hyperlapses, maps, timecodes }
 }: Route.ComponentProps) {
     const typeName = busType.find(type => type.services.flat().includes(serviceNo))?.name;
     const { palette } = useTheme();
@@ -912,25 +851,16 @@ export default function Bus({
     }, []);
 
     return (
-        <Container sx={{ textAlign: { xs: "center", md: "left" } }}>
+        <Container sx={{ pb: 2, textAlign: { xs: "center", md: "left" } }}>
             <Breadcrumbs aria-label="Breadcrumb" maxItems={3}>
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
                 <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
                 <Typography color="text.primary" aria-current="page">{serviceNo}</Typography>
             </Breadcrumbs>
-            <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
-                Bus Service {serviceNo}
-            </Typography>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 1 }}>
-                <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    {[
-                        { label: category, to: `/bus?view=type#${encodeURIComponent(`type-${typeName}`)}` },
-                        { label: pack?.name, to: `/bus?view=package#${encodeURIComponent(`package-${pack?.name}`)}` },
-                        { label: pack?.operator, to: `/bus?${new URLSearchParams({ view: "package", operator: pack?.operator ?? "" })}` }
-                    ].filter(({ label }) => Boolean(label)).map(({ label, to }) => (
-                        <Chip key={label} label={label} component={RouterLink} to={to} clickable sx={{ borderRadius: 1, fontSize: "1rem" }} />
-                    ))}
-                </Stack>
+            <Stack direction="row" sx={{ alignItems: "center", justifyContent: { xs: "center", sm: "space-between" }, flexWrap: "wrap", gap: 1 }}>
+                <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
+                    Bus Service {serviceNo}
+                </Typography>
                 {
                     services.some(s => s.Direction === 2) &&
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -951,31 +881,42 @@ export default function Bus({
                     </Stack>
                 }
             </Stack>
-            <Typography component="p" sx={{ my: 1, color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>
-                {part1}
-                <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>{part2}</Box>
-                {part3}
+            <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                {[
+                    { label: category, to: `/bus?view=type#${encodeURIComponent(`type-${typeName}`)}` },
+                    { label: pack?.name, to: `/bus?view=package#${encodeURIComponent(`package-${pack?.name}`)}` },
+                    { label: pack?.operator, to: `/bus?${new URLSearchParams({ view: "package", operator: pack?.operator ?? "" })}` }
+                ].filter(({ label }) => Boolean(label)).map(({ label, to }) => (
+                    <Chip key={label} label={label} component={RouterLink} to={to} clickable sx={{ borderRadius: 1, fontSize: "1rem" }} />
+                ))}
+            </Stack>
+            <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>
+                {description}
             </Typography>
-            <Box sx={{ my: 1 }}>
+            <Box sx={{ mt: 1 }}>
                 <BusInfo service={service} />
             </Box>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, my: 1 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 <BusMap map={map} route={route} service={service} timecodes={timecodes} handlePlay={handlePlay} statuses={statuses} />
                 {hyperlapse && <BusHyperlapses hyperlapse={hyperlapse} iframe={iframe} />}
             </Stack>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, my: 1 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mt: 1 }}>
                 <Typography component="h2" variant="h4" sx={{ display: { xs: "none", md: "block" } }}>{journey ? "Origin-Destination Volumes" : "Route Information"}</Typography>
-                <ToggleButtonGroup value={journey} size="small" exclusive onChange={(_, value) => {
+                <ToggleButtonGroup aria-label="Route view" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={journey} size="small" exclusive onChange={(_, value) => {
                     if (typeof value === "boolean") {
                         setJourney(value);
                         if (value) setVolume(`${serviceNo}-${direction}`);
                     }
                 }}>
-                    <ToggleButton value={false}>Route Info</ToggleButton>
-                    <ToggleButton value={true}>O-D Volumes</ToggleButton>
+                    {[false, true].map(value => (
+                        <ToggleButton key={String(value)} value={value} style={{
+                            border: 0, borderRadius: 20,
+                            backgroundColor: value === journey ? palette.primary.main : undefined
+                        }}>{value ? "O-D Volumes" : "Route Info"}</ToggleButton>
+                    ))}
                 </ToggleButtonGroup>
             </Stack>
-            <Box sx={{ my: 1 }}>
+            <Box sx={{ mt: 1 }}>
                 {!journey && <BusJourney route={route} service={service} timecodes={timecodes} handlePlay={handlePlay} statuses={statuses} />}
                 <Box hidden={!journey}>
                     {volume === `${serviceNo}-${direction}` && <BusVolume key={volume} route={route} />}
