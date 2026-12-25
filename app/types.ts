@@ -162,6 +162,7 @@ export type TrainScheduleType = {
     trips: TrainTripType[];
     calendar: Record<string, { start: string; end: string; days: boolean[]; exceptions: Record<string, boolean> }>;
     locations: Record<string, Position>;
+    exits?: Record<string, { code: string; coordinates: Position }[]>;
 };
 
 // Passenger volume

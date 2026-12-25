@@ -202,10 +202,7 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
 
         map.once("load", () => {
             const color: maplibre.ExpressionSpecification = ["to-color", ["get", ["get", "lineCode"], ["literal", colors]], palette.primary.main];
-            map.addSource("network", {
-                type: "geojson", data: network,
-                attribution: '<a href="https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view">LTA MRT Station Exit</a>'
-            });
+            map.addSource("network", { type: "geojson", data: network });
             map.addLayer({
                 id: "routes", type: "line", source: "network", filter: ["==", ["geometry-type"], "LineString"],
                 paint: { "line-color": color, "line-width": 4, "line-opacity": 0.82 }

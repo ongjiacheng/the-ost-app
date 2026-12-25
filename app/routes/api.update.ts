@@ -351,9 +351,9 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         ]);
         const map: FeatureCollection = JSON.parse(geometry.toString());
         const schedule: TrainScheduleType = JSON.parse(timetable.toString());
-        return { line, features: map.features, locations: schedule.locations };
+        return { line, features: map.features, locations: schedule.locations, exits: schedule.exits ?? {} };
     }));
-    for (const { line, features, locations } of rail) {
+    for (const { line, features, locations, exits } of rail) {
         const points = new Map<string, Position[]>();
         for (const { properties, geometry } of features) {
             if (geometry.type !== "Point") continue;
@@ -375,26 +375,15 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
             const station = stationIndexes.get(name)!;
             station.codes.push(...codes);
             if (!station.lines.includes(line)) station.lines.push(line);
+            for (const stationCode of codes) {
+                for (const exit of exits[stationCode] ?? []) {
+                    if (!station.exits.some(item => item.code === exit.code)) station.exits.push(exit);
+                }
+            }
             for (const point of positions.length ? positions : [coordinates]) {
                 stationPoints.get(name)!.push({ code: codes[0], coordinates: point });
             }
         }
-    }
-
-    const download = await fetch("https://api-open.data.gov.sg/v1/public/api/datasets/d_b39d3a0871985372d7e1637193335da5/poll-download");
-    if (!download.ok) throw new Error("Failed to request LTA station exits");
-    const { data } = await download.json();
-    const exitMap = await fetch(data.url);
-    if (!exitMap.ok) throw new Error("Failed to download LTA station exits");
-    const exits: FeatureCollection<Point, { STATION_NA: string; EXIT_CODE: string }> = await exitMap.json();
-    const byStation = new Map<string, StationIndex>();
-    for (const station of stationIndexes.values()) {
-        byStation.set(station.name.toUpperCase(), station);
-        for (const code of station.codes) byStation.set(code, station);
-    }
-    for (const { properties, geometry } of exits.features) {
-        const key = properties.STATION_NA.replace(/ (MRT|LRT) STATION$/, "").split(" / ")[0];
-        byStation.get(key)?.exits.push({ code: properties.EXIT_CODE.replace(/^Exit /, ""), coordinates: geometry.coordinates });
     }
 
     const indexes = new Map<string, StopIndex | StationIndex>();
@@ -501,14 +490,22 @@ async function buildTrainSchedules(bucket: ReturnType<Storage["bucket"]>) {
     }
     const schedules: Record<string, TrainScheduleType> = {};
     const stops = new Map<string, { code: string; platform: string; point: Position }>();
+    const exits = new Map<string, { code: string; coordinates: Position }[]>();
     for await (const row of buildRows("stops")) {
+        if (row.location_type === "2") {
+            const station = row.parent_station || row.stop_code;
+            const list = exits.get(station) ?? [];
+            list.push({ code: row.stop_name, coordinates: [+row.stop_lon, +row.stop_lat] });
+            exits.set(station, list);
+            continue;
+        }
         stops.set(row.stop_id, { code: row.stop_code, platform: row.platform_code, point: [+row.stop_lon, +row.stop_lat] });
     }
     const trips = new Map<string, { trip: TrainTripType; schedule: TrainScheduleType }>();
     for await (const row of buildRows("trips")) {
         const line = row.trip_id.split("_")[0];
         if (!Object.hasOwn(lines, line)) continue;
-        const schedule = schedules[line] ??= { calendar, trips: [], locations: {} };
+        const schedule = schedules[line] ??= { calendar, trips: [], locations: {}, exits: {} };
         const trip: TrainTripType = { id: row.trip_id, service: row.service_id, destination: row.trip_headsign, stops: [] };
         trips.set(trip.id, { trip, schedule });
         schedule.trips.push(trip);
@@ -518,6 +515,7 @@ async function buildTrainSchedules(bucket: ReturnType<Storage["bucket"]>) {
         const stop = stops.get(row.stop_id);
         if (!entry || !stop) continue;
         entry.schedule.locations[stop.code] = stop.point;
+        if (exits.has(stop.code)) entry.schedule.exits![stop.code] = exits.get(stop.code)!;
         entry.trip.stops[+row.stop_sequence] = [stop.code, buildSeconds(row.arrival_time), buildSeconds(row.departure_time), stop.platform];
     }
     for (const line of Object.keys(lines)) {
