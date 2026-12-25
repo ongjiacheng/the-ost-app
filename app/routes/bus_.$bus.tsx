@@ -666,7 +666,7 @@ function BusArrival({ arrival, open }: { arrival: BusArrivalType | null, open: b
                             <Stack key={i} sx={{ flex: 1, alignItems: "center", gap: 0.5 }}>
                                 <Typography sx={{ fontFamily: "monospace" }}>{seconds === 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</Typography>
                                 {(timing.Type || load) && (
-                                    <Chip label={timing.Type || "Bus"} size="small" title={description} aria-label={description}
+                                    <Chip label={typeMap[timing.Type] ?? (timing.Type || "Bus")} size="small" title={description} aria-label={description}
                                         color={timing.Load === "SEA" ? "success" : timing.Load === "SDA" ? "warning"
                                             : timing.Load === "LSD" ? "error" : "default"} />
                                 )}
