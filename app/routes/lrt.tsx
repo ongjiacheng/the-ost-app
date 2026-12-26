@@ -27,10 +27,10 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import stations from "../assets/stations.json";
 import { buildRailTracks } from "./api.update";
 
-import { crowdMap, holidays, lineMap, lines, storageUrl } from "../constants";
+import { holidays, lineMap, lines, storageUrl } from "../constants";
 
 import type { FeatureCollection, Position } from "geojson";
-import type { TrainCrowdType, TrainScheduleType, TrainStationType } from "../types";
+import type { TrainScheduleType, TrainStationType } from "../types";
 import type { Route } from "./+types/lrt";
 
 maplibre.setWorkerUrl(workerUrl);
@@ -82,8 +82,7 @@ export async function loader({ request }: Route.LoaderArgs) {
                 type: "Feature", geometry,
                 properties: {
                     line, lineCode: lines[line], name, slug: matches.length ? slug : undefined,
-                    stationCodes: matches.map(s => s.code).join(" "), stationName: matches[0]?.english,
-                    code: matches.find(s => group?.includes(s))?.code.split(" ")[0]
+                    stationCodes: matches.map(s => s.code).join(" "), stationName: matches[0]?.english
                 }
             });
         }
@@ -184,28 +183,6 @@ export default function LRT({ loaderData }: Route.ComponentProps) {
 
 function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderData"]) {
     const [mapInstance, setMapInstance] = useState<maplibre.Map | null>(null);
-    const [crowd, setCrowd] = useState<Record<string, TrainCrowdType>>({});
-
-    useEffect(() => {
-        const controller = new AbortController();
-        const query = new URLSearchParams((line ? [line] : Object.keys(lines)).map(code => ["TrainLine", code]));
-        let timer: ReturnType<typeof setTimeout>;
-        async function refresh() {
-            try {
-                const response = await fetch(`/api/train-crowd?${query}`, { signal: controller.signal });
-                const data = response.ok ? await response.json() : {};
-                if (!controller.signal.aborted) setCrowd(data);
-            } catch {
-                if (!controller.signal.aborted) setCrowd({});
-            }
-            if (!controller.signal.aborted) timer = setTimeout(refresh, 600_000 - Date.now() % 600_000);
-        }
-        refresh();
-        return () => {
-            controller.abort();
-            clearTimeout(timer);
-        };
-    }, [line]);
     const container = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
     const { revalidate } = useRevalidator();
@@ -269,13 +246,7 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                         10, ["case", ["boolean", ["feature-state", "hover"], false], 0, 2],
                         16, ["case", ["boolean", ["feature-state", "hover"], false], 0, 4]
                     ],
-                    "circle-stroke-color": [
-                        "match", ["feature-state", "crowd"],
-                        "l", palette.success[colorMode],
-                        "m", palette.warning[colorMode],
-                        "h", palette.error[colorMode],
-                        palette.grey[colorMode === "dark" ? 700 : 400]
-                    ],
+                    "circle-stroke-color": palette.grey[colorMode === "dark" ? 700 : 400],
                     "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], lineColor],
                     "circle-radius": ["interpolate", ["linear"], ["zoom"],
                         10, ["case", ["boolean", ["feature-state", "hover"], false], 7, 5],
@@ -332,10 +303,8 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                     identifier.textContent = String(run);
                     content.replaceChildren(identifier, ` to ${name}`, detail);
                 } else if (station !== undefined) {
-                    const level: TrainCrowdType["CrowdLevel"] = map.getFeatureState({ source: "network", id: station }).crowd ?? "NA";
                     identifier.textContent = stationCodes;
-                    detail.textContent = level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`;
-                    content.replaceChildren(identifier, ` ${name}`, detail);
+                    content.replaceChildren(identifier, ` ${name}`);
                 }
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
             }
@@ -365,16 +334,6 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
         mapInstance.removeFeatureState({ source: "network" });
         mapInstance.getSource<maplibre.GeoJSONSource>("network")?.setData(network);
     }, [mapInstance, network]);
-
-    useEffect(() => {
-        if (!mapInstance?.getStyle()?.sources?.network) return;
-        for (const [id, { properties, geometry }] of network.features.entries()) {
-            if (geometry.type !== "Point" || !properties) continue;
-            mapInstance.setFeatureState({ source: "network", id }, {
-                crowd: crowd[properties.code]?.CrowdLevel ?? "NA"
-            });
-        }
-    }, [mapInstance, network, crowd]);
 
     useEffect(() => {
         if (!mapInstance?.getStyle()?.sources?.trains) return;

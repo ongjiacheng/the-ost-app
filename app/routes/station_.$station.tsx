@@ -22,7 +22,7 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import stationGroups from "../assets/stations.json";
-import { crowdMap, holidays, lineMap, lines, storageUrl } from "../constants";
+import { crowdMap, holidays, lineMap, lines, stationLines, storageUrl } from "../constants";
 import { buildRailTracks } from "./api.update";
 import type { FeatureCollection, Position } from "geojson";
 import type { StationIndex, TrainCrowdType, TrainScheduleType, TrainTimingType } from "../types";
@@ -542,19 +542,17 @@ export default function Station({ loaderData: { station, network, now, stops, st
             </Breadcrumbs>
             <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
                 <Typography component="h1" variant="h3">
-                    {station.codes.map(code =>
-                        <Box component="span" key={code} sx={{ color: `light-dark(${lineMap[code.slice(0, 2)].light}, ${
-                            lineMap[code.slice(0, 2)].dark})` }}>{`${code} `}</Box>
-                    )}{station.name}
+                    {station.name}
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                     {[station.chinese, station.malay, station.tamil].map(name => name && (
                         <Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />
                     ))}
-                    {station.lines.map(line => {
+                    {station.codes.map(code => {
+                        const line = stationLines[code.slice(0, 2)];
                         const { light, dark } = lineMap[lines[line]];
                         return (
-                            <Chip key={line} label={line} clickable component={RouterLink} to={`/${line.endsWith("LRT") ? "lrt" : "mrt"}?line=${line}`}
+                            <Chip key={code} label={code} clickable component={RouterLink} to={`/${line.endsWith("LRT") ? "lrt" : "mrt"}?line=${line}`}
                                 sx={theme => ({
                                     borderRadius: 1, fontSize: "1rem", bgcolor: `light-dark(${dark}, ${light})`,
                                     color: theme.palette.common.black,
