@@ -44,6 +44,7 @@ const theme = createTheme({
             styleOverrides: {
                 ol: ({ theme }) => ({
                     flexWrap: "nowrap", overflowX: "auto", whiteSpace: "nowrap",
+                    '& [aria-current="page"]': { fontWeight: 700 },
                     [theme.breakpoints.down("sm")]: { width: "max-content", maxWidth: "100%", marginInline: "auto" }
                 })
             }

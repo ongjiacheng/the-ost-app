@@ -76,19 +76,19 @@ export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
             <BusMap stops={stops} />
             {view === "package" &&
                 busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
-                    <Box component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
+                    <Stack component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
                         <Typography component="h2" variant="h5" sx={{ mb: 0 }}>{pack.name} Bus Package</Typography>
                         <Typography color="text.secondary" sx={{ mb: 1 }}>Operated by {pack.operator} from {pack.depot} Bus Depot</Typography>
                         <BusTable table={pack.services} />
-                    </Box>
+                    </Stack>
                 ))
             }
             {view === "type" && (
                 busType.map(type => (
-                    <Box component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 3 }}>
+                    <Stack component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 3 }}>
                         <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{type.name}</Typography>
                         <BusTable table={type.services} />
-                    </Box>
+                    </Stack>
                 ))
             )}
         </Container>
@@ -145,7 +145,9 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 if (hoveredStop !== undefined) map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: false });
                 hoveredStop = stop.id;
                 map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
-                content.textContent = `${stop.properties.code} ${stop.properties.name}`;
+                const stopCode = document.createElement("strong");
+                stopCode.textContent = stop.properties.code;
+                content.replaceChildren(stopCode, ` ${stop.properties.name}`);
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
                 map.getCanvas().style.cursor = "pointer";
             });

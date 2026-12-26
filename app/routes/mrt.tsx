@@ -177,10 +177,10 @@ export default function MRT({ loaderData }: Route.ComponentProps) {
             <RailMap key={line} {...loaderData} />
             {stations.filter(group => group.line.endsWith(" MRT Line") &&
                 (!line || group.stations.some(station => station.code.startsWith(lines[line])))).map(group => (
-                <Box component="section" key={group.line} sx={{ mt: 3, textAlign: "left" }}>
+                <Stack component="section" key={group.line} sx={{ mt: 3, textAlign: "left" }}>
                     <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>{group.line}</Typography>
                     <RailTable table={group.stations} />
-                </Box>
+                </Stack>
             ))}
         </Container>
     )
@@ -303,8 +303,14 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                     identifier.textContent = String(run);
                     content.replaceChildren(identifier, ` to ${name}`, detail);
                 } else if (station !== undefined) {
-                    identifier.textContent = stationCodes;
-                    content.replaceChildren(identifier, ` ${name}`);
+                    content.replaceChildren();
+                    for (const id of (stationCodes ?? "").split(/\s+/)) {
+                        const label = document.createElement("strong");
+                        label.textContent = `${id} `;
+                        label.style.color = lineMap[id.slice(0, 2)]?.light ?? "inherit";
+                        content.append(label);
+                    }
+                    content.append(name);
                 }
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
             }
@@ -399,11 +405,13 @@ function RailTable(props: { table: TrainStationType[] }) {
                     {props.table.map(station => (
                         <TableRow key={station.code}>
                             <TableCell>
-                                <Typography variant="body2" sx={theme => ({
-                                    color: lineMap[station.code.slice(0, 2)]?.light ?? "#999999",
-                                    ...theme.applyStyles("dark", { color: lineMap[station.code.slice(0, 2)]?.dark ?? "#999999" })
-                                })}>
-                                    {station.code}
+                                <Typography variant="body2">
+                                    {station.code.split(/\s+/).map((text, index) => (
+                                        <Typography component="strong" variant="inherit" key={index} sx={theme => ({
+                                            fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
+                                            ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
+                                        })}>{index > 0 && " "}{text}</Typography>
+                                    ))}
                                 </Typography>
                             </TableCell>
                             <TableCell>

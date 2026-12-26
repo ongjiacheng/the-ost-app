@@ -10,6 +10,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import FormControl from "@mui/material/FormControl";
+import InputBase from "@mui/material/InputBase";
 import InputLabel from "@mui/material/InputLabel";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
@@ -172,7 +173,8 @@ export default function Infobar() {
                     <Typography sx={{ mb: 2 }}>Choose a JSON file with timecodes of the format (svcNo)_(dir).json.</Typography>
                     <Button component="label" variant="outlined">
                         {timecodeFile?.name ?? "Choose JSON file"}
-                        <input type="file" accept=".json,application/json" hidden onChange={event => setTimecodeFile(event.target.files?.[0] ?? null)} />
+                        <InputBase type="file" slots={{ root: "span" }} sx={{ display: "none" }} slotProps={{ input: { accept: ".json,application/json" } }}
+                            onChange={event => setTimecodeFile((event.target as HTMLInputElement).files?.[0] ?? null)} />
                     </Button>
                 </DialogContent>
                 <DialogActions>

@@ -329,12 +329,12 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
                                     <Box key={entry.text}>
                                         {entry.station ? (
                                             <Link component={RouterLink} to={`/station/${entry.station.english.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                                {entry.text.split(/\b([A-Z]{1,3}\d+|STC|PTC|CG)\b/g).map((text, index) => (
-                                                    <Box component="span" key={index} sx={theme => ({
-                                                        color: lineMap[text.slice(0, 2)]?.light ?? "inherit",
-                                                        ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark ?? "inherit" })
-                                                    })}>{text}</Box>
-                                                ))}
+                                                {entry.text.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
+                                                    <Typography component="strong" variant="inherit" key={index} sx={theme => ({
+                                                        fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
+                                                        ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
+                                                    })}>{text}</Typography>
+                                                ) : text)}
                                             </Link>
                                         ) : entry.link ? (
                                             <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ time: entry.link.time, autoplay: true }} underline="hover">
@@ -467,12 +467,25 @@ export default function ParkConnector({ loaderData: { track, linked, description
                 <Link component={RouterLink} to="/cycle" underline="hover">Cycle</Link>
                 <Typography color="text.primary" aria-current="page">{track.title}</Typography>
             </Breadcrumbs>
-            <Stack direction="row" sx={{ alignItems: "center", justifyContent: { xs: "center", sm: "space-between" }, flexWrap: "wrap", gap: 1 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", columnGap: 1 }}>
                 <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
                     {track.title}
                 </Typography>
+                <Stack direction="row" sx={{ width: "100%", order: { md: 1 }, flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                    {track.routes.names.map(route => (
+                        <Chip key={route} label={route} sx={theme => ({
+                            borderRadius: 1, fontSize: "1rem",
+                            bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
+                            color: theme.palette.common.black,
+                            ...theme.applyStyles("dark", {
+                                bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main,
+                                color: theme.palette.common.white
+                            })
+                        })} />
+                    ))}
+                </Stack>
                 {track.direction.length > 1 && (
-                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: { xs: 1, md: 0 } }}>
                         <ToggleButtonGroup aria-label="Direction" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={bound.bound} size="small" exclusive onChange={(_, value) => {
                             if (value) {
                                 setSelected({ key: location.key, bound: value });
@@ -488,19 +501,6 @@ export default function ParkConnector({ loaderData: { track, linked, description
                         </ToggleButtonGroup>
                     </Stack>
                 )}
-            </Stack>
-            <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                {track.routes.names.map(route => (
-                    <Chip key={route} label={route} sx={theme => ({
-                        borderRadius: 1, fontSize: "1rem",
-                        bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
-                        color: theme.palette.common.black,
-                        ...theme.applyStyles("dark", {
-                            bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main,
-                            color: theme.palette.common.white
-                        })
-                    })} />
-                ))}
             </Stack>
             <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>
                 {description}

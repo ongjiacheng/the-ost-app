@@ -9,6 +9,7 @@ import Container from "@mui/material/Container";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import { useColorScheme, useTheme } from "@mui/material/styles";
+import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -23,7 +24,7 @@ import DirectionsBikeIcon from "@mui/icons-material/DirectionsBike";
 import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
-import { storageUrl } from "../constants";
+import { lineMap, storageUrl } from "../constants";
 
 import type { FeatureCollection } from "geojson";
 import type { VideoType } from "../types";
@@ -200,7 +201,7 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
     }).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 
     return (
-        <Box component="section" sx={{ textAlign: "left" }}>
+        <Stack component="section" sx={{ textAlign: "left" }}>
             <CycleMap />
             <Typography component="h2" variant="h5" sx={{ mt: 3, mb: 1, textAlign: "center" }}>Park Connectors</Typography>
             <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Park connectors" sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
@@ -219,13 +220,13 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
                     </TableBody>
                 </Table>
             </TableContainer>
-        </Box>
+        </Stack>
     )
 }
 
 function CyclingTowns({ videos }: { videos: VideoType[] }) {
     return (
-        <Box component="section" sx={{ mt: 3, textAlign: "left" }}>
+        <Stack component="section" sx={{ mt: 3, textAlign: "left" }}>
             <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Cycling Towns</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
                 <Table aria-label="Cycling towns">
@@ -235,7 +236,14 @@ function CyclingTowns({ videos }: { videos: VideoType[] }) {
                                 <TableCell sx={{ p: 0 }}>
                                     <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
                                         underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
-                                        {video.title}
+                                        <Typography component="span" variant="inherit">
+                                            {video.title.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
+                                                <Typography component="strong" variant="inherit" key={index} sx={theme => ({
+                                                    fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
+                                                    ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
+                                                })}>{text}</Typography>
+                                            ) : text)}
+                                        </Typography>
                                         <ArrowOutwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>
                                 </TableCell>
@@ -244,6 +252,6 @@ function CyclingTowns({ videos }: { videos: VideoType[] }) {
                     </TableBody>
                 </Table>
             </Paper>
-        </Box>
+        </Stack>
     )
 }

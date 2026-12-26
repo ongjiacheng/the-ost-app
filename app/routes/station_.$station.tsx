@@ -18,6 +18,9 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+
 import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
@@ -51,6 +54,8 @@ export async function loader({ params }: Route.LoaderArgs) {
     const timings = new Map<string, TrainTimingType & { to?: string }>();
     const tracks: Record<string, Position[]> = {};
     const patterns = new Map<string, { lineCode: string; name: string; stops: [string, number, number][]; runs: [number, number][] }>();
+    const locations = new Map<string, { coordinates: Position; lineCode: string }>();
+    const platforms = new Map<string, { coordinates: Position; letters: Map<string, Set<string>> }>();
     await Promise.all(station.lines.map(async line => {
         const lineCode = lines[line];
         const [map, schedule] = await Promise.all([
@@ -61,20 +66,21 @@ export async function loader({ params }: Route.LoaderArgs) {
         if (map && schedule) {
             Object.assign(tracks, map.directionalTracks && map.tracks ? map.tracks : buildRailTracks(map.features, group?.stations ?? []));
         }
-        for (const { properties, geometry } of map?.features ?? []) {
-            const label = properties?.["name:en"] ?? properties?.name ?? "";
-            const slug = geometry.type === "Point" && label.replace(/ (?:\([A-Z]+\d+\)|- .*Loop.*)$/, "")
-                .toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, "");
-            if (slug === params.station) continue;
-            const matches = slug ? names.get(slug) : undefined;
-            network.features.push({
-                type: "Feature", geometry, properties: {
-                    lineCode, slug: matches ? slug : undefined, name: matches?.[0].english ?? label,
-                    stationCodes: matches?.map(row => row.code).join(" ")
-                }
-            });
+        for (const { geometry } of map?.features ?? []) {
+            if (geometry.type === "LineString") network.features.push({ type: "Feature", geometry, properties: { lineCode } });
         }
         if (!schedule) return;
+        for (const [code, coordinates] of Object.entries(schedule.locations)) locations.set(code, { coordinates, lineCode });
+        for (const [, offsets] of schedule.patterns) for (const [code, , , platform] of offsets) {
+            if (!platform || !station.codes.includes(code)) continue;
+            const coordinates = schedule.locations[code];
+            if (!coordinates) continue;
+            const key = coordinates.join();
+            if (!platforms.has(key)) platforms.set(key, { coordinates, letters: new Map() });
+            const { letters } = platforms.get(key)!;
+            if (!letters.has(lineCode)) letters.set(lineCode, new Set());
+            for (const letter of platform.split("/")) letters.get(lineCode)!.add(letter.trim());
+        }
         for (const start of [midnight - 86400, midnight, midnight + 86400]) {
             const date = new Date((start + 28800) * 1000);
             const isoDate = date.toISOString().slice(0, 10);
@@ -123,6 +129,22 @@ export async function loader({ params }: Route.LoaderArgs) {
             }
         }
     }));
+    for (const [slug, rows] of names) {
+        if (slug === params.station) continue;
+        const ids = [...new Set(rows.flatMap(row => row.code.split(" ")))];
+        for (const code of ids) {
+            if (!locations.has(code)) continue;
+            const { coordinates, lineCode } = locations.get(code)!;
+            const shared = ids.filter(id => locations.get(id)?.coordinates.join() === coordinates.join());
+            network.features.push({
+                type: "Feature", geometry: { type: "Point", coordinates },
+                properties: {
+                    slug, name: rows[0].english, stationCodes: ids.join(" "), lineCode, station: code,
+                    offset: [0, (shared.indexOf(code) - (shared.length - 1) / 2) * 2.4]
+                }
+            });
+        }
+    }
     const trips = [...patterns.values()];
     const neighbours: Record<string, string[]> = {};
     for (const key of Object.keys(tracks)) {
@@ -160,7 +182,16 @@ export async function loader({ params }: Route.LoaderArgs) {
         grouped.set(row.services, [...groups.values()].map(group => group.sort()));
     }
     return {
-        station: { ...station, chinese, malay, tamil, timings: [...timings.values()] }, network, now, tracks, trips,
+        station: {
+            ...station, chinese, malay, tamil, timings: [...timings.values()],
+            coordinates: station.codes.map(code => locations.get(code)?.coordinates).find(Boolean),
+            platformGroups: [...platforms.values()].map(({ coordinates, letters }) => ({
+                coordinates,
+                labels: [...letters].map(([lineCode, values]) => ({ lineCode, label: [...values].sort().join("/") }))
+                    .sort((a, b) => a.label.localeCompare(b.label))
+            }))
+        },
+        network, now, tracks, trips,
         stops: stops.map(stop => ({ ...stop, services: grouped.get(stop.services)! })),
         stations: stations.map(row => ({ ...row, services: grouped.get(row.services)! }))
     };
@@ -186,16 +217,12 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
     useEffect(() => {
         if (!colorMode || !container.current || !station.coordinates) return;
         const center = station.coordinates as [number, number];
-        const code = station.codes.join(" ");
         const map = new maplibre.Map({
             container: container.current,
-            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 15, attributionControl: false
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 15, attributionControl: false,
+            crossSourceCollisions: false
         });
         const colors = Object.fromEntries(Object.entries(lineMap).map(([code, value]) => [code, value[colorMode]]));
-        const pin = new maplibre.Marker({ color: colors[code.slice(0, 2)] ?? palette.primary.main }).setLngLat(center).addTo(map);
-        const pinElement = pin.getElement();
-        pinElement.setAttribute("aria-label", `Current station ${code} ${station.name}`);
-
         map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
@@ -209,45 +236,87 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
         detail.style.display = "block";
         let pointer: maplibre.MapMouseEvent | undefined;
         let timer: ReturnType<typeof setInterval>;
-        pinElement.onmouseenter = () => {
-            content.style.cssText = "color:#222";
-            identifier.textContent = code;
-            content.replaceChildren(identifier, ` ${station.name}`);
-            popup.setOffset(42).setLngLat(pin.getLngLat()).addTo(map);
-        };
-        pinElement.onmouseleave = () => popup.remove();
+        const markers = station.platformGroups.map(({ coordinates, labels }) => {
+            const group = document.createElement("div");
+            group.style.cssText = "display:flex;gap:2px;font-size:10px;line-height:18px;white-space:nowrap";
+            group.setAttribute("aria-label", `Current station ${station.codes.join(" ")} ${station.name}, platforms ${labels.map(item => item.label).join(", ")}`);
+            for (const { lineCode, label } of labels) {
+                const badge = document.createElement("span");
+                const fill = colors[lineCode] ?? palette.primary.main;
+                badge.textContent = label;
+                badge.style.cssText = `border-radius:4px;padding:0 6px;background:${fill};color:${palette.getContrastText(fill)}`;
+                group.append(badge);
+            }
+            const marker = new maplibre.Marker({ element: group }).setLngLat(coordinates as [number, number]).addTo(map);
+            group.onmouseenter = () => {
+                content.style.cssText = "color:#222";
+                content.replaceChildren();
+                for (const id of station.codes) {
+                    const label = document.createElement("strong");
+                    label.textContent = `${id} `;
+                    label.style.color = lineMap[id.slice(0, 2)]?.light ?? "inherit";
+                    content.append(label);
+                }
+                content.append(station.name);
+                popup.setOffset(10).setLngLat(marker.getLngLat()).addTo(map);
+            };
+            group.onmouseleave = () => popup.remove();
+            return marker;
+        });
 
         map.once("load", () => {
-            const color: maplibre.ExpressionSpecification = ["to-color", ["get", ["get", "lineCode"], ["literal", colors]], palette.primary.main];
-            map.addSource("network", { type: "geojson", data: network, generateId: true });
-            map.addLayer({
-                id: "routes", type: "line", source: "network", filter: ["==", ["geometry-type"], "LineString"],
-                paint: { "line-color": color, "line-width": 4, "line-opacity": 0.82 }
+            map.addSource("network", {
+                type: "geojson",
+                data: { type: "FeatureCollection", features: network.features.filter(feature => feature.geometry.type === "LineString") }
             });
             map.addLayer({
-                id: "stations", type: "circle", source: "network", filter: ["all", ["==", ["geometry-type"], "Point"], ["has", "lineCode"]],
+                id: "routes", type: "line", source: "network",
                 paint: {
-                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], color],
-                    "circle-radius": ["interpolate", ["linear"], ["zoom"],
-                        10, ["case", ["boolean", ["feature-state", "hover"], false], 7, 5],
-                        16, ["case", ["boolean", ["feature-state", "hover"], false], 12, 8]
-                    ]
+                    "line-color": ["to-color", ["get", ["get", "lineCode"], ["literal", colors]], palette.primary.main],
+                    "line-width": 4, "line-opacity": 0.82
                 }
             });
             const context = new OffscreenCanvas(80, 56).getContext("2d")!;
-            for (const [key, width, height, fill] of [["exit", 36, 36, "#F8D45E"], ["stop", 80, 40, "#A1D242"]] as const) {
+            const textColors: Record<string, string> = {};
+            const badges: [string, number, number, string][] = [
+                ["exit", 36, 36, "#F8D45E"],
+                ["stop", 80, 40, "#A1D242"]
+            ];
+            for (const line of station.lines) {
+                const prefix = lines[line];
+                const fill = colors[prefix] ?? palette.primary.main;
+                badges.push([`station-${prefix}`, 36, 36, fill]);
+                textColors[prefix] = palette.getContrastText(fill);
+            }
+            for (const [key, width, height, fill] of badges) {
                 context.clearRect(0, 0, width, height);
                 context.beginPath();
                 context.fillStyle = fill;
                 context.roundRect(0, 0, width, height, 8);
                 context.fill();
-                map.addImage(key, context.getImageData(0, 0, width, height), { pixelRatio: 2 });
+                map.addImage(key, context.getImageData(0, 0, width, height), { pixelRatio: 2, stretchX: [[8, width - 8]] });
+            }
+            for (const key of ["exit", "stop", "station"] as const) {
+                const isStation = key === "station";
+                const id = `${key}s`;
+                map.addSource(id, {
+                    type: "geojson",
+                    data: { type: "FeatureCollection", features: network.features.filter(feature => feature.properties?.[key] != null) }
+                });
                 map.addLayer({
-                    id: `${key}s`, type: "symbol", source: "network", filter: ["has", key],
+                    id, type: "symbol", source: id,
                     layout: {
-                        "icon-image": key, "text-field": ["get", key], "text-size": 10
+                        "icon-image": isStation ? "station-{lineCode}" : key,
+                        "text-field": ["get", key], "text-size": 10,
+                        ...(isStation && {
+                            "icon-text-fit": "width",
+                            "icon-text-fit-padding": [0, 6, 0, 6],
+                            "text-offset": ["array", "number", 2, ["get", "offset"]]
+                        })
                     },
-                    paint: { "text-color": "#222" }
+                    paint: {
+                        "text-color": isStation ? ["to-color", ["get", ["get", "lineCode"], ["literal", textColors]], "#222"] : "#222"
+                    }
                 });
             }
 
@@ -270,23 +339,15 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
             map.addLayer({
                 id: "trains", type: "symbol", source: "trains", layout: {
                     "icon-image": "train-{lineCode}", "icon-rotate": ["get", "bearing"],
-                    "icon-rotation-alignment": "map", "icon-pitch-alignment": "viewport", "icon-allow-overlap": true, "icon-ignore-placement": true
+                    "icon-rotation-alignment": "map", "icon-pitch-alignment": "viewport"
                 }
             });
             setSource(map.getSource<maplibre.GeoJSONSource>("trains")!);
-            let hoveredStation: string | number | undefined;
             const hover = (event: maplibre.MapMouseEvent) => {
-                const onPin = pinElement.matches(":hover");
-                const feature = event.type === "mouseout" || onPin ? undefined : map.queryRenderedFeatures(event.point, {
+                if (markers.some(marker => marker.getElement().matches(":hover"))) return;
+                const feature = event.type === "mouseout" ? undefined : map.queryRenderedFeatures(event.point, {
                     layers: ["trains", "stops", "stations"]
                 })[0];
-                const id = feature?.layer.id === "stations" ? feature.id : undefined;
-                if (id !== hoveredStation) {
-                    if (hoveredStation !== undefined) map.removeFeatureState({ source: "network", id: hoveredStation }, "hover");
-                    if (id !== undefined) map.setFeatureState({ source: "network", id }, { hover: true });
-                    hoveredStation = id;
-                }
-                if (onPin) return;
                 const data = feature?.properties;
                 map.getCanvas().style.cursor = data?.stop || data?.slug ? "pointer" : "";
                 if (feature?.layer.id === "trains") {
@@ -299,10 +360,16 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
                     detail.textContent = `${departing ? "Departs" : "Arrives"} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
                     content.replaceChildren(identifier, ` to ${name}`, detail);
                     popup.setOffset(8);
-                } else if (data?.stop || data?.slug) {
+                } else if (data?.stop || data?.station) {
                     content.style.cssText = "color:#222";
-                    identifier.textContent = data.stop ?? data.stationCodes;
-                    content.replaceChildren(identifier, ` ${data.name}`);
+                    content.replaceChildren();
+                    for (const id of (data.stop ?? data.stationCodes).split(/\s+/)) {
+                        const label = document.createElement("strong");
+                        label.textContent = `${id} `;
+                        label.style.color = lineMap[id.slice(0, 2)]?.light ?? "inherit";
+                        content.append(label);
+                    }
+                    content.append(data.name);
                     popup.setOffset(10);
                 } else return popup.remove();
                 popup.setLngLat(event.lngLat).addTo(map);
@@ -316,6 +383,7 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
                 if (pointer && popup.isOpen()) hover(pointer);
             }, 1000);
             map.on("click", ["stops", "stations"], event => {
+                if (markers.some(marker => marker.getElement().contains(event.originalEvent.target as Node))) return;
                 const data = event.features?.[0]?.properties;
                 if (data?.stop) navigate(`/stop/${data.stop}`);
                 else if (data?.slug) navigate(`/station/${data.slug}`);
@@ -325,7 +393,7 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
             clearInterval(timer);
             setSource(undefined);
             popup.remove();
-            pin.remove();
+            for (const marker of markers) marker.remove();
             map.remove();
         };
     }, [network, station, colorMode, navigate, palette]);
@@ -433,7 +501,6 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                     a.times[0].departure - b.times[0].departure || a.destination.localeCompare(b.destination));
                 const platformRows = new Map<string, number>();
                 for (const { platform } of daily) platformRows.set(platform, (platformRows.get(platform) ?? 0) + 1);
-                const { light, dark } = lineMap[code.slice(0, 2)];
                 const level = crowd[code]?.CrowdLevel ?? "NA";
                 return (
                     <Box key={code} sx={{ py: 1, textAlign: "center" }}>
@@ -441,17 +508,25 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                             {(["previous", "next"] as const).map(side => (
                                 <Stack key={side} sx={{ flex: 1, overflowWrap: "anywhere", order: side === "previous" ? -1 : 1, textAlign: side === "previous" ? "left" : "right" }}>
                                     {railStations.get(code)?.[side].map(id => (
-                                        <Link key={id} component={RouterLink} to={`/station/${railStations.get(id)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                            {side === "previous" && "← "}
-                                            <Box component="span" sx={theme => ({ color: light, ...theme.applyStyles("dark", { color: dark }) })}>{id}</Box>
-                                            {side === "next" && " →"}<br />
-                                            {railStations.get(id)!.name}
+                                        <Link key={id} component={RouterLink} to={`/station/${railStations.get(id)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
+                                            sx={{ display: "flex", flexDirection: side === "previous" ? "row" : "row-reverse", gap: 0.5 }}>
+                                            {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
+                                            <Typography component="span" variant="inherit">
+                                                <Typography component="strong" variant="inherit" sx={theme => ({
+                                                    display: "block", fontWeight: 700, color: lineMap[id.slice(0, 2)]?.light,
+                                                    ...theme.applyStyles("dark", { color: lineMap[id.slice(0, 2)]?.dark })
+                                                })}>{id}</Typography>
+                                                {railStations.get(id)!.name}
+                                            </Typography>
                                         </Link>
                                     ))}
                                 </Stack>
                             ))}
                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: "center" }}>
-                                <Typography variant="h6" sx={theme => ({ color: light, ...theme.applyStyles("dark", { color: dark }) })}>{code}</Typography>
+                                <Typography variant="h6" sx={theme => ({
+                                    fontWeight: 700, color: lineMap[code.slice(0, 2)]?.light,
+                                    ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark })
+                                })}>{code}</Typography>
                                 <Chip size="small"
                                     label={level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`}
                                     color={level === "l" ? "success" : level === "m" ? "warning" : level === "h" ? "error" : "default"} />
@@ -461,9 +536,10 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                             <Table size="small" aria-label={`Train timings for ${code}`} sx={{ "& .MuiTableCell-root": { textAlign: "center" } }}>
                                 <TableHead>
                                     <TableRow>
-                                        {["Platform", "To", "Next", "", "", "First / Last"].map(label => (
-                                            <TableCell key={label}>{label}</TableCell>
-                                        ))}
+                                        <TableCell>Platform</TableCell>
+                                        <TableCell>To</TableCell>
+                                        <TableCell colSpan={3}>Next</TableCell>
+                                        <TableCell>First / Last</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
@@ -477,7 +553,10 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                                             <TableCell component="th" scope="row">
                                                 {to ? (
                                                     <Link component={RouterLink} to={`/station/${railStations.get(to)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                                        <Box component="span" sx={theme => ({ color: light, ...theme.applyStyles("dark", { color: dark }) })}>{to}</Box>
+                                                        <Typography component="strong" variant="inherit" sx={theme => ({
+                                                            fontWeight: 700, color: lineMap[to.slice(0, 2)]?.light,
+                                                            ...theme.applyStyles("dark", { color: lineMap[to.slice(0, 2)]?.dark })
+                                                        })}>{to}</Typography>
                                                         {" "}{destination}
                                                     </Link>
                                                 ) : destination}
@@ -520,7 +599,7 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
 
 function StopTable({ stops }: Pick<LoaderData, "stops">) {
     return (
-        <section>
+        <Stack component="section">
             <Typography component="h2" variant="h5" sx={{ p: 1 }}>Nearby Bus Stops</Typography>
             {!stops.length ? <Typography>Bus Stops Unavailable</Typography> : (
                 <Table size="small" aria-label="Nearby bus stops">
@@ -531,18 +610,18 @@ function StopTable({ stops }: Pick<LoaderData, "stops">) {
                         {stops.map(stop => (
                             <TableRow key={stop.code}>
                                 <TableCell component="th" scope="row">
-                                    <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover">{stop.code} {stop.name}</Link>
+                                    <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover"><Typography component="strong" variant="inherit" sx={{ fontWeight: 700 }}>{stop.code}</Typography> {stop.name}</Link>
                                 </TableCell>
                                 <TableCell>{stop.exits.join(", ")}</TableCell>
                                 <TableCell>
                                     {stop.services.map(group => (
-                                        <Box component="span" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
+                                        <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
                                             {group.map((service, i) => (
                                                 <Link key={service} component={RouterLink} to={`/bus/${service}`} underline="hover">
                                                     {i ? service.replace(/^\d+/, "/") : service}
                                                 </Link>
                                             ))}
-                                        </Box>
+                                        </Typography>
                                     ))}
                                     {!stop.services.length && "—"}
                                 </TableCell>
@@ -551,13 +630,13 @@ function StopTable({ stops }: Pick<LoaderData, "stops">) {
                     </TableBody>
                 </Table>
             )}
-        </section>
+        </Stack>
     );
 }
 
 function StationTable({ stations }: Pick<LoaderData, "stations">) {
     return (
-        <section>
+        <Stack component="section">
             <Typography component="h2" variant="h5" sx={{ p: 1 }}>Index To Stations</Typography>
             <Table size="small" aria-label="Index To Stations">
                 <TableHead><TableRow><TableCell>Train Station</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
@@ -567,30 +646,30 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
                         <TableRow key={row.name}>
                             <TableCell component="th" scope="row">
                                 <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                    {row.code.split(/\s+/).map(code => (
-                                        <Box component="span" key={code} sx={theme => ({
-                                            color: lineMap[code.slice(0, 2)]?.light ?? "#999999",
-                                            ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark ?? "#999999" })
-                                        })}>{code}{" "}</Box>
-                                    ))}
+                                    {row.code.split(/\s+/).map((text, index) => (
+                                        <Typography component="strong" variant="inherit" key={index} sx={theme => ({
+                                            fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
+                                            ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
+                                        })}>{index > 0 && " "}{text}</Typography>
+                                    ))}{" "}
                                     {row.name}
                                 </Link>
                             </TableCell>
                             <TableCell>
                                 {row.services.map(group => (
-                                    <Box component="span" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
+                                    <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
                                         {group.map((service, i) => (
                                             <Link key={service} component={RouterLink} to={`/bus/${service}`}
                                                 underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
                                         ))}
-                                    </Box>
+                                    </Typography>
                                 ))}
                             </TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
             </Table>
-        </section>
+        </Stack>
     );
 }
 
@@ -609,15 +688,16 @@ export default function Station({ loaderData: { station, network, now, stops, st
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                     {station.codes.map(code => {
-                        const line = stationLines[code.slice(0, 2)];
-                        const { light, dark } = lineMap[lines[line]];
+                        const prefix = code.slice(0, 2);
+                        const line = stationLines[prefix];
+                        const background = lineMap[prefix].light;
                         return (
-                            <Chip key={code} label={code} clickable component={RouterLink} to={`/${line.endsWith("LRT") ? "lrt" : "mrt"}?line=${line}`}
-                                sx={theme => ({
-                                    borderRadius: 1, fontSize: "1rem", bgcolor: dark,
-                                    color: theme.palette.common.black,
-                                    ...theme.applyStyles("dark", { bgcolor: light, color: theme.palette.common.white })
-                                })} />
+                            <Chip key={code} label={code}
+                                {...(line && { clickable: true, component: RouterLink, to: `/${line.endsWith("LRT") ? "lrt" : "mrt"}?line=${line}` })}
+                                sx={{
+                                    borderRadius: 1, fontSize: "1rem", fontWeight: 700, bgcolor: background,
+                                    color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
+                                }} />
                         );
                     })}
                     {[station.chinese, station.malay, station.tamil].map(name => name && (

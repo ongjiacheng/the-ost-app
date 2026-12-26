@@ -281,7 +281,9 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
             const content = document.createElement("div");
             content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
-            content.textContent = `${stop.properties.code} ${stop.properties.name}`;
+            const stopCode = document.createElement("strong");
+            stopCode.textContent = stop.properties.code;
+            content.replaceChildren(stopCode, ` ${stop.properties.name}`);
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
             map.getCanvas().style.cursor = "pointer";
         };
@@ -533,7 +535,7 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
             <TableCell align="center">
-                <Link component={RouterLink} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} underline="hover">
+                <Link component={RouterLink} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} underline="hover" sx={{ fontWeight: 700 }}>
                     {currentStop.BusStopCode}
                 </Link>
             </TableCell>
@@ -542,13 +544,11 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                 {currentStop.StnCode?.map((codes, i, a) => (
                     <Box key={i}>
                         <Link component={RouterLink} to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
-                            {codes.split(" ").map((code, j) => (
-                                <Box component="span" key={j} sx={theme => ({
-                                    color: lineMap[code.slice(0, 2)]?.light ?? "#999999",
-                                    ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark ?? "#999999" })
-                                })}>
-                                    {j > 0 && " "}{code}
-                                </Box>
+                            {codes.split(/\s+/).map((text, index) => (
+                                <Typography component="strong" variant="inherit" key={index} sx={theme => ({
+                                    fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
+                                    ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
+                                })}>{index > 0 && " "}{text}</Typography>
                             ))}
                         </Link>
                         {i < a.length - 1 && "\n"}
@@ -598,14 +598,12 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                 {stop.StnCode.map((codes, i, a) => (
                     <Box key={i}>
                         <Link component={RouterLink} to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
-                            {codes.split(" ").map((code, j) => (
-                                <Box component="span" key={j} sx={theme => ({
-                                    color: lineMap[code.slice(0, 2)]?.light ?? "#999999",
-                                    ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark ?? "#999999" })
-                                })}>
-                                    {code}{" "}
-                                </Box>
-                            ))}
+                            {codes.split(/\s+/).map((text, index) => (
+                                <Typography component="strong" variant="inherit" key={index} sx={theme => ({
+                                    fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
+                                    ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
+                                })}>{index > 0 && " "}{text}</Typography>
+                            ))}{" "}
                             {`${stop.StnName[i]} Exit ${stop.StnExit[i]}`}
                         </Link>
                         {i < a.length - 1 && "\n"}
@@ -750,9 +748,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableCell align="center" sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}>↱</TableCell>
                                     {route.map(destination => (
                                         <TableCell align="center" key={destination.StopSequence} sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}>
-                                            <Typography variant="caption">
-                                                {destination.BusStopCode}
-                                            </Typography>
+                                            <Typography variant="caption" sx={{ fontWeight: 700 }}>{destination.BusStopCode}</Typography>
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -760,7 +756,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableRow key={origin.StopSequence}>
                                         <TableCell align="right" sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}>
                                             <Typography variant="caption">
-                                                {origin.BusStopName} {origin.BusStopCode}
+                                                {origin.BusStopName} <Typography component="strong" variant="inherit" sx={{ fontWeight: 700 }}>{origin.BusStopCode}</Typography>
                                             </Typography>
                                         </TableCell>
                                         {route.map((destination, j) => {
@@ -863,13 +859,22 @@ export default function Bus({
                 <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
                 <Typography color="text.primary" aria-current="page">{serviceNo}</Typography>
             </Breadcrumbs>
-            <Stack direction="row" sx={{ alignItems: "center", justifyContent: { xs: "center", sm: "space-between" }, flexWrap: "wrap", gap: 1 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", columnGap: 1 }}>
                 <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
                     Bus Service {serviceNo}
                 </Typography>
+                <Stack direction="row" sx={{ width: "100%", order: { md: 1 }, flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                    {[
+                        { label: category, to: `/bus?view=type#${encodeURIComponent(`type-${typeName}`)}` },
+                        { label: pack?.name, to: `/bus?view=package#${encodeURIComponent(`package-${pack?.name}`)}` },
+                        { label: pack?.operator, to: `/bus?${new URLSearchParams({ view: "package", operator: pack?.operator ?? "" })}` }
+                    ].filter(({ label }) => Boolean(label)).map(({ label, to }) => (
+                        <Chip key={label} label={label} component={RouterLink} to={to} clickable sx={{ borderRadius: 1, fontSize: "1rem" }} />
+                    ))}
+                </Stack>
                 {
                     services.some(s => s.Direction === 2) &&
-                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: { xs: 1, md: 0 } }}>
                         <Typography>Direction</Typography>
                         <ToggleButtonGroup aria-label="Direction" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={direction} size="small" exclusive onChange={(_, value) => {
                             if (value) {
@@ -886,15 +891,6 @@ export default function Bus({
                         </ToggleButtonGroup>
                     </Stack>
                 }
-            </Stack>
-            <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                {[
-                    { label: category, to: `/bus?view=type#${encodeURIComponent(`type-${typeName}`)}` },
-                    { label: pack?.name, to: `/bus?view=package#${encodeURIComponent(`package-${pack?.name}`)}` },
-                    { label: pack?.operator, to: `/bus?${new URLSearchParams({ view: "package", operator: pack?.operator ?? "" })}` }
-                ].filter(({ label }) => Boolean(label)).map(({ label, to }) => (
-                    <Chip key={label} label={label} component={RouterLink} to={to} clickable sx={{ borderRadius: 1, fontSize: "1rem" }} />
-                ))}
             </Stack>
             <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>
                 {description}

@@ -10,7 +10,7 @@ import stations from "../assets/stations.json";
 
 import { lines, stationLines } from "../constants";
 
-import type { Feature, FeatureCollection, LineString, Point, Position } from "geojson";
+import type { Feature, LineString, Point, Position } from "geojson";
 import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndex, StopIndex, HyperlapseType, OpenStreetMapType, TrainScheduleType, TrainStationType, TrainTripType, YouTubeType } from "../types";
 import type { Route } from "./+types/api.update";
 
@@ -345,29 +345,15 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
     const stationIndexes = new Map<string, StationIndex>();
     const stationPoints = new Map<string, StopIndex["nearby"][number]["points"]>();
     const rail = await Promise.all(Object.keys(lines).map(async line => {
-        const [[geometry], [timetable]] = await Promise.all([
-            bucket.file(`map/${line}.geojson`).download(),
-            bucket.file(`train/${line}.json`).download()
-        ]);
-        const map: FeatureCollection = JSON.parse(geometry.toString());
+        const [timetable] = await bucket.file(`train/${line}.json`).download();
         const schedule: TrainScheduleType = JSON.parse(timetable.toString());
-        return { line, features: map.features, locations: schedule.locations, exits: schedule.exits ?? {} };
+        return { line, locations: schedule.locations, exits: schedule.exits ?? {} };
     }));
-    for (const { line, features, locations, exits } of rail) {
-        const points = new Map<string, Position[]>();
-        for (const { properties, geometry } of features) {
-            if (geometry.type !== "Point") continue;
-            const name = properties?.["name:en"] ?? properties?.name ?? "";
-            const key = name.replace(/ (?:\([A-Z]+\d+\)|- .*Loop.*)$/, "").toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, "");
-            if (!points.has(key)) points.set(key, []);
-            points.get(key)!.push(geometry.coordinates);
-        }
+    for (const { line, locations, exits } of rail) {
         for (const { english: name, code } of stations.flatMap(group => group.stations)) {
             const codes = code.split(" ");
             if (stationLines[codes[0].slice(0, 2)] !== line) continue;
-            const positions = points.get(name.toLowerCase().replaceAll(" ", "-")) ?? [];
-            const coordinates = positions[0] ?? locations[codes[0]];
-            if (!coordinates) throw new Error(`Missing coordinates for ${name}`);
+            const coordinates = codes.map(id => locations[id]).find(Boolean);
             if (!stationIndexes.has(name)) {
                 stationIndexes.set(name, { name, codes: [], lines: [], coordinates, exits: [], stops: [], stations: [] });
                 stationPoints.set(name, []);
@@ -380,8 +366,9 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
                     if (!station.exits.some(item => item.code === exit.code)) station.exits.push(exit);
                 }
             }
-            for (const point of positions.length ? positions : [coordinates]) {
-                stationPoints.get(name)!.push({ code: codes[0], coordinates: point });
+            if (coordinates) {
+                station.coordinates ??= coordinates;
+                stationPoints.get(name)!.push({ code: codes[0], coordinates });
             }
         }
     }

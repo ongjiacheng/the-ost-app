@@ -110,7 +110,7 @@ export type StationIndex = {
     exits: { code: string; coordinates: Position }[];
     codes: string[];
     name: string;
-    coordinates: Position;
+    coordinates?: Position;
     lines: string[];
     stops: { code: string; name: string; coordinates: Position; exits: string[]; services: string[] }[];
     stations: StationDestination[];

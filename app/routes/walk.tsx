@@ -5,6 +5,7 @@ import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Container from "@mui/material/Container";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -14,7 +15,7 @@ import Typography from "@mui/material/Typography";
 import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
 import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
 
-import { storageUrl } from "../constants";
+import { lineMap, storageUrl } from "../constants";
 
 import type { VideoType } from "../types";
 import type { Route } from "./+types/walk";
@@ -55,7 +56,7 @@ export default function Walk({
 
 function WalkingTransfers({ videos }: { videos: VideoType[] }) {
     return (
-        <Box component="section" sx={{ textAlign: "left" }}>
+        <Stack component="section" sx={{ textAlign: "left" }}>
             <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>Walking Transfers</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
                 <Table aria-label="Walking transfers">
@@ -64,7 +65,14 @@ function WalkingTransfers({ videos }: { videos: VideoType[] }) {
                             <TableRow key={video.videoId} hover>
                                 <TableCell sx={{ p: 0 }}>
                                     <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
-                                        {video.title}
+                                        <Typography component="span" variant="inherit">
+                                            {video.title.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
+                                                <Typography component="strong" variant="inherit" key={index} sx={theme => ({
+                                                    fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
+                                                    ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
+                                                })}>{text}</Typography>
+                                            ) : text)}
+                                        </Typography>
                                         <ArrowOutwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>
                                 </TableCell>
@@ -73,6 +81,6 @@ function WalkingTransfers({ videos }: { videos: VideoType[] }) {
                     </TableBody>
                 </Table>
             </Paper>
-        </Box>
+        </Stack>
     )
 }
