@@ -543,7 +543,10 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                     <Box key={i}>
                         <Link component={RouterLink} to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
                             {codes.split(" ").map((code, j) => (
-                                <Box component="span" key={j} sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
+                                <Box component="span" key={j} sx={theme => ({
+                                    color: lineMap[code.slice(0, 2)]?.light ?? "#999999",
+                                    ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark ?? "#999999" })
+                                })}>
                                     {j > 0 && " "}{code}
                                 </Box>
                             ))}
@@ -596,7 +599,10 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                     <Box key={i}>
                         <Link component={RouterLink} to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
                             {codes.split(" ").map((code, j) => (
-                                <Box component="span" key={j} sx={{ color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>
+                                <Box component="span" key={j} sx={theme => ({
+                                    color: lineMap[code.slice(0, 2)]?.light ?? "#999999",
+                                    ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark ?? "#999999" })
+                                })}>
                                     {code}{" "}
                                 </Box>
                             ))}

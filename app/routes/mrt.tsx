@@ -247,11 +247,6 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                 id: "stations", type: "circle", source: "network",
                 filter: ["==", ["geometry-type"], "Point"],
                 paint: {
-                    "circle-stroke-width": ["interpolate", ["linear"], ["zoom"],
-                        10, ["case", ["boolean", ["feature-state", "hover"], false], 0, 2],
-                        16, ["case", ["boolean", ["feature-state", "hover"], false], 0, 4]
-                    ],
-                    "circle-stroke-color": palette.grey[colorMode === "dark" ? 700 : 400],
                     "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], lineColor],
                     "circle-radius": ["interpolate", ["linear"], ["zoom"],
                         10, ["case", ["boolean", ["feature-state", "hover"], false], 7, 5],
@@ -404,7 +399,10 @@ function RailTable(props: { table: TrainStationType[] }) {
                     {props.table.map(station => (
                         <TableRow key={station.code}>
                             <TableCell>
-                                <Typography variant="body2" sx={{ color: `light-dark(${lineMap[station.code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[station.code.slice(0, 2)]?.dark ?? "#999999"})` }}>
+                                <Typography variant="body2" sx={theme => ({
+                                    color: lineMap[station.code.slice(0, 2)]?.light ?? "#999999",
+                                    ...theme.applyStyles("dark", { color: lineMap[station.code.slice(0, 2)]?.dark ?? "#999999" })
+                                })}>
                                     {station.code}
                                 </Typography>
                             </TableCell>

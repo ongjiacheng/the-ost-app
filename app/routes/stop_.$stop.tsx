@@ -365,9 +365,10 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
                             <TableCell component="th" scope="row">
                                 <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
                                     {row.code.split(/\s+/).map(code => (
-                                        <Box component="span" key={code} sx={{
-                                            color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${
-                                                lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>{code}{" "}</Box>
+                                        <Box component="span" key={code} sx={theme => ({
+                                            color: lineMap[code.slice(0, 2)]?.light ?? "#999999",
+                                            ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark ?? "#999999" })
+                                        })}>{code}{" "}</Box>
                                     ))}
                                     {row.name}
                                 </Link>
@@ -408,9 +409,10 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                         <Chip key={row.code + exit} clickable component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`}
                             label={<>
                                 {row.code.split(/\s+/).map(code => (
-                                    <Box component="span" key={code} sx={{
-                                        color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${
-                                            lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>{code}{" "}</Box>
+                                    <Box component="span" key={code} sx={theme => ({
+                                        color: lineMap[code.slice(0, 2)]?.light ?? "#999999",
+                                        ...theme.applyStyles("dark", { color: lineMap[code.slice(0, 2)]?.dark ?? "#999999" })
+                                    })}>{code}{" "}</Box>
                                 ))}
                                 {row.name} Exit {exit}
                             </>} sx={{ borderRadius: 1, fontSize: "1rem", height: "auto", minHeight: 32, "& .MuiChip-label": { whiteSpace: "normal" } }} />

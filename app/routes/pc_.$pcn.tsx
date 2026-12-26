@@ -330,7 +330,10 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
                                         {entry.station ? (
                                             <Link component={RouterLink} to={`/station/${entry.station.english.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
                                                 {entry.text.split(/\b([A-Z]{1,3}\d+|STC|PTC|CG)\b/g).map((text, index) => (
-                                                    <Box component="span" key={index} sx={{ color: lineMap[text.slice(0, 2)] ? `light-dark(${lineMap[text.slice(0, 2)].light}, ${lineMap[text.slice(0, 2)].dark})` : "inherit" }}>{text}</Box>
+                                                    <Box component="span" key={index} sx={theme => ({
+                                                        color: lineMap[text.slice(0, 2)]?.light ?? "inherit",
+                                                        ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark ?? "inherit" })
+                                                    })}>{text}</Box>
                                                 ))}
                                             </Link>
                                         ) : entry.link ? (
