@@ -393,23 +393,36 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {services.map(service => (
-                                <TableRow key={service.ServiceNo}>
+                            {services.flatMap(service => {
+                                const rows = stop.schedules?.[service.ServiceNo] ?? [];
+                                const arrivals = [service.NextBus, service.NextBus2, service.NextBus3]
+                                    .filter(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival)))
+                                    .map(bus => {
+                                        const visits = rows.filter(row => row.origin === bus.OriginCode && row.destination === bus.DestinationCode);
+                                        const schedule = rows.length === 1 ? rows[0] : visits.length === 1 ? visits[0]
+                                            : visits.slice(0, -1).some(row => row.hidden) ? undefined : visits[Number(bus.VisitNumber) - 1];
+                                        return { bus, schedule };
+                                    });
+                                if (!arrivals.length || arrivals.some(item => !item.schedule?.label))
+                                    return [{ service, label: undefined, arrivals }];
+                                return rows.flatMap(row => {
+                                    const group = arrivals.filter(item => item.schedule === row);
+                                    return group.length ? [{ service, label: row.label, arrivals: group }] : [];
+                                });
+                            }).map(({ service, label, arrivals }) => (
+                                <TableRow key={`${service.ServiceNo}-${label ?? ""}`}>
                                     <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
                                         <Link component={RouterLink} to={`/bus/${service.ServiceNo}`} variant="h6" underline="hover">{service.ServiceNo}</Link>
+                                        {label && <Typography component="div" variant="caption">{label}</Typography>}
                                     </TableCell>
-                                    {[service.NextBus, service.NextBus2, service.NextBus3].map(bus => {
-                                        const estimated = Date.parse(bus?.EstimatedArrival);
+                                    {arrivals.map(({ bus, schedule }) => {
+                                        const estimated = Date.parse(bus.EstimatedArrival);
                                         const matches: Partial<Record<"First" | "Last", number>> = {};
-                                        if (Number.isFinite(estimated)) {
-                                            const rows = stop.schedules?.[service.ServiceNo] ?? [];
-                                            const schedule = rows.length === 1 ? rows[0] : rows.filter(row =>
-                                                row.origin === bus?.OriginCode && row.destination === bus?.DestinationCode
-                                            )[Number(bus?.VisitNumber || 1) - 1];
+                                        if (schedule) {
                                             const day = new Date(estimated + (8 - 3) * 3_600_000);
                                             const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
                                             for (const label of ["First", "Last"] as const) {
-                                                const hhmm = schedule?.[`${prefix}_${label}Bus`]?.replace(":", "");
+                                                const hhmm = schedule[`${prefix}_${label}Bus`]?.replace(":", "");
                                                 if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
                                                 const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - (estimated + 28_800_000) % 86_400_000;
                                                 const offset = gap - Math.round(gap / 86_400_000) * 86_400_000;
@@ -430,23 +443,22 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
                                         const description = `${typeMap[bus?.Type] ?? "Bus"} · ${load ? load + " Occupancy" : "Occupancy Unavailable"}`;
                                         return (
                                             <TableCell key={i} sx={{ p: 0.5 }}>
-                                                {Number.isFinite(estimated) ? (
-                                                    <Stack direction={{ xs: "column", sm: "row" }}
-                                                        sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}>
-                                                        <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>
-                                                            {timer}
-                                                        </Typography>
-                                                        {(bus.Type || load) && (
-                                                            <Chip label={typeMap[bus.Type] ?? (bus.Type || "Bus")} sx={{ width: "4rem", flexShrink: 0 }}
-                                                                size="small" title={description} aria-label={description}
-                                                                color={bus.Load === "SEA" ? "success" :
-                                                                    bus.Load === "SDA" ? "warning" : bus.Load === "LSD" ? "error" : "default"} />
-                                                        )}
-                                                    </Stack>
-                                                ) : "—"}
+                                                <Stack direction={{ xs: "column", sm: "row" }}
+                                                    sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}>
+                                                    <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>
+                                                        {timer}
+                                                    </Typography>
+                                                    {(bus.Type || load) && (
+                                                        <Chip label={typeMap[bus.Type] ?? (bus.Type || "Bus")} sx={{ width: "4rem", flexShrink: 0 }}
+                                                            size="small" title={description} aria-label={description}
+                                                            color={bus.Load === "SEA" ? "success" :
+                                                                bus.Load === "SDA" ? "warning" : bus.Load === "LSD" ? "error" : "default"} />
+                                                    )}
+                                                </Stack>
                                             </TableCell>
                                         );
                                     })}
+                                    {Array.from({ length: 3 - arrivals.length }, (_, i) => <TableCell key={`empty-${i}`}>—</TableCell>)}
                                 </TableRow>
                             ))}
                         </TableBody>
