@@ -33,7 +33,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 
     const crowd: Record<string, TrainCrowdType> = {};
     for (const row of readings.flat()) {
-        if (row && ["l", "m", "h"].includes(row.CrowdLevel) && Date.parse(row.StartTime) <= now && Date.parse(row.EndTime) > now - 600_000)
+        if (row && ["l", "m", "h"].includes(row.CrowdLevel) && Date.parse(row.StartTime) <= now &&
+            Date.parse(row.EndTime) > Date.parse(crowd[row.Station]?.EndTime ?? row.StartTime))
             crowd[row.Station] = row;
     }
     return Response.json(crowd, { headers: { "Cache-Control": "no-cache" } });
