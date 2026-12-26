@@ -8,10 +8,10 @@ import abbreviations from "../assets/abbreviations.json";
 import nearbyStations from "../assets/nearby_stations.json";
 import stations from "../assets/stations.json";
 
-import { crowdLines, lines, stationLines } from "../constants";
+import { lines, stationLines } from "../constants";
 
 import type { Feature, FeatureCollection, LineString, Point, Position } from "geojson";
-import type { TrainCrowdForecast, BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndex, StopIndex, HyperlapseType, OpenStreetMapType, TrainScheduleType, TrainStationType, TrainTripType, YouTubeType } from "../types";
+import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndex, StopIndex, HyperlapseType, OpenStreetMapType, TrainScheduleType, TrainStationType, TrainTripType, YouTubeType } from "../types";
 import type { Route } from "./+types/api.update";
 
 async function fetchYouTube(playlistId: string) {
@@ -74,7 +74,7 @@ async function buildBusHyperlapse(bucket: ReturnType<Storage["bucket"]>) {
     }
 
     await Promise.all([...files].map(([serviceNo, data]) =>
-        bucket.file(`hyperlapse/${serviceNo}.json`).save(JSON.stringify(data), { metadata: { cacheControl: "no-cache" } })));
+        bucket.file(`hyperlapse/${serviceNo}.json`).save(JSON.stringify(data), { gzip: true, metadata: { cacheControl: "no-cache" } })));
 }
 
 async function* fetchOpenStreetMap(ids: number[]) {
@@ -227,7 +227,7 @@ async function buildMap(bucket: ReturnType<Storage["bucket"]>) {
             for (const feature of features) if (feature.geometry.type === "Point") delete feature.properties?.node;
             return bucket.file(`map/${name}.geojson`).save(JSON.stringify({
                 type: "FeatureCollection", features, tracks, directionalTracks: tracks ? true : undefined
-            }), { metadata: { cacheControl: "no-cache" } });
+            }), { gzip: true, metadata: { cacheControl: "no-cache" } });
         }));
     }
 }
@@ -451,12 +451,12 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         indexes.set(`station/${slug}.json`, station);
     }
 
-    await bucket.file("bus.geojson").save(JSON.stringify(busStops), { resumable: false, metadata: { cacheControl: "no-cache" } });
+    await bucket.file("bus.geojson").save(JSON.stringify(busStops), { gzip: true, resumable: false, metadata: { cacheControl: "no-cache" } });
     const uploads = [...files.entries()].map(([name, data]) => [`bus/${name}.json`, data] as const);
     const outputs = [...uploads, ...indexes];
     for (let i = 0; i < outputs.length; i += 10) {
         await Promise.all(outputs.slice(i, i + 10).map(([name, data]) =>
-            bucket.file(name).save(JSON.stringify(data), { resumable: false, metadata: { cacheControl: "no-cache" } })));
+            bucket.file(name).save(JSON.stringify(data), { gzip: true, resumable: false, metadata: { cacheControl: "no-cache" } })));
     }
 }
 
@@ -501,94 +501,44 @@ async function buildTrainSchedules(bucket: ReturnType<Storage["bucket"]>) {
         }
         stops.set(row.stop_id, { code: row.stop_code, platform: row.platform_code, point: [+row.stop_lon, +row.stop_lat] });
     }
-    const trips = new Map<string, { trip: TrainTripType; schedule: TrainScheduleType }>();
+    const trips = new Map<string, TrainTripType & { line: string }>();
+    const indexes: Record<string, Map<string, number>> = {};
     for await (const row of buildRows("trips")) {
         const line = row.trip_id.split("_")[0];
         if (!Object.hasOwn(lines, line)) continue;
-        const schedule = schedules[line] ??= { calendar, trips: [], locations: {}, exits: {} };
-        const trip: TrainTripType = { id: row.trip_id, service: row.service_id, destination: row.trip_headsign, stops: [] };
-        trips.set(trip.id, { trip, schedule });
-        schedule.trips.push(trip);
+        schedules[line] ??= { calendar, patterns: [], runs: [], locations: {}, exits: {} };
+        indexes[line] ??= new Map();
+        trips.set(row.trip_id, { line, id: row.trip_id, service: row.service_id, destination: row.trip_headsign, stops: [] });
     }
     for await (const row of buildRows("stop_times")) {
         const entry = trips.get(row.trip_id);
         const stop = stops.get(row.stop_id);
         if (!entry || !stop) continue;
-        entry.schedule.locations[stop.code] = stop.point;
-        if (exits.has(stop.code)) entry.schedule.exits![stop.code] = exits.get(stop.code)!;
-        entry.trip.stops[+row.stop_sequence] = [stop.code, buildSeconds(row.arrival_time), buildSeconds(row.departure_time), stop.platform];
+        const schedule = schedules[entry.line];
+        schedule.locations[stop.code] = stop.point;
+        if (exits.has(stop.code)) schedule.exits![stop.code] = exits.get(stop.code)!;
+        entry.stops[+row.stop_sequence] = [stop.code, buildSeconds(row.arrival_time), buildSeconds(row.departure_time), stop.platform];
     }
-    for (const line of Object.keys(lines)) {
-        const schedule = schedules[line];
-        if (!schedule?.trips.length) throw new Error(`Missing ${line} schedule`);
-        for (const trip of schedule.trips) trip.stops = trip.stops.filter(Boolean);
-        schedule.trips = schedule.trips.filter(trip => trip.stops.length > 1);
-    }
-    await Promise.all(Object.entries(schedules).map(([line, schedule]) =>
-        bucket.file(`train/${line}.json`).save(JSON.stringify(schedule), { resumable: false, metadata: { cacheControl: "no-cache" } })));
-}
-
-export async function buildCrowdForecast(bucket: ReturnType<Storage["bucket"]>, manual = false) {
-    const file = bucket.file("crowd.json");
-    const now = Date.now();
-    const date = new Date(now + 28_800_000).toISOString().slice(0, 10);
-    const midnight = Date.parse(`${date}T00:00:00+08:00`);
-    const options = { resumable: false, metadata: { contentType: "application/json", cacheControl: "no-cache" } };
-    const [info] = await file.getMetadata().catch(error => {
-        if (error.code !== 404) throw error;
-        return [null];
-    });
-    const cached: TrainCrowdForecast | null = info ? JSON.parse((await file.download())[0].toString()) : null;
-    const forecast: TrainCrowdForecast = cached?.date === date ? cached : {
-        date, updated: null, retryAfter: 0, unavailable: [], missing: [...new Set(Object.values(crowdLines).flat())], stations: {}
-    };
-    if (forecast.retryAfter > now) return forecast;
-    if (manual) forecast.missing.push(...forecast.unavailable.splice(0));
-    if (!forecast.missing.length) return forecast;
-
-    forecast.retryAfter = now + 300_000;
-    try {
-        await file.save(JSON.stringify(forecast), {
-            ...options, preconditionOpts: { ifGenerationMatch: info?.generation ?? 0 }
-        });
-    } catch (error) {
-        if ((error as { code: number }).code !== 412) throw error;
-        return JSON.parse((await file.download())[0].toString()) as TrainCrowdForecast;
-    }
-
-    const pending = new Set(forecast.missing);
-    for (const [index, line] of forecast.missing.entries()) {
-        if (index) await new Promise(resolve => setTimeout(resolve, 1100));
-        try {
-            const response = await fetch(`https://datamall2.mytransport.sg/ltaodataservice/PCDForecast?TrainLine=${line}`, {
-                headers: { AccountKey: process.env.DATAMALL_API_KEY!, accept: "application/json" },
-                signal: AbortSignal.timeout(8000)
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const { value } = await response.json();
-            const stations = value.find((day: { Date: string }) => day.Date.startsWith(date))?.Stations;
-            if (!stations?.length) {
-                if (value.length && value.every((day: { Date: string }) => Date.parse(day.Date) < midnight - 86_400_000)) {
-                    forecast.unavailable.push(line);
-                    pending.delete(line);
-                }
-                continue;
-            }
-            for (const { Station, Interval } of stations) for (const { Start, CrowdLevel } of Interval) {
-                const slot = (Date.parse(Start) - midnight) / 1_800_000;
-                if (!Number.isInteger(slot) || slot < 0 || slot >= 48 || !["l", "m", "h", "NA"].includes(CrowdLevel)) continue;
-                const levels = forecast.stations[Station] ??= Array(48).fill("NA");
-                if (CrowdLevel !== "NA") levels[slot] = CrowdLevel;
-                if (pending.delete(line)) forecast.updated = new Date().toISOString();
-            }
-        } catch (error) {
-            console.error(`Crowd forecast unavailable for ${line}`, error);
+    for (const { line, id, service, destination, stops } of trips.values()) {
+        const offsets = stops.filter(Boolean);
+        if (offsets.length < 2) continue;
+        const start = offsets[0][1];
+        for (const stop of offsets) {
+            stop[1] -= start;
+            stop[2] -= start;
         }
+        const key = JSON.stringify([destination, offsets]);
+        const { patterns, runs } = schedules[line];
+        if (!indexes[line].has(key)) indexes[line].set(key, patterns.push([destination, offsets]) - 1);
+        runs.push([id, service, indexes[line].get(key)!, start]);
     }
-    forecast.missing = [...pending];
-    if (!pending.size) forecast.retryAfter = 0;
-    await file.save(JSON.stringify(forecast), options);
-    return forecast;
+    for (const line of Object.keys(lines))
+        if (!schedules[line]?.runs.length) throw new Error(`Missing ${line} schedule`);
+    const uploads = [];
+    for (const [line, schedule] of Object.entries(schedules))
+        uploads.push(bucket.file(`train/${line}.json`).save(JSON.stringify(schedule),
+            { gzip: true, resumable: false, metadata: { cacheControl: "no-cache" } }));
+    await Promise.all(uploads);
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -601,31 +551,27 @@ export async function action({ request }: Route.ActionArgs) {
         if (!(file instanceof File) || !/^\d+[A-Za-z]?_[12]\.json$/.test(file.name)) {
             return "Invalid timecode upload.";
         }
-        await bucket.file(`timecodes/${file.name}`).save(Buffer.from(await file.arrayBuffer()), { metadata: { cacheControl: "no-cache" } });
+        await bucket.file(`timecodes/${file.name}`).save(Buffer.from(await file.arrayBuffer()), { gzip: true, metadata: { cacheControl: "no-cache" } });
         return `Uploaded ${file.name} to timecodes.`;
     }
     if (update === "hyperlapse") {
         await buildBusHyperlapse(bucket);
-        await bucket.file("hyperlapse/updated.json").save(JSON.stringify(new Date().toISOString()), { metadata: { cacheControl: "no-cache" } });
+        await bucket.file("hyperlapse/updated.json").save(JSON.stringify(new Date().toISOString()), { gzip: true, metadata: { cacheControl: "no-cache" } });
         return "Updated hyperlapse data.";
     }
     if (update === "map") {
         await buildMap(bucket);
-        await bucket.file("map/updated.json").save(JSON.stringify(new Date().toISOString()), { metadata: { cacheControl: "no-cache" } });
+        await bucket.file("map/updated.json").save(JSON.stringify(new Date().toISOString()), { gzip: true, metadata: { cacheControl: "no-cache" } });
         return "Updated map data.";
-    }
-    if (update === "crowd") {
-        const { missing, unavailable } = await buildCrowdForecast(bucket, true);
-        if (!missing.length && unavailable.length) return `Updated forecast.`;
     }
     if (update === "train") {
         await buildTrainSchedules(bucket);
-        await bucket.file("train/updated.json").save(JSON.stringify(new Date().toISOString()), { metadata: { cacheControl: "no-cache" } });
+        await bucket.file("train/updated.json").save(JSON.stringify(new Date().toISOString()), { gzip: true, metadata: { cacheControl: "no-cache" } });
         return "Updated train schedules.";
     }
     if (update === "bus") {
         await buildBusRoutes(bucket);
-        await bucket.file("bus/updated.json").save(JSON.stringify(new Date().toISOString()), { metadata: { cacheControl: "no-cache" } });
+        await bucket.file("bus/updated.json").save(JSON.stringify(new Date().toISOString()), { gzip: true, metadata: { cacheControl: "no-cache" } });
         return "Updated bus data.";
     }
     return "Invalid update type.";

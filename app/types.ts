@@ -132,15 +132,6 @@ export type TrainCrowdType = {
     CrowdLevel: "l" | "m" | "h" | "NA";
 };
 
-export type TrainCrowdForecast = {
-    date: string;
-    updated: string | null;
-    retryAfter: number;
-    missing: string[];
-    unavailable: string[];
-    stations: Record<string, TrainCrowdType["CrowdLevel"][]>;
-};
-
 export type TrainTripType = {
     id: string;
     destination: string;
@@ -159,10 +150,11 @@ export type TrainTimingType = {
 };
 
 export type TrainScheduleType = {
-    trips: TrainTripType[];
     calendar: Record<string, { start: string; end: string; days: boolean[]; exceptions: Record<string, boolean> }>;
     locations: Record<string, Position>;
     exits?: Record<string, { code: string; coordinates: Position }[]>;
+    patterns: [destination: string, offsets: TrainTripType["stops"]][];
+    runs: [id: string, service: string, pattern: number, start: number][];
 };
 
 // Passenger volume

@@ -98,16 +98,21 @@ export async function loader({ request }: Route.LoaderArgs) {
                 if (service.exceptions[day] ?? (day >= service.start && day <= service.end && service.days[serviceDay]))
                     active.add(id);
             }
-            return schedule.trips
-                .filter(t => active.has(t.service) && start + t.stops.at(-1)![1] >= now && start + t.stops[0][1] <= now + 3600)
-                .map(({ id, destination, stops }) => ({
-                    id, start, stops, lineCode: lines[line],
+            const trips = [];
+            for (const [id, service, index, base] of schedule.runs) {
+                if (!active.has(service)) continue;
+                const [destination, stops] = schedule.patterns[index];
+                if (start + base > now + 3600 || start + base + stops.at(-1)![1] < now) continue;
+                trips.push({
+                    id, start: start + base, stops, lineCode: lines[line],
                     name: destination === "Anticlockwise" ? `↺ ${destination}`
                         : destination === "Clockwise" ? `↻ ${destination}`
                         : group?.some(s => s.english === destination && s.code.split(" ").includes(stops.at(-1)![0]))
                             ? `${stops.at(-1)![0]} ${destination}` : destination,
                     run: Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2))
-                }));
+                });
+            }
+            return trips;
         });
     }))).flat();
     let neighbours: Record<string, string[]> | undefined;

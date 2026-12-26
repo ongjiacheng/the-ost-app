@@ -73,36 +73,42 @@ export async function loader({ params }: Route.LoaderArgs) {
             const active = new Set(Object.entries(schedule.calendar).filter(([, calendar]) =>
                 calendar.exceptions[day] ?? (day >= calendar.start && day <= calendar.end && calendar.days[serviceDay])
             ).map(([id]) => id));
-            for (const trip of schedule.trips) {
-                if (!active.has(trip.service)) continue;
-                for (let i = 0; i < trip.stops.length - 1; i++) {
-                    const [code, arrival, departure, platform = ""] = trip.stops[i];
+            for (const [id, service, index, base] of schedule.runs) {
+                if (!active.has(service)) continue;
+                const [destination, stops] = schedule.patterns[index];
+                for (let i = 0; i < stops.length - 1; i++) {
+                    const [code, arrival, departure, platform = ""] = stops[i];
                     if (!station.codes.includes(code)) continue;
-                    const key = JSON.stringify([start, code, platform, trip.destination]);
-                    const value = (start + departure) * 1000;
+                    const key = JSON.stringify([start, code, platform, destination]);
+                    const value = (start + base + departure) * 1000;
                     let row = timings.get(key);
                     if (!row) {
-                        row = { code, day: start * 1000, platform, destination: trip.destination, first: value, last: value, trains: [] };
+                        row = { code, day: start * 1000, platform, destination, first: value, last: value, trains: [] };
                         timings.set(key, row);
                     }
                     row.first = Math.min(row.first, value);
                     row.last = Math.max(row.last, value);
-                    if (value > now) row.trains.push({ arrival: (start + arrival) * 1000, departure: value });
+                    if (value > now) row.trains.push({ arrival: (start + base + arrival) * 1000, departure: value });
                 }
-                const [end, arrival] = trip.stops.at(-1)!;
-                if (start + arrival < now / 1000) continue;
-                const first = trip.stops[0][1];
-                const offsets = trip.stops.map(([code, arrival, departure]): [string, number, number] => [code, arrival - first, departure - first]);
-                const key = JSON.stringify([lineCode, trip.destination, offsets]);
+                const [end, arrival] = stops.at(-1)!;
+                if (start + base + arrival < now / 1000) continue;
+                const key = `${line}:${index}`;
                 if (!patterns.has(key)) {
-                    const name = trip.destination === "Anticlockwise" ? "↺ Anticlockwise"
-                        : trip.destination === "Clockwise" ? "↻ Clockwise"
-                            : group?.stations.some(s => s.english === trip.destination && s.code.split(" ").includes(end))
-                                ? `${end} ${trip.destination}` : trip.destination;
+                    const offsets: [string, number, number][] = [];
+                    for (const [code, arrival, departure] of stops) offsets.push([code, arrival, departure]);
+                    let name = destination;
+                    if (destination === "Anticlockwise") name = "↺ Anticlockwise";
+                    else if (destination === "Clockwise") name = "↻ Clockwise";
+                    else for (const station of group?.stations ?? []) {
+                        if (station.english === destination && station.code.split(" ").includes(end)) {
+                            name = `${end} ${destination}`;
+                            break;
+                        }
+                    }
                     patterns.set(key, { lineCode, name, stops: offsets, runs: [] });
                 }
-                const run = Number(trip.id.split("_").at(line.endsWith("LRT") ? -1 : -2));
-                patterns.get(key)!.runs.push([start + first, run]);
+                const run = Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2));
+                patterns.get(key)!.runs.push([start + base, run]);
             }
         }
     }));

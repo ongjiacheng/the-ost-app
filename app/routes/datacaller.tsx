@@ -42,19 +42,18 @@ export function meta() {
 }
 
 export async function loader() {
-    const [bus, train, map, youtube, crowd] = await Promise.all(
-        ["bus/updated.json", "train/updated.json", "map/updated.json", "hyperlapse/updated.json", "crowd.json"].map(async path => {
+    const [bus, train, map, youtube] = await Promise.all(
+        ["bus/updated.json", "train/updated.json", "map/updated.json", "hyperlapse/updated.json"].map(async path => {
             const response = await fetch(`${storageUrl}/${path}`, { cache: "no-store" }).catch(() => null);
             if (!response?.ok) return null;
-            const data = await response.json();
-            return (path === "crowd.json" ? data.updated : data) as string | null;
+            return await response.json() as string | null;
         })
     );
-    return { bus, train, map, youtube, crowd };
+    return { bus, train, map, youtube };
 }
 
 export default function Infobar() {
-    const { bus: busUpdated, train: trainUpdated, map: mapUpdated, youtube: youtubeUpdated, crowd } = useLoaderData<typeof loader>();
+    const { bus: busUpdated, train: trainUpdated, map: mapUpdated, youtube: youtubeUpdated } = useLoaderData<typeof loader>();
     const fetcher = useFetcher<string>();
     const [service, setService] = useState("");
     const [direction, setDirection] = useState("1");
@@ -92,7 +91,6 @@ export default function Infobar() {
                             <TableCell align="center">Data source</TableCell>
                             <TableCell align="center">Bus routes</TableCell>
                             <TableCell align="center">Train schedules</TableCell>
-                            <TableCell align="center">Crowd forecast</TableCell>
                             <TableCell align="center">Map geometries</TableCell>
                             <TableCell align="center">Video details</TableCell>
                         </TableRow>
@@ -102,7 +100,6 @@ export default function Infobar() {
                             <TableCell align="center" component="th" scope="row">Last updated</TableCell>
                             <TableCell align="center">{busUpdated ? new Date(busUpdated).toLocaleString() : "Unknown"}</TableCell>
                             <TableCell align="center">{trainUpdated ? new Date(trainUpdated).toLocaleString() : "Unknown"}</TableCell>
-                            <TableCell align="center">{crowd ? new Date(crowd).toLocaleString() : "Unknown"}</TableCell>
                             <TableCell align="center">{mapUpdated ? new Date(mapUpdated).toLocaleString() : "Unknown"}</TableCell>
                             <TableCell align="center">{youtubeUpdated ? new Date(youtubeUpdated).toLocaleString() : "Unknown"}</TableCell>
                         </TableRow>
@@ -155,9 +152,6 @@ export default function Infobar() {
                     </Button>
                     <Button variant="contained" onClick={() => updater.submit({ secret, update: "train" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         {updater.formData?.get("update") === "train" && updater.state !== "idle" ? "Loading..." : "Refresh GTFS"}
-                    </Button>
-                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "crowd" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
-                        {updater.formData?.get("update") === "crowd" && updater.state !== "idle" ? "Loading..." : "Refresh Crowd"}
                     </Button>
                     <Button variant="contained" onClick={() => updater.submit({ secret, update: "map" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         {updater.formData?.get("update") === "map" && updater.state !== "idle" ? "Loading..." : "Refresh OpenStreetMap"}
