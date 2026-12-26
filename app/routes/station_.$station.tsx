@@ -97,8 +97,8 @@ export async function loader({ params }: Route.LoaderArgs) {
                 if (!patterns.has(key)) {
                     const name = trip.destination === "Anticlockwise" ? "↺ Anticlockwise"
                         : trip.destination === "Clockwise" ? "↻ Clockwise"
-                        : group?.stations.some(s => s.english === trip.destination && s.code.split(" ").includes(end))
-                            ? `${end} ${trip.destination}` : trip.destination;
+                            : group?.stations.some(s => s.english === trip.destination && s.code.split(" ").includes(end))
+                                ? `${end} ${trip.destination}` : trip.destination;
                     patterns.set(key, { lineCode, name, stops: offsets, runs: [] });
                 }
                 const run = Number(trip.id.split("_").at(line.endsWith("LRT") ? -1 : -2));
@@ -325,7 +325,7 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
                 const ramp = duration / 2 - Math.sqrt(Math.max(0, duration ** 2 / 4 - total * 111200));
                 const distance = elapsed === 0 ? 0 : total / (duration - ramp) * (
                     elapsed < ramp ? elapsed ** 2 / (2 * ramp) :
-                    elapsed > duration - ramp ? duration - ramp - (duration - elapsed) ** 2 / (2 * ramp) : elapsed - ramp / 2
+                        elapsed > duration - ramp ? duration - ramp - (duration - elapsed) ** 2 / (2 * ramp) : elapsed - ramp / 2
                 );
                 const end = track.findIndex(point => point[2] > distance);
                 if (end < 1) continue;
@@ -396,8 +396,9 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                 return (
                     <Box key={code} sx={{ py: 1, textAlign: "center" }}>
                         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 1 }}>
-                            <Typography variant="h6" sx={{ color: `light-dark(${lineMap[code.slice(0, 2)].light}, ${
-                                lineMap[code.slice(0, 2)].dark})` }}>{code}</Typography>
+                            <Typography variant="h6" sx={{
+                                color: `light-dark(${lineMap[code.slice(0, 2)].light}, ${lineMap[code.slice(0, 2)].dark})`
+                            }}>{code}</Typography>
                             <Chip size="small" title={reading?.EndTime.slice(11, 16)}
                                 label={level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`}
                                 color={level === "l" ? "success" : level === "m" ? "warning" : level === "h" ? "error" : "default"} />
@@ -431,7 +432,7 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                                                         ...theme.applyStyles("dark", { color: arrived ? "secondary.light" : "primary.light" })
                                                     })}>
                                                         <Typography component="div" variant="caption">{arrived ? "Departs" : "Arrives"}</Typography>
-                                                        {`${String(Math.floor(seconds / 60)).padStart(2, "0")}:${ String(seconds % 60).padStart(2, "0")}`}
+                                                        {`${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`}
                                                     </TableCell>
                                                 );
                                             })}
@@ -507,8 +508,8 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
                                 <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
                                     {row.code.split(/\s+/).map(code => (
                                         <Box component="span" key={code} sx={{
-                                            color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${
-                                                lineMap[code.slice(0, 2)]?.dark ?? "#999999"})` }}>{code}{" "}</Box>
+                                            color: `light-dark(${lineMap[code.slice(0, 2)]?.light ?? "#999999"}, ${lineMap[code.slice(0, 2)]?.dark ?? "#999999"})`
+                                        }}>{code}{" "}</Box>
                                     ))}
                                     {row.name}
                                 </Link>
@@ -545,9 +546,6 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     {station.name}
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    {[station.chinese, station.malay, station.tamil].map(name => name && (
-                        <Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />
-                    ))}
                     {station.codes.map(code => {
                         const line = stationLines[code.slice(0, 2)];
                         const { light, dark } = lineMap[lines[line]];
@@ -560,6 +558,9 @@ export default function Station({ loaderData: { station, network, now, stops, st
                                 })} />
                         );
                     })}
+                    {[station.chinese, station.malay, station.tamil].map(name => name && (
+                        <Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />
+                    ))}
                 </Stack>
             </Box>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
