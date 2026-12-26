@@ -623,11 +623,12 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                                             <TableCell>Platform</TableCell>
                                             <TableCell>To</TableCell>
                                             {weekly ? <>
-                                                <TableCell>Train</TableCell>
+                                                <TableCell />
                                                 {columns.map(key => (
                                                     <TableCell key={key} sx={{ whiteSpace: "nowrap", bgcolor: key === current ? "action.selected" : undefined }}>
-                                                        {{ WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
-                                                        {key === current && departures.some(pair => pair.some(item => item?.color)) && ` (${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })})`}
+                                                        {key === current && departures.some(pair => pair.some(item => item?.color))
+                                                            ? date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+                                                            : { WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
                                                     </TableCell>
                                                 ))}
                                             </> : <TableCell colSpan={3}>Next</TableCell>}

@@ -395,14 +395,38 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         const destinations = new Map<string, Set<string>>();
         for (const service of services) {
             const route = files.get(service)!;
-            index.schedules[service] = route.stops.filter(row => row.BusStopCode === code).map(({
-                Direction, WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus
-            }) => {
-                const direction = route.services.find(item => item.Direction === Direction);
-                return {
+            const seen = new Set<string>();
+            const visits = route.stops.flatMap((stop, i) => {
+                if (stop.BusStopCode !== code) return [];
+                const direction = route.services.find(item => item.Direction === stop.Direction);
+                const { WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus } = stop;
+                const timing = {
                     origin: direction?.OriginCode, destination: direction?.DestinationCode,
                     WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus
                 };
+                const roads = new Set<string>();
+                const leg = [];
+                for (let j = i + 1; j < route.stops.length; j++) {
+                    const next = route.stops[j];
+                    if (next.Direction !== stop.Direction) break;
+                    leg.push(next.BusStopCode);
+                    if (next.BusStopCode === code) break;
+                    roads.add(next.RoadName);
+                    if (next.BusStopCode === timing.destination) break;
+                }
+                const key = JSON.stringify([timing, leg]);
+                const hidden = !leg.length || seen.has(key);
+                seen.add(key);
+                return [{ timing, destination: direction?.DestinationName, roads, hidden }];
+            });
+            const boarding = visits.filter(visit => !visit.hidden);
+            index.schedules[service] = visits.map(({ timing, destination, roads, hidden }) => {
+                if (hidden) return { ...timing, hidden };
+                if (boarding.length < 2) return timing;
+                if (destination && boarding.every(other => other.roads === roads || other.destination !== destination))
+                    return { ...timing, label: `to ${destination}` };
+                const road = [...roads].find(name => boarding.every(other => other.roads === roads || !other.roads.has(name)));
+                return { ...timing, label: road && `via ${road}` };
             });
             for (const direction of new Set(route.stops.map(row => row.Direction))) {
                 const path = route.stops.filter(row => row.Direction === direction);

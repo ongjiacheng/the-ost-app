@@ -95,7 +95,7 @@ export type BusGeoJsonType = FeatureCollection<Point, {
 type StationDestination = { code: string; name: string; services: string[] };
 
 export type StopIndex = {
-    schedules?: Record<string, (Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`> & { origin?: string; destination?: string })[]>;
+    schedules?: Record<string, (Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`> & { origin?: string; destination?: string; label?: string; hidden?: boolean })[]>;
     code: string;
     name: string;
     road: string;

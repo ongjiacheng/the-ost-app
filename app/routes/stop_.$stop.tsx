@@ -160,7 +160,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
             map.addLayer({
                 id: "routes-before-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], true],
                 layout: { "line-cap": "round" },
-                paint: { "line-color": "#A1D242", "line-width": 4, "line-opacity": 0.05, "line-dasharray": [0, 2] }
+                paint: { "line-color": "#A1D242", "line-width": 4, "line-opacity": 0.1, "line-dasharray": [0, 2] }
             });
             map.addLayer({
                 id: "routes-after-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], false],
@@ -333,7 +333,10 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
     const day = new Date(time + (8 - 3) * 3_600_000);
     const current = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
     const columns = ["WD", "SAT", "SUN"] as const;
-    const schedules = weekly ? Object.entries(stop.schedules ?? {}).filter(([, rows]) => rows.length)
+    const schedules = weekly ? Object.entries(stop.schedules ?? {})
+        .map(([service, rows]) => [service, rows.filter((row, i) => !row.hidden && (row.destination !== code ||
+            i !== rows.findLastIndex(item => item.origin === row.origin && item.destination === code)))] as const)
+        .filter(([, rows]) => rows.length)
         .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })) : [];
 
     return (
@@ -353,7 +356,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
                         <TableHead>
                             <TableRow>
                                 <TableCell>Service</TableCell>
-                                <TableCell>Bus</TableCell>
+                                <TableCell />
                                 {columns.map(key => (
                                     <TableCell key={key} sx={{ bgcolor: key === current ? "action.selected" : undefined }}>
                                         {{ WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
@@ -366,10 +369,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
                                 <TableRow key={`${service}-${index}`}>
                                     <TableCell component="th" scope="row">
                                         <Link component={RouterLink} to={`/bus/${service}`} variant="h6" underline="hover">{service}</Link>
-                                        {rows.length > 1 && <Typography component="div" variant="caption">
-                                            {row.destination && rows.some(item => item.destination !== row.destination)
-                                                ? `To ${row.destination}` : `Visit ${index + 1}`}
-                                        </Typography>}
+                                        {row.label && <Typography component="div" variant="caption">{row.label}</Typography>}
                                     </TableCell>
                                     <TableCell><Box>First</Box><Box>Last</Box></TableCell>
                                     {columns.map(key => (
