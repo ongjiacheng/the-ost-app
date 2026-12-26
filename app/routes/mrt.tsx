@@ -404,30 +404,33 @@ function RailTable(props: { table: TrainStationType[] }) {
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {props.table.map(station => (
-                        <TableRow key={station.code}>
-                            <TableCell>
-                                <Typography variant="body2">
-                                    {station.code.split(/\s+/).map((text, index) => (
-                                        <Chip key={index} component="span" size="small" label={text} sx={{
-                                            mr: 0.5, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                            fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                            position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                            bgcolor: lineMap[text.slice(0, 2)]?.light,
-                                            color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
-                                        }} />
-                                    ))}
-                                </Typography>
-                            </TableCell>
-                            <TableCell>
-                                <Link component={RouterLink} to={`/station/${encodeURIComponent(station.english.toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, ""))}`} underline="hover">
-                                    {station.english} {station.malay && `\n(${station.malay})`}
-                                </Link>
-                            </TableCell>
-                            <TableCell>{station.chinese}</TableCell>
-                            <TableCell>{station.tamil}</TableCell>
-                        </TableRow>
-                    ))}
+                    {props.table.map(station => {
+                        const to = `/station/${encodeURIComponent(station.english.toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, ""))}`;
+                        return (
+                            <TableRow key={station.code}>
+                                <TableCell>
+                                    <Typography variant="body2">
+                                        {station.code.split(/\s+/).map((text, index) => (
+                                            <Chip key={index} clickable component={RouterLink} to={to} size="small" label={text} sx={{
+                                                mr: 0.5, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
+                                                position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
+                                                bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                                color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
+                                            }} />
+                                        ))}
+                                    </Typography>
+                                </TableCell>
+                                <TableCell>
+                                    <Link component={RouterLink} to={to} underline="hover">
+                                        {station.english}{station.malay && `\n(${station.malay})`}
+                                    </Link>
+                                </TableCell>
+                                <TableCell>{station.chinese}</TableCell>
+                                <TableCell>{station.tamil}</TableCell>
+                            </TableRow>
+                        );
+                    })}
                 </TableBody>
             </Table>
         </Paper>

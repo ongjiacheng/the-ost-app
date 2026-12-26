@@ -376,8 +376,8 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
     const indexes = new Map<string, StopIndex | StationIndex>();
     for (const { properties, geometry } of busStops.features) {
         const { code, services } = properties;
-        const index: StopIndex = {
-            ...properties, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: []
+        const index: Required<StopIndex> = {
+            ...properties, schedules: {}, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: []
         };
         for (const row of stationsByStop.get(code) ?? []) {
             const station = stationIndexes.get(row.StnName);
@@ -395,6 +395,15 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         const destinations = new Map<string, Set<string>>();
         for (const service of services) {
             const route = files.get(service)!;
+            index.schedules[service] = route.stops.filter(row => row.BusStopCode === code).map(({
+                Direction, WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus
+            }) => {
+                const direction = route.services.find(item => item.Direction === Direction);
+                return {
+                    origin: direction?.OriginCode, destination: direction?.DestinationCode,
+                    WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus
+                };
+            });
             for (const direction of new Set(route.stops.map(row => row.Direction))) {
                 const path = route.stops.filter(row => row.Direction === direction);
                 const start = path.findIndex(row => row.BusStopCode === code);

@@ -22,7 +22,7 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import abbreviations from "../assets/abbreviations.json";
-import { lineMap, occupancyMap, storageUrl, typeMap } from "../constants";
+import { holidays, lineMap, occupancyMap, storageUrl, typeMap } from "../constants";
 import type { FeatureCollection, LineString, Position } from "geojson";
 import type { BusArrivalType, StopIndex } from "../types";
 import type { Route } from "./+types/stop_.$stop";
@@ -180,6 +180,8 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
             map.addLayer({
                 id: "buses", type: "symbol", source: "buses", layout: {
                     "icon-image": "bus-{color}", "text-field": ["get", "service"],
+                    "icon-allow-overlap": true, "icon-ignore-placement": true,
+                    "text-allow-overlap": true, "text-ignore-placement": true,
                     "text-size": ["step", ["length", ["get", "service"]], 7, 3, 6, 4, 4.5]
                 },
                 paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
@@ -222,7 +224,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                     paint: {
                         "text-color": isStation ? ["to-color", ["get", ["get", "lineCode"], ["literal", textColors]], "#222"] : "#222"
                     }
-                });
+                }, "buses");
             }
             setSource(map.getSource<maplibre.GeoJSONSource>("buses")!);
             const layers = ["routes-before-stop", "routes-after-stop", "buses", "stations", "stops"];
@@ -341,21 +343,47 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
                                 <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
                                     <Link component={RouterLink} to={`/bus/${service.ServiceNo}`} variant="h6" underline="hover">{service.ServiceNo}</Link>
                                 </TableCell>
-                                {[service.NextBus, service.NextBus2, service.NextBus3].map((bus, i) => {
-                                    const seconds = Math.max(0, Math.ceil((new Date(bus?.EstimatedArrival).getTime() - time) / 1000));
+                                {[service.NextBus, service.NextBus2, service.NextBus3].map(bus => {
+                                    const estimated = Date.parse(bus?.EstimatedArrival);
+                                    const matches: Partial<Record<"First" | "Last", number>> = {};
+                                    if (Number.isFinite(estimated)) {
+                                        const rows = stop.schedules?.[service.ServiceNo] ?? [];
+                                        const schedule = rows.length === 1 ? rows[0] : rows.filter(row =>
+                                            row.origin === bus?.OriginCode && row.destination === bus?.DestinationCode
+                                        )[Number(bus?.VisitNumber || 1) - 1];
+                                        const clock = (estimated + 28_800_000) % 86_400_000;
+                                        const day = new Date(estimated + (8 - 3) * 3_600_000);
+                                        const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
+                                        for (const label of ["First", "Last"] as const) {
+                                            const hhmm = schedule?.[`${prefix}_${label}Bus`]?.replace(":", "");
+                                            if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
+                                            const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - clock;
+                                            const offset = gap - Math.round(gap / 86_400_000) * 86_400_000;
+                                            if (Math.abs(offset) <= 300_000) matches[label] = estimated + offset;
+                                        }
+                                    }
+                                    return { bus, estimated, matches };
+                                }).map(({ bus, estimated, matches }, i, buses) => {
+                                    const seconds = Math.ceil((estimated - time) / 1000);
+                                    let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
+                                    if (((seconds - 1) % 4 + 4) % 4 >= 2) {
+                                        if (matches.First && !buses.some((other, j) => other.matches.First === matches.First &&
+                                            (other.estimated < estimated || other.estimated === estimated && j < i))) timer = "First";
+                                        else if (matches.Last && !buses.some((other, j) => other.matches.Last === matches.Last &&
+                                            (other.estimated > estimated || other.estimated === estimated && j > i))) timer = "Last";
+                                    }
                                     const load = occupancyMap[bus?.Load];
                                     const description = `${typeMap[bus?.Type] ?? "Bus"} · ${load ? load + " Occupancy" : "Occupancy Unavailable"}`;
                                     return (
                                         <TableCell key={i} sx={{ p: 0.5 }}>
-                                            {Number.isFinite(seconds) ? (
+                                            {Number.isFinite(estimated) ? (
                                                 <Stack direction={{ xs: "column", sm: "row" }}
                                                     sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}>
-                                                    <Typography sx={{ fontFamily: "monospace" }}>
-                                                        {seconds === 0 ? " Now " : `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${
-                                                                String(seconds % 60).padStart(2, "0")}`}
+                                                    <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>
+                                                        {timer}
                                                     </Typography>
                                                     {(bus.Type || load) && (
-                                                        <Chip label={typeMap[bus.Type] ?? (bus.Type || "Bus")}
+                                                        <Chip label={typeMap[bus.Type] ?? (bus.Type || "Bus")} sx={{ width: "4rem", flexShrink: 0 }}
                                                             size="small" title={description} aria-label={description}
                                                             color={bus.Load === "SEA" ? "success" :
                                                                 bus.Load === "SDA" ? "warning" : bus.Load === "LSD" ? "error" : "default"} />

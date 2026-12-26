@@ -258,35 +258,6 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
         detail.style.display = "block";
         let pointer: maplibre.MapMouseEvent | undefined;
         let timer: ReturnType<typeof setInterval>;
-        const markers = station.platformGroups.map(({ coordinates, labels }) => {
-            const group = document.createElement("div");
-            group.style.cssText = "display:flex;gap:2px;font-size:10px;line-height:18px;white-space:nowrap";
-            group.setAttribute("aria-label", `Current station ${station.codes.join(" ")} ${station.name}, platforms ${labels.map(item => item.label).join(", ")}`);
-            for (const { lineCode, label } of labels) {
-                const badge = document.createElement("span");
-                const fill = colors[lineCode] ?? palette.primary.main;
-                badge.textContent = label;
-                badge.style.cssText = `border-radius:4px;padding:0 6px;background:${fill};color:${palette.getContrastText(fill)}`;
-                group.append(badge);
-            }
-            const marker = new maplibre.Marker({ element: group }).setLngLat(coordinates as [number, number]).addTo(map);
-            group.onmouseenter = () => {
-                content.style.cssText = "color:#222";
-                content.replaceChildren();
-                for (const id of station.codes) {
-                    const label = document.createElement("strong");
-                    label.textContent = `${id} `;
-                    const prefix = id.slice(0, 2);
-                    if (lineMap[prefix]) label.style.cssText = `display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
-                    content.append(label);
-                }
-                content.append(station.name);
-                popup.setOffset(10).setLngLat(marker.getLngLat()).addTo(map);
-            };
-            group.onmouseleave = () => popup.remove();
-            return marker;
-        });
-
         map.once("load", () => {
             map.addSource("network", {
                 type: "geojson",
@@ -343,6 +314,35 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
                 });
             }
 
+            context.font = "20px sans-serif";
+            const platforms = station.platformGroups.map(({ coordinates, labels }, index) => {
+                const widths = labels.map(({ label }) => Math.ceil(context.measureText(label).width) + 24);
+                const badge = new OffscreenCanvas(widths.reduce((sum, width) => sum + width + 4, -4), 36).getContext("2d")!;
+                badge.font = context.font;
+                badge.textBaseline = "middle";
+                let x = 0;
+                labels.forEach(({ lineCode, label }, i) => {
+                    const fill = colors[lineCode] ?? palette.primary.main;
+                    badge.beginPath();
+                    badge.roundRect(x, 0, widths[i], 36, 8);
+                    badge.fillStyle = fill;
+                    badge.fill();
+                    badge.fillStyle = palette.getContrastText(fill);
+                    badge.fillText(label, x + 12, 18);
+                    x += widths[i] + 4;
+                });
+                map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });
+                return {
+                    type: "Feature" as const, geometry: { type: "Point" as const, coordinates },
+                    properties: { index, station: true, stationCodes: station.codes.join(" "), name: station.name }
+                };
+            });
+            map.addSource("platforms", { type: "geojson", data: { type: "FeatureCollection", features: platforms } });
+            map.addLayer({
+                id: "platforms", type: "symbol", source: "platforms",
+                layout: { "icon-image": "platform-{index}", "icon-allow-overlap": true, "icon-ignore-placement": true }
+            });
+
             map.addSource("trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
             context.beginPath();
             context.setTransform(2, 0, 0, 2, 28, 28);
@@ -362,14 +362,14 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
             map.addLayer({
                 id: "trains", type: "symbol", source: "trains", layout: {
                     "icon-image": "train-{lineCode}", "icon-rotate": ["get", "bearing"],
-                    "icon-rotation-alignment": "map", "icon-pitch-alignment": "viewport"
+                    "icon-rotation-alignment": "map", "icon-pitch-alignment": "viewport",
+                    "icon-allow-overlap": true, "icon-ignore-placement": true
                 }
             });
             setSource(map.getSource<maplibre.GeoJSONSource>("trains")!);
             const hover = (event: maplibre.MapMouseEvent) => {
-                if (markers.some(marker => marker.getElement().matches(":hover"))) return;
                 const feature = event.type === "mouseout" ? undefined : map.queryRenderedFeatures(event.point, {
-                    layers: ["trains", "stops", "stations"]
+                    layers: ["trains", "platforms", "stops", "stations"]
                 })[0];
                 const data = feature?.properties;
                 map.getCanvas().style.cursor = data?.stop || data?.slug ? "pointer" : "";
@@ -407,8 +407,7 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
             timer = setInterval(() => {
                 if (pointer && popup.isOpen()) hover(pointer);
             }, 1000);
-            map.on("click", ["stops", "stations"], event => {
-                if (markers.some(marker => marker.getElement().contains(event.originalEvent.target as Node))) return;
+            map.on("click", ["trains", "platforms", "stops", "stations"], event => {
                 const data = event.features?.[0]?.properties;
                 if (data?.stop) navigate(`/stop/${data.stop}`);
                 else if (data?.slug) navigate(`/station/${data.slug}`);
@@ -418,7 +417,6 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
             clearInterval(timer);
             setSource(undefined);
             popup.remove();
-            for (const marker of markers) marker.remove();
             map.remove();
         };
     }, [network, station, colorMode, navigate, palette]);
@@ -463,7 +461,7 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
     }, [source, trips, tracks]);
 
     return (
-        <Paper ref={container} role="region" aria-label="Map" sx={{ ...panelSize, "& .maplibregl-popup-content": { padding: "5px" } }}>
+        <Paper ref={container} role="region" aria-label={`Map of ${station.codes.join(" ")} ${station.name}, platforms ${station.platformGroups.flatMap(group => group.labels.map(item => item.label)).join(", ")}`} sx={{ ...panelSize, "& .maplibregl-popup-content": { padding: "5px" } }}>
             {!station.coordinates && <Typography sx={{ p: 2 }}>Map Unavailable</Typography>}
         </Paper>
     );
@@ -617,11 +615,14 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                                                 const seconds = Math.ceil(((status === "Departs" ? train.departure : train.arrival) - time) / 1000);
                                                 return (
                                                     <TableCell key={i} sx={theme => ({
-                                                        fontFamily: "monospace", whiteSpace: "nowrap", color: status === "Departs" ? "secondary.main" : "primary.main",
+                                                        fontFamily: "monospace", whiteSpace: "pre", color: status === "Departs" ? "secondary.main" : "primary.main",
                                                         ...theme.applyStyles("dark", { color: status === "Departs" ? "secondary.light" : "primary.light" })
                                                     })}>
                                                         <Typography component="div" variant="caption">{status}</Typography>
-                                                        {seconds <= 0 ? " Now " : `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`}
+                                                        <Typography component="div" variant="inherit" sx={{ minWidth: "3.5rem", textAlign: "center" }}>
+                                                            {((seconds - 1) % 4 + 4) % 4 >= 2 && (regular && train.departure === first && "First" || train.departure === last && "Last")
+                                                                || (seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0"))}
+                                                        </Typography>
                                                     </TableCell>
                                                 );
                                             })}
