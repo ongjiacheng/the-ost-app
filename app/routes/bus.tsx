@@ -146,7 +146,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 hoveredStop = stop.id;
                 map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
                 const stopCode = document.createElement("strong");
-                stopCode.style.cssText = `display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
+                stopCode.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
                 stopCode.textContent = stop.properties.code;
                 content.replaceChildren(stopCode, stop.properties.name);
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);

@@ -309,7 +309,7 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                         const label = document.createElement("strong");
                         label.textContent = `${id} `;
                         const prefix = id.slice(0, 2);
-                        if (lineMap[prefix]) label.style.cssText = `display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
+                        if (lineMap[prefix]) label.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
                         content.append(label);
                     }
                     content.append(name);

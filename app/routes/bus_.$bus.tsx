@@ -282,7 +282,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             const content = document.createElement("div");
             content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
             const stopCode = document.createElement("strong");
-            stopCode.style.cssText = `display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
+            stopCode.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
             stopCode.textContent = stop.properties.code;
             content.replaceChildren(stopCode, stop.properties.name);
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);

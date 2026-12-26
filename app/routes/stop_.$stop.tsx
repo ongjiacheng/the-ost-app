@@ -56,7 +56,7 @@ export async function loader({ params }: Route.LoaderArgs) {
             type: "Feature", geometry: { type: "Point", coordinates },
             properties: {
                 station: code, name, lineCode: code.slice(0, 2),
-                offset: [0, (shared.findIndex(([id]) => id === code) - (shared.length - 1) / 2) * 2.4]
+                offset: [0, (shared.findIndex(([id]) => id === code) - (shared.length - 1) / 2) * 24]
             }
         });
     }
@@ -118,12 +118,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     return [{ title: `${loaderData.stop.code} ${loaderData.stop.name} | One Stop Transport` }];
 }
 
-type LoaderData = Route.ComponentProps["loaderData"];
-type Arrivals = BusArrivalType["Services"] | undefined;
-
-const panelSize = { width: "100%", aspectRatio: "16 / 9", minHeight: 320 };
-
-function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network"> & { services: Arrivals }) {
+function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderData"], "stop" | "network"> & { services: BusArrivalType["Services"] | undefined }) {
     const [source, setSource] = useState<maplibre.GeoJSONSource>();
     const container = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
@@ -139,7 +134,6 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false,
             crossSourceCollisions: false
         });
-        const colors = Object.fromEntries(Object.entries(lineMap).map(([code, value]) => [code, value[colorMode]]));
         map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
@@ -152,7 +146,10 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
         const popupName = document.createTextNode("");
         popupText.append(popupCode, popupName);
         const popup = new maplibre.Popup({ closeButton: false }).setDOMContent(popupText);
-        map.once("load", () => {
+        let disposed = false;
+        map.once("load", async () => {
+            await document.fonts.load("700 20px Inter", "NS12345").catch(() => {});
+            if (disposed) return;
             map.addSource("network", {
                 type: "geojson",
                 data: { type: "FeatureCollection", features: network.features.filter(feature => feature.geometry.type === "LineString") }
@@ -167,7 +164,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                 paint: { "line-color": "#A1D242", "line-width": 4 }
             });
             map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-            const context = new OffscreenCanvas(80, 40).getContext("2d")!;
+            const context = new OffscreenCanvas(128, 40).getContext("2d")!;
             for (const color of [palette.success.main, palette.warning.main, palette.error.main, palette.text.disabled]) {
                 context.clearRect(0, 0, 32, 32);
                 context.beginPath();
@@ -188,43 +185,33 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                 },
                 paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
             });
-            const textColors: Record<string, string> = {};
-            const badges: [string, number, number, string][] = [["stop", 80, 40, "#A1D242"]];
-            for (const { properties } of network.features) {
-                const prefix = properties?.lineCode;
-                if (!prefix || textColors[prefix]) continue;
-                const fill = colors[prefix] ?? palette.primary.main;
-                badges.push([`station-${prefix}`, 36, 36, fill]);
-                textColors[prefix] = palette.getContrastText(fill);
-            }
-            for (const [key, width, height, fill] of badges) {
-                context.clearRect(0, 0, width, height);
-                context.beginPath();
-                context.fillStyle = fill;
-                context.roundRect(0, 0, width, height, 8);
-                context.fill();
-                map.addImage(key, context.getImageData(0, 0, width, height), { pixelRatio: 2, stretchX: [[8, width - 8]] });
-            }
+            context.font = "700 20px Inter, sans-serif";
+            context.textAlign = "center";
+            context.textBaseline = "middle";
             for (const key of ["station", "stop"] as const) {
-                const isStation = key === "station";
                 const id = `${key}s`;
-                map.addSource(id, {
-                    type: "geojson",
-                    data: { type: "FeatureCollection", features: network.features.filter(feature => feature.properties?.[key] != null) }
-                });
+                const features = network.features.filter(feature => feature.properties?.[key] != null);
+                for (const { properties } of features) {
+                    const code = properties![key];
+                    if (map.hasImage(`${key}-${code}`)) continue;
+                    const prefix = properties!.lineCode;
+                    const width = key === "stop" ? 80 : Math.ceil(context.measureText(code).width) + 24;
+                    const height = key === "stop" ? 40 : 36;
+                    context.clearRect(0, 0, width, height);
+                    context.beginPath();
+                    context.roundRect(0, 0, width, height, 8);
+                    context.fillStyle = key === "stop" ? "#A1D242" : lineMap[prefix]?.light ?? palette.primary.main;
+                    context.fill();
+                    context.fillStyle = key === "stop" || ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF";
+                    context.fillText(code, width / 2, height / 2);
+                    map.addImage(`${key}-${code}`, context.getImageData(0, 0, width, height), { pixelRatio: 2 });
+                }
+                map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features } });
                 map.addLayer({
                     id, type: "symbol", source: id,
                     layout: {
-                        "icon-image": isStation ? "station-{lineCode}" : key,
-                        "text-field": ["get", key], "text-size": 10,
-                        ...(isStation && {
-                            "icon-text-fit": "width",
-                            "icon-text-fit-padding": [0, 6, 0, 6],
-                            "text-offset": ["array", "number", 2, ["get", "offset"]]
-                        })
-                    },
-                    paint: {
-                        "text-color": isStation ? ["to-color", ["get", ["get", "lineCode"], ["literal", textColors]], "#222"] : "#222"
+                        "icon-image": `${key}-{${key}}`,
+                        "icon-offset": key === "station" ? ["array", "number", 2, ["get", "offset"]] : [0, 0]
                     }
                 }, "buses");
             }
@@ -236,8 +223,8 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                 map.getCanvas().style.cursor = data.stop ? "" : "pointer";
                 const label = data.stop ?? data.station;
                 popupCode.style.cssText = data.station
-                    ? `display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[data.lineCode]?.light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
-                    : data.stop ? `display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222` : "";
+                    ? `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[data.lineCode]?.light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
+                    : data.stop ? `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222` : "";
                 popupCode.textContent = label ? `${label} ` : "";
                 popupName.data = data.service ?? data.name ?? "";
                 popup.setOffset(10).setLngLat(event.lngLat).addTo(map);
@@ -254,6 +241,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
             });
         });
         return () => {
+            disposed = true;
             setSource(undefined);
             popup.remove();
             map.remove();
@@ -278,14 +266,14 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
     }, [source, services, palette]);
 
     return (
-        <Paper ref={container} role="region" aria-label="Map" sx={{ ...panelSize, "& .maplibregl-popup-content": { padding: "5px" } }}>
+        <Paper ref={container} role="region" aria-label="Map" sx={{ width: "100%", aspectRatio: "16 / 9", minHeight: 320, "& .maplibregl-popup-content": { padding: "5px" } }}>
             {!stop.coordinates && <Typography sx={{ p: 2 }}>Map Unavailable</Typography>}
         </Paper>
     );
 }
 
-function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "now"> & {
-    services: Arrivals;
+function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["loaderData"], "stop" | "now"> & {
+    services: BusArrivalType["Services"] | undefined;
     onRefresh: (arrival: Pick<BusArrivalType, "BusStopCode" | "Services">) => void;
 }) {
     const { code } = stop;
@@ -464,7 +452,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
     );
 }
 
-function RoadTable({ roads }: Pick<LoaderData, "roads">) {
+function RoadTable({ roads }: Pick<Route.ComponentProps["loaderData"], "roads">) {
     return (
         <Stack component="section">
             <Table size="small" aria-label="Index To Roads">
@@ -492,7 +480,7 @@ function RoadTable({ roads }: Pick<LoaderData, "roads">) {
     );
 }
 
-function StationTable({ stations }: Pick<LoaderData, "stations">) {
+function StationTable({ stations }: Pick<Route.ComponentProps["loaderData"], "stations">) {
     return (
         <Stack component="section">
             <Table size="small" aria-label="Index To Stations">
