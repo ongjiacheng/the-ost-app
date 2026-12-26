@@ -131,8 +131,7 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
         const center = stop.coordinates as [number, number];
         const map = new maplibre.Map({
             container: container.current,
-            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false,
-            crossSourceCollisions: false
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false
         });
         map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
@@ -179,8 +178,6 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
             map.addLayer({
                 id: "buses", type: "symbol", source: "buses", layout: {
                     "icon-image": "bus-{color}", "text-field": ["get", "service"],
-                    "icon-allow-overlap": true, "icon-ignore-placement": true,
-                    "text-allow-overlap": true, "text-ignore-placement": true,
                     "text-size": ["step", ["length", ["get", "service"]], 7, 3, 6, 4, 4.5]
                 },
                 paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }

@@ -242,8 +242,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
         const center = station.coordinates as [number, number];
         const map = new maplibre.Map({
             container: container.current,
-            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false,
-            crossSourceCollisions: false
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false
         });
         const colors = Object.fromEntries(Object.entries(lineMap).map(([code, value]) => [code, value[colorMode]]));
         map.addControl(new maplibre.AttributionControl({ compact: true }));
@@ -327,13 +326,12 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
                     badge.textAlign = "center";
                     badge.textBaseline = "middle";
                     labels.forEach(({ lineCode, label }, i) => {
-                        const fill = colors[lineCode] ?? palette.primary.main;
                         const x = i * 40 + 18;
                         badge.beginPath();
                         badge.arc(x, 18, 18, 0, 2 * Math.PI);
-                        badge.fillStyle = fill;
+                        badge.fillStyle = lineMap[lineCode]?.light ?? palette.primary.main;
                         badge.fill();
-                        badge.fillStyle = palette.getContrastText(fill);
+                        badge.fillStyle = ["CC", "CR", "CP"].includes(lineCode) ? "#222" : "#FFF";
                         badge.fillText(label, x, 18, 30);
                     });
                     map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });
@@ -345,7 +343,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
             } });
             map.addLayer({
                 id: "platforms", type: "symbol", source: "platforms",
-                layout: { "icon-image": "platform-{index}", "icon-allow-overlap": true, "icon-ignore-placement": true }
+                layout: { "icon-image": "platform-{index}" }
             });
 
             map.addSource("trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -367,8 +365,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
             map.addLayer({
                 id: "trains", type: "symbol", source: "trains", layout: {
                     "icon-image": "train-{lineCode}", "icon-rotate": ["get", "bearing"],
-                    "icon-rotation-alignment": "map", "icon-pitch-alignment": "viewport",
-                    "icon-allow-overlap": true, "icon-ignore-placement": true
+                    "icon-rotation-alignment": "map", "icon-pitch-alignment": "viewport"
                 }
             });
             setSource(map.getSource<maplibre.GeoJSONSource>("trains")!);
@@ -573,7 +570,7 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                     const rows: number[] = [];
                     for (let i = entries.length - 1; i >= 0; i--)
                         rows[i] = entries[i].platform === entries[i + 1]?.platform ? rows[i + 1] + 1 : 1;
-                    const { light, dark } = lineMap[code.slice(0, 2)];
+                    const { light } = lineMap[code.slice(0, 2)];
                     const level = crowd[code]?.CrowdLevel ?? "NA";
                     return (
                         <Box key={code} sx={{ py: 1, textAlign: "center" }}>
@@ -640,11 +637,10 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                                                         {platform ? (
                                                             <Stack direction="row" sx={{ justifyContent: "center", flexWrap: "wrap", gap: "0.25em" }}>
                                                                 {platform.split("/").map(letter => (
-                                                                    <Chip key={letter} size="small" label={letter.trim()} sx={theme => ({
+                                                                    <Chip key={letter} size="small" label={letter.trim()} sx={{
                                                                         fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "50%", "& .MuiChip-label": { px: 0 },
-                                                                        bgcolor: light, color: theme.palette.getContrastText(light),
-                                                                        ...theme.applyStyles("dark", { bgcolor: dark, color: theme.palette.getContrastText(dark) })
-                                                                    })} />
+                                                                        bgcolor: light, color: ["CC", "CR", "CP"].includes(code.slice(0, 2)) ? "#222" : "#FFF"
+                                                                    }} />
                                                                 ))}
                                                             </Stack>
                                                         ) : "—"}

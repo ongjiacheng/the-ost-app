@@ -275,9 +275,7 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                     "icon-image": "train-{lineCode}",
                     "icon-rotate": ["get", "bearing"],
                     "icon-rotation-alignment": "map",
-                    "icon-pitch-alignment": "viewport",
-                    "icon-allow-overlap": true,
-                    "icon-ignore-placement": true
+                    "icon-pitch-alignment": "viewport"
                 }
             });
             let hoveredStation: string | number | undefined;

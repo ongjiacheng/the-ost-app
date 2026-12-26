@@ -248,19 +248,28 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             }
         });
         map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        const context = new OffscreenCanvas(32, 32).getContext("2d")!;
+        for (const color of [palette.success.main, palette.warning.main, palette.error.main, palette.text.disabled]) {
+            if (map.hasImage(`bus-${color}`)) continue;
+            context.clearRect(0, 0, 32, 32);
+            context.beginPath();
+            context.arc(16, 16, 15, 0, 2 * Math.PI);
+            context.fillStyle = color;
+            context.fill();
+            context.strokeStyle = "#FFF";
+            context.lineWidth = 2;
+            context.stroke();
+            map.addImage(`bus-${color}`, context.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+        }
         map.addLayer({
-            id: "buses", type: "circle", source: "buses",
-            paint: { "circle-color": ["get", "color"], "circle-radius": 7, "circle-stroke-width": 1, "circle-stroke-color": "#FFFFFF" }
-        });
-        map.addLayer({
-            id: "bus-types", type: "symbol", source: "buses",
-            layout: { "text-field": ["get", "type"], "text-size": 7, "text-allow-overlap": true, "text-ignore-placement": true },
+            id: "buses", type: "symbol", source: "buses",
+            layout: { "icon-image": "bus-{color}", "text-field": ["get", "type"], "text-size": 7 },
             paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
         });
         highlight(map);
         return () => {
             if (mapRef.current !== map) return;
-            ["bus-types", "buses", "stops", "next-stop", "route"].forEach(id => map.removeLayer(id));
+            ["buses", "stops", "next-stop", "route"].forEach(id => map.removeLayer(id));
             ["buses", "stops", "route"].forEach(id => map.removeSource(id));
         };
     }, [map, collection, route, service.Operator, timecodes, palette, colorMode]);
