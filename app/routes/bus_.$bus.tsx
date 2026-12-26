@@ -672,30 +672,24 @@ function BusArrival({ stop, arrival, open }: { stop: BusStopType, arrival: BusAr
             {service ? <>
                 <Typography sx={{ mb: 1 }}>Next Bus</Typography>
                 <Stack direction="row" sx={{ justifyContent: "space-evenly", gap: 1 }}>
-                    {[service.NextBus, service.NextBus2, service.NextBus3].map(timing => {
-                        const estimated = Date.parse(timing?.EstimatedArrival);
-                        const matches: Partial<Record<"First" | "Last", number>> = {};
-                        if (Number.isFinite(estimated)) {
+                    {[service.NextBus, service.NextBus2, service.NextBus3].filter(timing => Number.isFinite(Date.parse(timing?.EstimatedArrival))).map((timing, i, buses) => {
+                        const estimated = Date.parse(timing.EstimatedArrival);
+                        const seconds = Math.ceil((estimated - now) / 1000);
+                        let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
+                        if (((seconds - 1) % 4 + 4) % 4 >= 2 && (i === 0 || i === buses.length - 1)) {
                             const day = new Date(estimated + (8 - 3) * 3_600_000);
                             const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
                             for (const label of ["First", "Last"] as const) {
+                                if (i !== (label === "First" ? 0 : buses.length - 1)) continue;
                                 const hhmm = stop[`${prefix}_${label}Bus`]?.replace(":", "");
                                 if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
-                                const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - (estimated + 28_800_000) % 86_400_000;
-                                const offset = gap - Math.round(gap / 86_400_000) * 86_400_000;
-                                if (Math.abs(offset) <= 300_000) matches[label] = estimated + offset;
+                                const scheduled = ((+hhmm.slice(0, 2) + 24 - 3) % 24 * 60 + +hhmm.slice(2)) * 60_000;
+                                const delay = day.getTime() % 86_400_000 - scheduled;
+                                if (label === "First" ? delay <= 300_000 : delay >= -300_000) {
+                                    timer = label;
+                                    break;
+                                }
                             }
-                        }
-                        return { timing, estimated, matches };
-                    }).map(({ timing, estimated, matches }, i, buses) => {
-                        if (!Number.isFinite(estimated)) return null;
-                        const seconds = Math.ceil((estimated - now) / 1000);
-                        let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
-                        if (((seconds - 1) % 4 + 4) % 4 >= 2) {
-                            if (matches.First && !buses.some((other, j) => other.matches.First === matches.First &&
-                                (other.estimated < estimated || other.estimated === estimated && j < i))) timer = "First";
-                            else if (matches.Last && !buses.some((other, j) => other.matches.Last === matches.Last &&
-                                (other.estimated > estimated || other.estimated === estimated && j > i))) timer = "Last";
                         }
                         const load = occupancyMap[timing.Load];
                         const description = `${typeMap[timing.Type] ?? "Bus"} · ${load ? load + " occupancy" : "Occupancy unavailable"}`;

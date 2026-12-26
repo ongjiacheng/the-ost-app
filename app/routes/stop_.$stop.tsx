@@ -415,29 +415,24 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
                                         <Link component={RouterLink} to={`/bus/${service.ServiceNo}`} variant="h6" underline="hover">{service.ServiceNo}</Link>
                                         {label && <Typography component="div" variant="caption">{label}</Typography>}
                                     </TableCell>
-                                    {arrivals.map(({ bus, schedule }) => {
+                                    {arrivals.map(({ bus, schedule }, i) => {
                                         const estimated = Date.parse(bus.EstimatedArrival);
-                                        const matches: Partial<Record<"First" | "Last", number>> = {};
-                                        if (schedule) {
+                                        const seconds = Math.ceil((estimated - time) / 1000);
+                                        let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
+                                        if (schedule && ((seconds - 1) % 4 + 4) % 4 >= 2 && (i === 0 || i === arrivals.length - 1)) {
                                             const day = new Date(estimated + (8 - 3) * 3_600_000);
                                             const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
                                             for (const label of ["First", "Last"] as const) {
+                                                if (i !== (label === "First" ? 0 : arrivals.length - 1)) continue;
                                                 const hhmm = schedule[`${prefix}_${label}Bus`]?.replace(":", "");
                                                 if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
-                                                const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - (estimated + 28_800_000) % 86_400_000;
-                                                const offset = gap - Math.round(gap / 86_400_000) * 86_400_000;
-                                                if (Math.abs(offset) <= 300_000) matches[label] = estimated + offset;
+                                                const scheduled = ((+hhmm.slice(0, 2) + 24 - 3) % 24 * 60 + +hhmm.slice(2)) * 60_000;
+                                                const delay = day.getTime() % 86_400_000 - scheduled;
+                                                if (label === "First" ? delay <= 300_000 : delay >= -300_000) {
+                                                    timer = label;
+                                                    break;
+                                                }
                                             }
-                                        }
-                                        return { bus, estimated, matches };
-                                    }).map(({ bus, estimated, matches }, i, buses) => {
-                                        const seconds = Math.ceil((estimated - time) / 1000);
-                                        let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
-                                        if (((seconds - 1) % 4 + 4) % 4 >= 2) {
-                                            if (matches.First && !buses.some((other, j) => other.matches.First === matches.First &&
-                                                (other.estimated < estimated || other.estimated === estimated && j < i))) timer = "First";
-                                            else if (matches.Last && !buses.some((other, j) => other.matches.Last === matches.Last &&
-                                                (other.estimated > estimated || other.estimated === estimated && j > i))) timer = "Last";
                                         }
                                         const load = occupancyMap[bus?.Load];
                                         const description = `${typeMap[bus?.Type] ?? "Bus"} · ${load ? load + " Occupancy" : "Occupancy Unavailable"}`;

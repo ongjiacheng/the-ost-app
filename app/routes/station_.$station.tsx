@@ -214,7 +214,7 @@ export async function loader({ params }: Route.LoaderArgs) {
             coordinates: station.codes.map(code => locations.get(code)?.coordinates).find(Boolean),
             platformGroups: [...platforms.values()].map(({ coordinates, letters }) => ({
                 coordinates,
-                labels: [...letters].map(([lineCode, values]) => ({ lineCode, label: [...values].sort().join("/") }))
+                labels: [...letters].flatMap(([lineCode, values]) => [...values].map(label => ({ lineCode, label })))
                     .sort((a, b) => a.label.localeCompare(b.label))
             }))
         },
@@ -320,24 +320,22 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
                 });
             }
 
-            context.font = "20px sans-serif";
             map.addSource("platforms", { type: "geojson", data: {
                 type: "FeatureCollection",
                 features: station.platformGroups.map(({ coordinates, labels }, index) => {
-                    const widths = labels.map(({ label }) => Math.ceil(context.measureText(label).width) + 24);
-                    const badge = new OffscreenCanvas(widths.reduce((sum, width) => sum + width + 4, -4), 36).getContext("2d")!;
-                    badge.font = context.font;
+                    const badge = new OffscreenCanvas(labels.length * 40 - 4, 36).getContext("2d")!;
+                    badge.font = "20px sans-serif";
+                    badge.textAlign = "center";
                     badge.textBaseline = "middle";
-                    let x = 0;
                     labels.forEach(({ lineCode, label }, i) => {
                         const fill = colors[lineCode] ?? palette.primary.main;
+                        const x = i * 40 + 18;
                         badge.beginPath();
-                        badge.roundRect(x, 0, widths[i], 36, 8);
+                        badge.arc(x, 18, 18, 0, 2 * Math.PI);
                         badge.fillStyle = fill;
                         badge.fill();
                         badge.fillStyle = palette.getContrastText(fill);
-                        badge.fillText(label, x + 12, 18);
-                        x += widths[i] + 4;
+                        badge.fillText(label, x, 18, 30);
                     });
                     map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });
                     return {
@@ -741,7 +739,7 @@ function StopTable({ stops }: Pick<LoaderData, "stops">) {
                                     <Stack direction="row" sx={{ flexWrap: "wrap", gap: "0.25em" }}>
                                         {stop.exits.flatMap(exit => exit.split("/")).map(exit => (
                                             <Chip key={exit} size="small" label={exit} sx={{
-                                                fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "50%", "& .MuiChip-label": { px: 0 },
+                                                fontSize: "1em", minWidth: "1.75em", height: "1.75em", borderRadius: 1, "& .MuiChip-label": { px: 0.5 },
                                                 bgcolor: exitColor, color: "#222"
                                             }} />
                                         ))}
