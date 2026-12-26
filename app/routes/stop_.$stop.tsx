@@ -337,16 +337,16 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
         .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })) : [];
 
     return (
-        <Paper component="section" aria-label="Bus schedules" sx={{ ...panelSize, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <Paper component="section" aria-label="Bus schedules" sx={{ maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}>
             <ToggleButtonGroup aria-label="Bus schedules" value={weekly} size="small" exclusive
-                sx={{ alignSelf: "center", mt: 0.5, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                sx={{ alignSelf: "center", my: 1, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
                     "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
                     "&& .Mui-selected": { bgcolor: "primary.main" } }}
                 onChange={(_, value) => { if (value !== null) setWeekly(value); }}>
                 <ToggleButton value={false}>Next Bus</ToggleButton>
                 <ToggleButton value={true}>First / Last Bus</ToggleButton>
             </ToggleButtonGroup>
-            <Box key={String(weekly)} tabIndex={0} sx={{ flex: 1, px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
+            <Box key={String(weekly)} tabIndex={0} sx={{ px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
                 "&:focus-visible": { outlineColor: "primary.main" } }}>
                 {weekly ? !schedules.length ? <Typography role="status" sx={{ py: 1 }}>Schedule Unavailable</Typography> : (
                     <Table size="small" aria-label="First and last bus timings" sx={{ "& .MuiTableCell-root": { textAlign: "center", px: 1 } }}>
@@ -460,7 +460,6 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
 function RoadTable({ roads }: Pick<LoaderData, "roads">) {
     return (
         <Stack component="section">
-            <Typography component="h2" variant="h5" sx={{ p: 1 }}>Index To Roads</Typography>
             <Table size="small" aria-label="Index To Roads">
                 <TableHead><TableRow><TableCell>Road</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
                 <TableBody>
@@ -489,7 +488,6 @@ function RoadTable({ roads }: Pick<LoaderData, "roads">) {
 function StationTable({ stations }: Pick<LoaderData, "stations">) {
     return (
         <Stack component="section">
-            <Typography component="h2" variant="h5" sx={{ p: 1 }}>Index To Stations</Typography>
             <Table size="small" aria-label="Index To Stations">
                 <TableHead><TableRow><TableCell>Train Station</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
                 <TableBody>
@@ -533,6 +531,7 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
 }
 
 export default function Stop({ loaderData: { stop, network, now, nearby, roads, stations } }: Route.ComponentProps) {
+    const [showRoads, setShowRoads] = useState(false);
     const [live, setLive] = useState<Pick<BusArrivalType, "BusStopCode" | "Services">>();
     const services = live?.BusStopCode === stop.code ? live.Services : undefined;
     return (
@@ -572,10 +571,19 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                     <StopMap stop={stop} network={network} services={services} />
                     <NextBus key={stop.code} stop={stop} now={now} services={services} onRefresh={setLive} />
                 </Stack>
-                <Paper role="region" aria-label="Bus connection indexes" tabIndex={0}
-                    sx={{ flex: { md: 1 }, minWidth: 0, px: 1, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" }, overflow: "auto" }}>
-                    <StationTable stations={stations} />
-                    <RoadTable roads={roads} />
+                <Paper sx={{ flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
+                    display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                    <ToggleButtonGroup aria-label="Bus connection indexes" value={showRoads} size="small" exclusive
+                        sx={{ alignSelf: "center", maxWidth: "100%", my: 1, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                            "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
+                            "&& .Mui-selected": { bgcolor: "primary.main" } }}
+                        onChange={(_, value) => { if (value !== null) setShowRoads(value); }}>
+                        <ToggleButton value={false}>Index To Stations</ToggleButton>
+                        <ToggleButton value={true}>Index To Roads</ToggleButton>
+                    </ToggleButtonGroup>
+                    <Box key={String(showRoads)} tabIndex={0} sx={{ px: 1, overflow: "auto" }}>
+                        {showRoads ? <RoadTable roads={roads} /> : <StationTable stations={stations} />}
+                    </Box>
                 </Paper>
             </Stack>
         </Container>
