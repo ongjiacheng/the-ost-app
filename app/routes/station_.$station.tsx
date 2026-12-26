@@ -11,6 +11,8 @@ import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import { useColorScheme, useTheme } from "@mui/material/styles";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -51,6 +53,7 @@ export async function loader({ params }: Route.LoaderArgs) {
         features: exits.map(({ code, coordinates }) => ({ type: "Feature", geometry: { type: "Point", coordinates }, properties: { exit: code } }))
     };
     const midnight = Math.floor((now / 1000 + 28800) / 86400) * 86400 - 28800;
+    const weekly: (NonNullable<TrainScheduleType["timings"]>[string][number] & { code: string; to?: string; regular: boolean })[] = [];
     const timings = new Map<string, TrainTimingType & { to?: string; via?: string; regular: boolean }>();
     const tracks: Record<string, Position[]> = {};
     const patterns = new Map<string, { lineCode: string; name: string; stops: [string, number, number][]; runs: [number, number][] }>();
@@ -70,6 +73,14 @@ export async function loader({ params }: Route.LoaderArgs) {
             if (geometry.type === "LineString") network.features.push({ type: "Feature", geometry, properties: { lineCode } });
         }
         if (!schedule) return;
+        for (const code of station.codes) for (const { destination, via, ...row } of schedule.timings?.[code] ?? []) {
+            weekly.push({
+                ...row, code, via,
+                to: via ?? group?.stations.find(s => s.english === destination.split(" Service ")[0])?.code.split(" ").find(id => id.startsWith(code.slice(0, 2))),
+                destination: via ? destination.replace(/^(?:Choa Chu Kang|Sengkang|Punggol) /i, "") : destination,
+                regular: terminus[line]?.some(name => name.toLowerCase() === destination.toLowerCase()) ?? false
+            });
+        }
         for (const [code, coordinates] of Object.entries(schedule.locations)) locations.set(code, { coordinates, lineCode });
         for (const [, offsets] of schedule.patterns) for (const [code, , , platform] of offsets) {
             if (!platform || !station.codes.includes(code)) continue;
@@ -104,29 +115,24 @@ export async function loader({ params }: Route.LoaderArgs) {
                             : headsigns.CCL.find(id => Number(id.slice(2)) > number) ?? headsigns.CCL[0];
                     } else if (line === "BPLRT") {
                         const service = destination.replace(/^Choa Chu Kang /, "");
-                        if (service === "Service A" || service === "Service B") {
-                            via = /^BP[1-6]$/.test(code) && Number(next.slice(2)) > Number(code.slice(2))
-                                ? headsigns.BPLRT[service] : next;
-                        }
-                    } else if ((line === "SKLRT" || line === "PGLRT") && headsigns[line].some(prefix => next.startsWith(prefix))) {
-                        via = next;
-                    }
+                        if (service === "Service A" || service === "Service B")
+                            via = /^BP[1-6]$/.test(code) && Number(next.slice(2)) > Number(code.slice(2)) ? headsigns.BPLRT[service] : next;
+                    } else if ((line === "SKLRT" || line === "PGLRT") && headsigns[line].some(prefix => next.startsWith(prefix))) via = next;
                     const key = JSON.stringify([start, code, platform, destination, via]);
                     const value = (start + base + departure) * 1000;
                     let row = timings.get(key);
                     if (!row) {
-                        const to = via ?? group?.stations.find(s => s.english === destination.split(" Service ")[0])?.code.split(" ").find(id => id.startsWith(code.slice(0, 2)));
                         row = {
-                            code, day: start * 1000, platform, to, via,
+                            code, day: start * 1000, platform, via, first: value, last: value, trains: [],
+                            to: via ?? group?.stations.find(s => s.english === destination.split(" Service ")[0])?.code.split(" ").find(id => id.startsWith(code.slice(0, 2))),
                             destination: via ? destination.replace(/^(?:Choa Chu Kang|Sengkang|Punggol) /i, "") : destination,
-                            first: value, last: value, trains: [],
                             regular: terminus[line]?.some(name => name.toLowerCase() === destination.toLowerCase()) ?? false
                         };
                         timings.set(key, row);
                     }
                     row.first = Math.min(row.first, value);
                     row.last = Math.max(row.last, value);
-                    if (value + 5000 > now) row.trains.push({ arrival: (start + base + arrival) * 1000, departure: value });
+                    if (value + 6000 > now) row.trains.push({ arrival: (start + base + arrival) * 1000, departure: value });
                 }
                 const [end, arrival] = stops.at(-1)!;
                 if (start + base + arrival < now / 1000) continue;
@@ -204,7 +210,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     }
     return {
         station: {
-            ...station, chinese, malay, tamil, timings: [...timings.values()],
+            ...station, chinese, malay, tamil, weekly, timings: [...timings.values()],
             coordinates: station.codes.map(code => locations.get(code)?.coordinates).find(Boolean),
             platformGroups: [...platforms.values()].map(({ coordinates, letters }) => ({
                 coordinates,
@@ -315,29 +321,31 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
             }
 
             context.font = "20px sans-serif";
-            const platforms = station.platformGroups.map(({ coordinates, labels }, index) => {
-                const widths = labels.map(({ label }) => Math.ceil(context.measureText(label).width) + 24);
-                const badge = new OffscreenCanvas(widths.reduce((sum, width) => sum + width + 4, -4), 36).getContext("2d")!;
-                badge.font = context.font;
-                badge.textBaseline = "middle";
-                let x = 0;
-                labels.forEach(({ lineCode, label }, i) => {
-                    const fill = colors[lineCode] ?? palette.primary.main;
-                    badge.beginPath();
-                    badge.roundRect(x, 0, widths[i], 36, 8);
-                    badge.fillStyle = fill;
-                    badge.fill();
-                    badge.fillStyle = palette.getContrastText(fill);
-                    badge.fillText(label, x + 12, 18);
-                    x += widths[i] + 4;
-                });
-                map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });
-                return {
-                    type: "Feature" as const, geometry: { type: "Point" as const, coordinates },
-                    properties: { index, station: true, stationCodes: station.codes.join(" "), name: station.name }
-                };
-            });
-            map.addSource("platforms", { type: "geojson", data: { type: "FeatureCollection", features: platforms } });
+            map.addSource("platforms", { type: "geojson", data: {
+                type: "FeatureCollection",
+                features: station.platformGroups.map(({ coordinates, labels }, index) => {
+                    const widths = labels.map(({ label }) => Math.ceil(context.measureText(label).width) + 24);
+                    const badge = new OffscreenCanvas(widths.reduce((sum, width) => sum + width + 4, -4), 36).getContext("2d")!;
+                    badge.font = context.font;
+                    badge.textBaseline = "middle";
+                    let x = 0;
+                    labels.forEach(({ lineCode, label }, i) => {
+                        const fill = colors[lineCode] ?? palette.primary.main;
+                        badge.beginPath();
+                        badge.roundRect(x, 0, widths[i], 36, 8);
+                        badge.fillStyle = fill;
+                        badge.fill();
+                        badge.fillStyle = palette.getContrastText(fill);
+                        badge.fillText(label, x + 12, 18);
+                        x += widths[i] + 4;
+                    });
+                    map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });
+                    return {
+                        type: "Feature" as const, geometry: { type: "Point" as const, coordinates },
+                        properties: { index, station: true, stationCodes: station.codes.join(" "), name: station.name }
+                    };
+                })
+            } });
             map.addLayer({
                 id: "platforms", type: "symbol", source: "platforms",
                 layout: { "icon-image": "platform-{index}", "icon-allow-overlap": true, "icon-ignore-placement": true }
@@ -471,8 +479,6 @@ const stations = new Map(stationGroups.flatMap(group => group.stations.flatMap((
     code.split(" ").map(code => [code, { name: english, previous: [] as string[], next: [] as string[] }] as const))));
 for (const prefix of new Set([...stations.keys()].map(code => code.slice(0, 2)))) {
     const path = [...stations.keys()].filter(code => code.startsWith(prefix));
-    if (prefix === "CC") path.push("CC4");
-    if (prefix === "BP") path.push("BP6");
     if (["SE", "SW", "PE", "PW"].includes(prefix)) {
         path.unshift(prefix[0] + "TC");
         path.push(prefix[0] + "TC");
@@ -482,13 +488,28 @@ for (const prefix of new Set([...stations.keys()].map(code => code.slice(0, 2)))
         stations.get(path[i])!.previous.push(path[i - 1]);
     }
 }
+for (const [from, to, side] of [["CC34", "CC4", "previous"], ["BP13", "BP6", "next"]] as const) {
+    stations.get(from)!.next.push(to);
+    stations.get(to)![side].push(from);
+}
 
 function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
     const [time, setTime] = useState(now);
+    const [selection, setWeekly] = useState<boolean>();
     const [crowd, setCrowd] = useState<Record<string, TrainCrowdType>>({});
     const midnight = Math.floor((time + 28_800_000) / 86_400_000) * 86_400_000 - 28_800_000;
     const { lines: stationLines, codes } = station;
     const refresh = Math.floor(time / 600_000);
+    const schedules = codes.map(code => {
+        const timings = station.timings.filter(row => row.code === code);
+        const day = timings.find(row => row.day < midnight && row.last + 6000 > time)?.day ?? midnight;
+        const entries = timings.filter(row => row.day === day).map(row => ({
+            week: undefined as typeof station.weekly[number] | undefined,
+            ...row, times: row.trains.filter(train => train.departure + 6000 > time && train.arrival <= time + 3_600_000).slice(0, 3)
+        }));
+        return { code, day, entries };
+    });
+    const weekly = selection ?? !schedules.some(({ entries }) => entries.some(row => row.times.length));
 
     useEffect(() => {
         const timer = setInterval(() => setTime(Date.now()), 1000);
@@ -512,137 +533,181 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
     }, [stationLines, codes, refresh]);
 
     return (
-        <Paper component="section" aria-label="Next train arrivals" tabIndex={0} sx={{ ...panelSize, px: 1, overflow: "auto" }}>
-            {station.codes.map(code => {
-                const timings = station.timings.filter(row => row.code === code);
-                const day = timings.find(row => row.day < midnight && row.last + 5000 > time)?.day ?? midnight;
-                const daily = timings.filter(row => row.day === day).map(row => ({
-                    ...row, times: row.trains.filter(train => train.departure + 5000 > time && train.arrival <= time + 3_600_000).slice(0, 3)
-                })).sort((a, b) =>
-                    a.platform.localeCompare(b.platform, "en", { numeric: true }) ||
-                    Math.max(time, a.times[0]?.arrival ?? Infinity) - Math.max(time, b.times[0]?.arrival ?? Infinity) ||
-                    (a.times[0]?.departure ?? Infinity) - (b.times[0]?.departure ?? Infinity) || a.last - b.last);
-                const rows = new Map<string, number>();
-                for (const { platform } of daily) rows.set(platform, (rows.get(platform) ?? 0) + 1);
-                const { light, dark } = lineMap[code.slice(0, 2)];
-                const level = crowd[code]?.CrowdLevel ?? "NA";
-                return (
-                    <Box key={code} sx={{ py: 1, textAlign: "center" }}>
-                        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                            {(["previous", "next"] as const).map(side => (
-                                <Stack key={side} sx={{ flex: 1, overflowWrap: "anywhere", order: side === "previous" ? -1 : 1, textAlign: side === "previous" ? "left" : "right" }}>
-                                    {stations.get(code)?.[side].map(id => (
-                                        <Link key={id} component={RouterLink} to={`/station/${stations.get(id)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
-                                            sx={{ display: "flex", alignItems: "center", flexDirection: side === "previous" ? "row" : "row-reverse", gap: 0.5 }}>
-                                            {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
-                                            <Typography component="span" variant="inherit">
-                                                <Chip component="span" size="small" label={id} sx={{
-                                                    display: "flex", ml: side === "next" ? "auto" : 0, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                    fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                    position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                    bgcolor: lineMap[id.slice(0, 2)]?.light,
-                                                    color: ["CC", "CR", "CP"].includes(id.slice(0, 2)) ? "#222" : "#FFF"
-                                                }} />
-                                                {stations.get(id)!.name}
-                                            </Typography>
-                                        </Link>
-                                    ))}
+        <Paper component="section" aria-label="Train schedules" sx={{ ...panelSize, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <ToggleButtonGroup aria-label="Train schedules" value={weekly} size="small" exclusive
+                sx={{ alignSelf: "center", mt: 0.5, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                    "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
+                    "&& .Mui-selected": { bgcolor: "primary.main" } }}
+                onChange={(_, value) => { if (value !== null) setWeekly(value); }}>
+                <ToggleButton value={false}>Next Train</ToggleButton>
+                <ToggleButton value={true}>First / Last Train</ToggleButton>
+            </ToggleButtonGroup>
+            <Box tabIndex={0} sx={{ flex: 1, overflow: "auto", px: 1 }}>
+                {schedules.map(({ code, day, entries: daily }) => {
+                    const entries = weekly ? daily : daily.filter(row => row.times.length);
+                    const date = new Date(day + 28_800_000);
+                    const current = holidays.includes(date.toISOString().slice(0, 10)) || !date.getUTCDay() ? "SUN" : date.getUTCDay() === 6 ? "SAT" : "WD";
+                    const columns = ["WD", "SAT", "SUN"] as const;
+                    if (weekly) {
+                        for (const row of station.weekly.filter(item => item.code === code)) {
+                            const match = entries.find(item => item.platform === row.platform && item.destination === row.destination && item.via === row.via);
+                            if (match) match.week = row;
+                            else entries.push({ ...row, day, first: 0, last: 0, trains: [], times: [], week: row });
+                        }
+                        entries.sort((a, b) => Number(!a.to) - Number(!b.to) || (a.to ?? "").localeCompare(b.to ?? "", "en", { numeric: true }) ||
+                            a.platform.localeCompare(b.platform, "en", { numeric: true }) || a.destination.localeCompare(b.destination));
+                    } else entries.sort((a, b) =>
+                        a.platform.localeCompare(b.platform, "en", { numeric: true }) ||
+                        Math.max(time, a.times[0].arrival) - Math.max(time, b.times[0].arrival) ||
+                        a.times[0].departure - b.times[0].departure);
+                    const comparable = weekly && entries.some(row => row.week?.[current]);
+                    const departures = weekly ? entries.map(({ first, last, regular, week }) =>
+                        [first, last].map((value, i) => {
+                            if (!i && !regular) return;
+                            const original = week?.[current]?.[i].replace(/^(..)(..)$/, "$1:$2");
+                            const actual = value ? new Date(value + 28_800_000).toISOString().slice(11, 16) : undefined;
+                            if (!comparable || original === actual) return { actual };
+                            const minutes = original ? Number(original.slice(0, 2)) * 60 + Number(original.slice(3)) : 0;
+                            const delta = (Math.floor((value - day) / 60_000) - minutes + 2160) % 1440 - 720;
+                            return { actual, original, color: actual && (!original || (i ? delta > 0 : delta < 0)) ? "success.main" : "error.main" };
+                        })
+                    ) : [];
+                    const rows: number[] = [];
+                    for (let i = entries.length - 1; i >= 0; i--)
+                        rows[i] = entries[i].platform === entries[i + 1]?.platform ? rows[i + 1] + 1 : 1;
+                    const { light, dark } = lineMap[code.slice(0, 2)];
+                    const level = crowd[code]?.CrowdLevel ?? "NA";
+                    return (
+                        <Box key={code} sx={{ py: 1, textAlign: "center" }}>
+                            <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                                {(["previous", "next"] as const).map(side => (
+                                    <Stack key={side} sx={{ flex: 1, overflowWrap: "anywhere", order: side === "previous" ? -1 : 1, textAlign: side === "previous" ? "left" : "right" }}>
+                                        {stations.get(code)?.[side].map(id => (
+                                            <Link key={id} component={RouterLink} to={`/station/${stations.get(id)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
+                                                sx={{ display: "flex", alignItems: "center", flexDirection: side === "previous" ? "row" : "row-reverse", gap: 0.5 }}>
+                                                {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
+                                                <Typography component="span" variant="inherit">
+                                                    <Chip component="span" size="small" label={id} sx={{
+                                                        display: "flex", ml: side === "next" ? "auto" : 0, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                                        fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
+                                                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
+                                                        bgcolor: lineMap[id.slice(0, 2)]?.light,
+                                                        color: ["CC", "CR", "CP"].includes(id.slice(0, 2)) ? "#222" : "#FFF"
+                                                    }} />
+                                                    {stations.get(id)!.name}
+                                                </Typography>
+                                            </Link>
+                                        ))}
+                                    </Stack>
+                                ))}
+                                <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: "center", maxWidth: "40%", columnGap: 1, rowGap: 0.75 }}>
+                                    <Chip label={code} sx={{
+                                        width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                        fontSize: "1em", fontWeight: 700, verticalAlign: "middle",
+                                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
+                                        bgcolor: light,
+                                        color: ["CC", "CR", "CP"].includes(code.slice(0, 2)) ? "#222" : "#FFF"
+                                    }} />
+                                    <Chip size="small" sx={{
+                                        height: "auto", minHeight: 24,
+                                        "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 }
+                                    }}
+                                        label={level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`}
+                                        color={level === "l" ? "success" : level === "m" ? "warning" : level === "h" ? "error" : "default"} />
                                 </Stack>
-                            ))}
-                            <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: "center", maxWidth: "40%", columnGap: 1, rowGap: 0.75 }}>
-                                <Chip label={code} sx={{
-                                    width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                    fontSize: "1em", fontWeight: 700, verticalAlign: "middle",
-                                    position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                    bgcolor: light,
-                                    color: ["CC", "CR", "CP"].includes(code.slice(0, 2)) ? "#222" : "#FFF"
-                                }} />
-                                <Chip size="small" sx={{
-                                    height: "auto", minHeight: 24,
-                                    "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 }
-                                }}
-                                    label={level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`}
-                                    color={level === "l" ? "success" : level === "m" ? "warning" : level === "h" ? "error" : "default"} />
                             </Stack>
-                        </Stack>
-                        {!daily.length ? <Typography>Schedule Unavailable</Typography> : (
-                            <Table size="small" aria-label={`Train timings for ${code}`} sx={{ "& .MuiTableCell-root:not(.MuiTableCell-alignLeft)": { textAlign: "center" } }}>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>Platform</TableCell>
-                                        <TableCell>To</TableCell>
-                                        <TableCell colSpan={3}>Next</TableCell>
-                                        <TableCell>First / Last</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {daily.map(({ platform, destination, to, via, times, first, last, regular }, index) => (
-                                        <TableRow key={`${platform}-${destination}-${via}`}>
-                                            {daily[index - 1]?.platform !== platform && (
-                                                <TableCell rowSpan={rows.get(platform)} sx={{ verticalAlign: "middle" }}>
-                                                    {platform ? (
-                                                        <Stack direction="row" sx={{ justifyContent: "center", flexWrap: "wrap", gap: "0.25em" }}>
-                                                            {platform.split("/").map(letter => (
-                                                                <Chip key={letter} size="small" label={letter.trim()} sx={theme => ({
-                                                                    fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "50%", "& .MuiChip-label": { px: 0 },
-                                                                    bgcolor: light, color: theme.palette.getContrastText(light),
-                                                                    ...theme.applyStyles("dark", { bgcolor: dark, color: theme.palette.getContrastText(dark) })
-                                                                })} />
-                                                            ))}
-                                                        </Stack>
-                                                    ) : "—"}
-                                                </TableCell>
-                                            )}
-                                            <TableCell component="th" scope="row">
-                                                {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
-                                                {to ? (
-                                                    <Link component={RouterLink} to={`/station/${stations.get(to)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                                        <Chip component="span" size="small" label={to} sx={{
-                                                            mr: "0.5em", width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                            fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                            position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                            bgcolor: lineMap[to.slice(0, 2)]?.light,
-                                                            color: ["CC", "CR", "CP"].includes(to.slice(0, 2)) ? "#222" : "#FFF"
-                                                        }} />
-                                                        {via ? stations.get(via)!.name : destination}
-                                                    </Link>
-                                                ) : destination}
-                                            </TableCell>
-                                            {[0, 1, 2].map(i => {
-                                                const train = times[i];
-                                                if (!train) return <TableCell key={i}>—</TableCell>;
-                                                const status = train.arrival === train.departure || train.departure <= time || train.arrival + 5000 <= time ? "Departs" : "Arrives";
-                                                const seconds = Math.ceil(((status === "Departs" ? train.departure : train.arrival) - time) / 1000);
-                                                return (
-                                                    <TableCell key={i} sx={theme => ({
-                                                        fontFamily: "monospace", whiteSpace: "pre", color: status === "Departs" ? "secondary.main" : "primary.main",
-                                                        ...theme.applyStyles("dark", { color: status === "Departs" ? "secondary.light" : "primary.light" })
-                                                    })}>
-                                                        <Typography component="div" variant="caption">{status}</Typography>
-                                                        <Typography component="div" variant="inherit" sx={{ minWidth: "3.5rem", textAlign: "center" }}>
-                                                            {((seconds - 1) % 4 + 4) % 4 >= 2 && (regular && train.departure === first && "First" || train.departure === last && "Last")
-                                                                || (seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0"))}
-                                                        </Typography>
+                            {!entries.length ? <Typography>{weekly ? "Schedule Unavailable" : "Next Train Unavailable"}</Typography> : (
+                                <Table size="small" aria-label={`Train timings for ${code}`} sx={{ "& .MuiTableCell-root:not(.MuiTableCell-alignLeft)": { textAlign: "center" } }}>
+                                    <TableHead>
+                                        <TableRow>
+                                            <TableCell>Platform</TableCell>
+                                            <TableCell>To</TableCell>
+                                            {weekly ? <>
+                                                <TableCell>Train</TableCell>
+                                                {columns.map(key => (
+                                                    <TableCell key={key} sx={{ whiteSpace: "nowrap", bgcolor: key === current ? "action.selected" : undefined }}>
+                                                        {{ WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
+                                                        {key === current && departures.some(pair => pair.some(item => item?.color)) && ` (${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })})`}
                                                     </TableCell>
-                                                );
-                                            })}
-                                            <TableCell sx={{ fontFamily: "monospace" }}>
-                                                {[regular ? first : null, last].map((value, i) => (
-                                                    <Box key={i}>
-                                                        {value === null ? "—" : new Date(value).toLocaleTimeString("en-GB", {
-                                                            timeZone: "Asia/Singapore", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-                                                        })}
-                                                    </Box>
                                                 ))}
-                                            </TableCell>
+                                            </> : <TableCell colSpan={3}>Next</TableCell>}
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        )}
-                    </Box>
-                );
-            })}
+                                    </TableHead>
+                                    <TableBody>
+                                        {entries.map(({ platform, destination, to, via, times, first, last, regular, week }, index) => (
+                                            <TableRow key={`${platform}-${destination}-${via}`}>
+                                                {entries[index - 1]?.platform !== platform && (
+                                                    <TableCell rowSpan={rows[index]} sx={{ verticalAlign: "middle" }}>
+                                                        {platform ? (
+                                                            <Stack direction="row" sx={{ justifyContent: "center", flexWrap: "wrap", gap: "0.25em" }}>
+                                                                {platform.split("/").map(letter => (
+                                                                    <Chip key={letter} size="small" label={letter.trim()} sx={theme => ({
+                                                                        fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "50%", "& .MuiChip-label": { px: 0 },
+                                                                        bgcolor: light, color: theme.palette.getContrastText(light),
+                                                                        ...theme.applyStyles("dark", { bgcolor: dark, color: theme.palette.getContrastText(dark) })
+                                                                    })} />
+                                                                ))}
+                                                            </Stack>
+                                                        ) : "—"}
+                                                    </TableCell>
+                                                )}
+                                                <TableCell component="th" scope="row">
+                                                    {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
+                                                    {to ? (
+                                                        <Link component={RouterLink} to={`/station/${stations.get(to)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
+                                                            <Chip component="span" size="small" label={to} sx={{
+                                                                mr: "0.5em", width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
+                                                                position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
+                                                                bgcolor: lineMap[to.slice(0, 2)]?.light,
+                                                                color: ["CC", "CR", "CP"].includes(to.slice(0, 2)) ? "#222" : "#FFF"
+                                                            }} />
+                                                            {via ? stations.get(via)!.name : destination}
+                                                        </Link>
+                                                    ) : destination}
+                                                </TableCell>
+                                                {weekly ? <>
+                                                    <TableCell><Box>First</Box><Box>Last</Box></TableCell>
+                                                    {columns.map(key => (
+                                                        <TableCell key={key} sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}>
+                                                            {departures[index].map((item, i) => {
+                                                                if (key !== current) return <Box key={i}>{(item && week?.[key]?.[i].replace(/^(..)(..)$/, "$1:$2")) ?? "—"}</Box>;
+                                                                return (
+                                                                    <Box key={i} sx={{ whiteSpace: "nowrap" }}>
+                                                                        {item?.original && <del>{item.original}</del>}{" "}
+                                                                        {item?.color ? <Box component="strong" sx={{ color: item.color }}>{item.actual ?? "—"}</Box> : item?.actual ?? "—"}
+                                                                    </Box>
+                                                                );
+                                                            })}
+                                                        </TableCell>
+                                                    ))}
+                                                </> : [0, 1, 2].map(i => {
+                                                    const train = times[i];
+                                                    if (!train) return <TableCell key={i}>—</TableCell>;
+                                                    const status = train.arrival === train.departure || train.departure <= time || train.arrival + 6000 <= time ? "Departs" : "Arrives";
+                                                    const seconds = Math.ceil(((status === "Departs" ? train.departure : train.arrival) - time) / 1000);
+                                                    return (
+                                                        <TableCell key={i} sx={theme => ({
+                                                            fontFamily: "monospace", whiteSpace: "pre", color: status === "Departs" ? "secondary.main" : "primary.main",
+                                                            ...theme.applyStyles("dark", { color: status === "Departs" ? "secondary.light" : "primary.light" })
+                                                        })}>
+                                                            <Typography component="div" variant="caption">{status}</Typography>
+                                                            <Box sx={{ minWidth: "3.5rem", textAlign: "center" }}>
+                                                                {((seconds - 1) % 4 + 4) % 4 >= 2 && (regular && train.departure === first && "First" || train.departure === last && "Last")
+                                                                    || (seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0"))}
+                                                            </Box>
+                                                        </TableCell>
+                                                    );
+                                                })}
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            )}
+                        </Box>
+                    );
+                })}
+            </Box>
         </Paper>
     );
 }
@@ -708,13 +773,14 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
         <Stack component="section">
             <Typography component="h2" variant="h5" sx={{ p: 1 }}>Index To Stations</Typography>
             <Table size="small" aria-label="Index To Stations">
-                <TableHead><TableRow><TableCell sx={{ width: "11.5em", minWidth: "11.5em" }}>Train Station</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
+                <TableHead><TableRow><TableCell>Train Station</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
                 <TableBody>
                     {!stations.length && <TableRow><TableCell colSpan={2}>—</TableCell></TableRow>}
                     {stations.map(row => (
                         <TableRow key={row.name}>
                             <TableCell component="th" scope="row">
-                                <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
+                                <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
+                                    sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em", whiteSpace: "nowrap" }}>
                                     <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
                                         {row.code.split(/\s+/).map(code => {
                                             const prefix = code.slice(0, 2);

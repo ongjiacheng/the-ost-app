@@ -676,13 +676,12 @@ function BusArrival({ stop, arrival, open }: { stop: BusStopType, arrival: BusAr
                         const estimated = Date.parse(timing?.EstimatedArrival);
                         const matches: Partial<Record<"First" | "Last", number>> = {};
                         if (Number.isFinite(estimated)) {
-                            const clock = (estimated + 28_800_000) % 86_400_000;
                             const day = new Date(estimated + (8 - 3) * 3_600_000);
                             const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
                             for (const label of ["First", "Last"] as const) {
                                 const hhmm = stop[`${prefix}_${label}Bus`]?.replace(":", "");
                                 if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
-                                const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - clock;
+                                const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - (estimated + 28_800_000) % 86_400_000;
                                 const offset = gap - Math.round(gap / 86_400_000) * 86_400_000;
                                 if (Math.abs(offset) <= 300_000) matches[label] = estimated + offset;
                             }

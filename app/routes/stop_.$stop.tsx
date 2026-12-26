@@ -16,6 +16,8 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 
 import * as maplibre from "maplibre-gl";
@@ -284,11 +286,15 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
 
 function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "now"> & {
     services: Arrivals;
-    onRefresh: (arrival?: BusArrivalType) => void;
+    onRefresh: (arrival: Pick<BusArrivalType, "BusStopCode" | "Services">) => void;
 }) {
     const { code } = stop;
-    const arrivalRef = useRef<HTMLDivElement>(null);
-    const { light } = useTheme().palette.secondary;
+    const arrivalRef = useRef<HTMLTableElement>(null);
+    const { palette } = useTheme();
+    const [selection, setWeekly] = useState<boolean>();
+    const available = services?.some(service => [service.NextBus, service.NextBus2, service.NextBus3]
+        .some(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival))));
+    const weekly = selection ?? (services !== undefined && !available);
     const [time, setTime] = useState(now);
     const refresh = Math.floor((time - now) / 20_000);
 
@@ -307,13 +313,12 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
             })
             .then(arrival => {
                 if (signal.aborted) return;
-                onRefresh(arrival);
-
+                onRefresh({ BusStopCode: code, Services: arrival?.Services ?? [] });
             })
             .catch(error => {
                 if (signal.aborted) return;
                 console.error("Failed to fetch bus arrivals", error);
-                onRefresh();
+                onRefresh({ BusStopCode: code, Services: [] });
             });
         return () => controller.abort();
     }, [code, refresh, onRefresh]);
@@ -321,83 +326,133 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
     useEffect(() => {
         if (!services || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         arrivalRef.current?.querySelectorAll("th, td, a, .MuiChip-root, [role='status']").forEach(element => {
-            element.animate([{ color: light, offset: 0 }], 1000);
+            element.animate([{ color: palette.secondary.light, offset: 0 }], 1000);
         });
-    }, [services, light]);
+    }, [services, palette.secondary.light]);
+
+    const day = new Date(time + (8 - 3) * 3_600_000);
+    const current = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
+    const columns = ["WD", "SAT", "SUN"] as const;
+    const schedules = weekly ? Object.entries(stop.schedules ?? {}).filter(([, rows]) => rows.length)
+        .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })) : [];
 
     return (
-        <Paper ref={arrivalRef} component="section" aria-label="Next bus arrivals" tabIndex={0}
-            sx={{ ...panelSize, px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
+        <Paper component="section" aria-label="Bus schedules" sx={{ ...panelSize, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <ToggleButtonGroup aria-label="Bus schedules" value={weekly} size="small" exclusive
+                sx={{ alignSelf: "center", mt: 0.5, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                    "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
+                    "&& .Mui-selected": { bgcolor: "primary.main" } }}
+                onChange={(_, value) => { if (value !== null) setWeekly(value); }}>
+                <ToggleButton value={false}>Next Bus</ToggleButton>
+                <ToggleButton value={true}>First / Last Bus</ToggleButton>
+            </ToggleButtonGroup>
+            <Box key={String(weekly)} tabIndex={0} sx={{ flex: 1, px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
                 "&:focus-visible": { outlineColor: "primary.main" } }}>
-            {!services?.length ? <Typography role="status" sx={{ py: 1 }}>Arrivals Unavailable</Typography> : (
-                <Table size="small" aria-label="Bus arrivals" sx={{ "& .MuiTableCell-root": { textAlign: "center", verticalAlign: "middle" } }}>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>Service</TableCell>
-                            <TableCell colSpan={3}>Next</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {services.map(service => (
-                            <TableRow key={service.ServiceNo}>
-                                <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
-                                    <Link component={RouterLink} to={`/bus/${service.ServiceNo}`} variant="h6" underline="hover">{service.ServiceNo}</Link>
-                                </TableCell>
-                                {[service.NextBus, service.NextBus2, service.NextBus3].map(bus => {
-                                    const estimated = Date.parse(bus?.EstimatedArrival);
-                                    const matches: Partial<Record<"First" | "Last", number>> = {};
-                                    if (Number.isFinite(estimated)) {
-                                        const rows = stop.schedules?.[service.ServiceNo] ?? [];
-                                        const schedule = rows.length === 1 ? rows[0] : rows.filter(row =>
-                                            row.origin === bus?.OriginCode && row.destination === bus?.DestinationCode
-                                        )[Number(bus?.VisitNumber || 1) - 1];
-                                        const clock = (estimated + 28_800_000) % 86_400_000;
-                                        const day = new Date(estimated + (8 - 3) * 3_600_000);
-                                        const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
-                                        for (const label of ["First", "Last"] as const) {
-                                            const hhmm = schedule?.[`${prefix}_${label}Bus`]?.replace(":", "");
-                                            if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
-                                            const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - clock;
-                                            const offset = gap - Math.round(gap / 86_400_000) * 86_400_000;
-                                            if (Math.abs(offset) <= 300_000) matches[label] = estimated + offset;
-                                        }
-                                    }
-                                    return { bus, estimated, matches };
-                                }).map(({ bus, estimated, matches }, i, buses) => {
-                                    const seconds = Math.ceil((estimated - time) / 1000);
-                                    let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
-                                    if (((seconds - 1) % 4 + 4) % 4 >= 2) {
-                                        if (matches.First && !buses.some((other, j) => other.matches.First === matches.First &&
-                                            (other.estimated < estimated || other.estimated === estimated && j < i))) timer = "First";
-                                        else if (matches.Last && !buses.some((other, j) => other.matches.Last === matches.Last &&
-                                            (other.estimated > estimated || other.estimated === estimated && j > i))) timer = "Last";
-                                    }
-                                    const load = occupancyMap[bus?.Load];
-                                    const description = `${typeMap[bus?.Type] ?? "Bus"} · ${load ? load + " Occupancy" : "Occupancy Unavailable"}`;
-                                    return (
-                                        <TableCell key={i} sx={{ p: 0.5 }}>
-                                            {Number.isFinite(estimated) ? (
-                                                <Stack direction={{ xs: "column", sm: "row" }}
-                                                    sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}>
-                                                    <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>
-                                                        {timer}
-                                                    </Typography>
-                                                    {(bus.Type || load) && (
-                                                        <Chip label={typeMap[bus.Type] ?? (bus.Type || "Bus")} sx={{ width: "4rem", flexShrink: 0 }}
-                                                            size="small" title={description} aria-label={description}
-                                                            color={bus.Load === "SEA" ? "success" :
-                                                                bus.Load === "SDA" ? "warning" : bus.Load === "LSD" ? "error" : "default"} />
-                                                    )}
-                                                </Stack>
-                                            ) : "—"}
-                                        </TableCell>
-                                    );
-                                })}
+                {weekly ? !schedules.length ? <Typography role="status" sx={{ py: 1 }}>Schedule Unavailable</Typography> : (
+                    <Table size="small" aria-label="First and last bus timings" sx={{ "& .MuiTableCell-root": { textAlign: "center", px: 1 } }}>
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Service</TableCell>
+                                <TableCell>Bus</TableCell>
+                                {columns.map(key => (
+                                    <TableCell key={key} sx={{ bgcolor: key === current ? "action.selected" : undefined }}>
+                                        {{ WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
+                                    </TableCell>
+                                ))}
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            )}
+                        </TableHead>
+                        <TableBody>
+                            {schedules.map(([service, rows]) => rows.map((row, index) => (
+                                <TableRow key={`${service}-${index}`}>
+                                    <TableCell component="th" scope="row">
+                                        <Link component={RouterLink} to={`/bus/${service}`} variant="h6" underline="hover">{service}</Link>
+                                        {rows.length > 1 && <Typography component="div" variant="caption">
+                                            {row.destination && rows.some(item => item.destination !== row.destination)
+                                                ? `To ${row.destination}` : `Visit ${index + 1}`}
+                                        </Typography>}
+                                    </TableCell>
+                                    <TableCell><Box>First</Box><Box>Last</Box></TableCell>
+                                    {columns.map(key => (
+                                        <TableCell key={key} sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}>
+                                            {(["First", "Last"] as const).map(label => {
+                                                const clock = row[`${key}_${label}Bus`]?.replace(":", "");
+                                                return <Box key={label}>{/^\d{4}$/.test(clock) ? `${clock.slice(0, 2)}:${clock.slice(2)}` : "—"}</Box>;
+                                            })}
+                                        </TableCell>
+                                    ))}
+                                </TableRow>
+                            )))}
+                        </TableBody>
+                    </Table>
+                ) : !services ? null : !available ? <Typography role="status" sx={{ py: 1 }}>Next Bus Unavailable</Typography> : (
+                    <Table ref={arrivalRef} size="small" aria-label="Bus arrivals" sx={{ "& .MuiTableCell-root": { textAlign: "center", verticalAlign: "middle" } }}>
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Service</TableCell>
+                                <TableCell colSpan={3}>Next</TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {services.map(service => (
+                                <TableRow key={service.ServiceNo}>
+                                    <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
+                                        <Link component={RouterLink} to={`/bus/${service.ServiceNo}`} variant="h6" underline="hover">{service.ServiceNo}</Link>
+                                    </TableCell>
+                                    {[service.NextBus, service.NextBus2, service.NextBus3].map(bus => {
+                                        const estimated = Date.parse(bus?.EstimatedArrival);
+                                        const matches: Partial<Record<"First" | "Last", number>> = {};
+                                        if (Number.isFinite(estimated)) {
+                                            const rows = stop.schedules?.[service.ServiceNo] ?? [];
+                                            const schedule = rows.length === 1 ? rows[0] : rows.filter(row =>
+                                                row.origin === bus?.OriginCode && row.destination === bus?.DestinationCode
+                                            )[Number(bus?.VisitNumber || 1) - 1];
+                                            const day = new Date(estimated + (8 - 3) * 3_600_000);
+                                            const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
+                                            for (const label of ["First", "Last"] as const) {
+                                                const hhmm = schedule?.[`${prefix}_${label}Bus`]?.replace(":", "");
+                                                if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
+                                                const gap = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60_000 - (estimated + 28_800_000) % 86_400_000;
+                                                const offset = gap - Math.round(gap / 86_400_000) * 86_400_000;
+                                                if (Math.abs(offset) <= 300_000) matches[label] = estimated + offset;
+                                            }
+                                        }
+                                        return { bus, estimated, matches };
+                                    }).map(({ bus, estimated, matches }, i, buses) => {
+                                        const seconds = Math.ceil((estimated - time) / 1000);
+                                        let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
+                                        if (((seconds - 1) % 4 + 4) % 4 >= 2) {
+                                            if (matches.First && !buses.some((other, j) => other.matches.First === matches.First &&
+                                                (other.estimated < estimated || other.estimated === estimated && j < i))) timer = "First";
+                                            else if (matches.Last && !buses.some((other, j) => other.matches.Last === matches.Last &&
+                                                (other.estimated > estimated || other.estimated === estimated && j > i))) timer = "Last";
+                                        }
+                                        const load = occupancyMap[bus?.Load];
+                                        const description = `${typeMap[bus?.Type] ?? "Bus"} · ${load ? load + " Occupancy" : "Occupancy Unavailable"}`;
+                                        return (
+                                            <TableCell key={i} sx={{ p: 0.5 }}>
+                                                {Number.isFinite(estimated) ? (
+                                                    <Stack direction={{ xs: "column", sm: "row" }}
+                                                        sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}>
+                                                        <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>
+                                                            {timer}
+                                                        </Typography>
+                                                        {(bus.Type || load) && (
+                                                            <Chip label={typeMap[bus.Type] ?? (bus.Type || "Bus")} sx={{ width: "4rem", flexShrink: 0 }}
+                                                                size="small" title={description} aria-label={description}
+                                                                color={bus.Load === "SEA" ? "success" :
+                                                                    bus.Load === "SDA" ? "warning" : bus.Load === "LSD" ? "error" : "default"} />
+                                                        )}
+                                                    </Stack>
+                                                ) : "—"}
+                                            </TableCell>
+                                        );
+                                    })}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                )}
+            </Box>
         </Paper>
     );
 }
@@ -478,7 +533,7 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
 }
 
 export default function Stop({ loaderData: { stop, network, now, nearby, roads, stations } }: Route.ComponentProps) {
-    const [live, setLive] = useState<BusArrivalType>();
+    const [live, setLive] = useState<Pick<BusArrivalType, "BusStopCode" | "Services">>();
     const services = live?.BusStopCode === stop.code ? live.Services : undefined;
     return (
         <Container sx={{ pb: 2 }}>

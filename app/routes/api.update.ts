@@ -8,7 +8,7 @@ import abbreviations from "../assets/abbreviations.json";
 import nearbyStations from "../assets/nearby_stations.json";
 import stations from "../assets/stations.json";
 
-import { lines, stationLines } from "../constants";
+import { headsigns, lines, stationLines } from "../constants";
 
 import type { Feature, LineString, Point, Position } from "geojson";
 import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndex, StopIndex, HyperlapseType, OpenStreetMapType, TrainScheduleType, TrainStationType, TrainTripType, YouTubeType } from "../types";
@@ -531,9 +531,67 @@ async function buildTrainSchedules(bucket: ReturnType<Storage["bucket"]>) {
     for (const line of Object.keys(lines))
         if (!schedules[line]?.runs.length) throw new Error(`Missing ${line} schedule`);
     const uploads = [];
-    for (const [line, schedule] of Object.entries(schedules))
+    for (const [line, schedule] of Object.entries(schedules)) {
+        const services = [...new Set(schedule.runs.map(run => run[1]))];
+        const end = services.map(id => calendar[id]?.end ?? "").sort().at(-1) ?? "";
+        const active = { WD: new Set<string>(), SAT: new Set<string>(), SUN: new Set<string>() };
+        for (const date = new Date(Date.now() + 28_800_000); !active.WD.size || !active.SAT.size || !active.SUN.size; date.setUTCDate(date.getUTCDate() + 1)) {
+            const day = date.toISOString().slice(0, 10).replaceAll("-", "");
+            if (day > end) break;
+            const weekday = date.getUTCDay();
+            const ids = weekday === 0 ? active.SUN : weekday === 6 ? active.SAT : active.WD;
+            if (ids.size) continue;
+            for (const id of services) {
+                const entry = calendar[id];
+                if (entry?.days[weekday] && entry.start !== entry.end && entry.start <= day && day <= entry.end) ids.add(id);
+            }
+        }
+        const types = ["WD", "SAT", "SUN"] as const;
+        const rows = new Map<string, {
+            code: string;
+            timing: NonNullable<TrainScheduleType["timings"]>[string][number];
+            ranges: Partial<Record<typeof types[number], [number, number]>>;
+        }>();
+        for (const [, service, index, base] of schedule.runs) {
+            const days = types.filter(type => active[type].has(service));
+            if (!days.length) continue;
+            const [destination, stops] = schedule.patterns[index];
+            for (let i = 0; i < stops.length - 1; i++) {
+                const [code, , departure, platform = ""] = stops[i];
+                const next = stops[i + 1][0];
+                let via: string | undefined;
+                if (line === "CCL" && (destination === "Clockwise" || destination === "Anticlockwise")) {
+                    const number = Number(code.slice(2));
+                    via = destination === "Clockwise"
+                        ? headsigns.CCL.findLast(id => Number(id.slice(2)) < number) ?? headsigns.CCL.at(-1)
+                        : headsigns.CCL.find(id => Number(id.slice(2)) > number) ?? headsigns.CCL[0];
+                } else if (line === "BPLRT") {
+                    const service = destination.replace(/^Choa Chu Kang /, "");
+                    if (service === "Service A" || service === "Service B")
+                        via = /^BP[1-6]$/.test(code) && Number(next.slice(2)) > Number(code.slice(2)) ? headsigns.BPLRT[service] : next;
+                } else if ((line === "SKLRT" || line === "PGLRT") && headsigns[line].some(prefix => next.startsWith(prefix))) via = next;
+                const key = JSON.stringify([code, platform, destination, via]);
+                if (!rows.has(key)) rows.set(key, { code, timing: { platform, destination, via }, ranges: {} });
+                const { ranges } = rows.get(key)!;
+                const value = base + departure;
+                for (const type of days) {
+                    const range = ranges[type] ??= [value, value];
+                    range[0] = Math.min(range[0], value);
+                    range[1] = Math.max(range[1], value);
+                }
+            }
+        }
+        schedule.timings = {};
+        for (const { code, ranges, timing } of rows.values()) {
+            for (const type of types) {
+                const range = ranges[type];
+                if (range) timing[type] = range.map(value => new Date(value * 1000).toISOString().slice(11, 16).replace(":", "")) as [string, string];
+            }
+            (schedule.timings[code] ??= []).push(timing);
+        }
         uploads.push(bucket.file(`train/${line}.json`).save(JSON.stringify(schedule),
             { gzip: true, resumable: false, metadata: { cacheControl: "no-cache" } }));
+    }
     await Promise.all(uploads);
 }
 

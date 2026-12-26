@@ -94,10 +94,8 @@ export type BusGeoJsonType = FeatureCollection<Point, {
 
 type StationDestination = { code: string; name: string; services: string[] };
 
-export type BusSchedule = Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`>;
-
 export type StopIndex = {
-    schedules?: Record<string, (BusSchedule & { origin?: string; destination?: string })[]>;
+    schedules?: Record<string, (Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`> & { origin?: string; destination?: string })[]>;
     code: string;
     name: string;
     road: string;
@@ -153,6 +151,14 @@ export type TrainTimingType = {
 };
 
 export type TrainScheduleType = {
+    timings?: Record<string, {
+        platform: string;
+        destination: string;
+        via?: string;
+        WD?: [string, string];
+        SAT?: [string, string];
+        SUN?: [string, string];
+    }[]>;
     calendar: Record<string, { start: string; end: string; days: boolean[]; exceptions: Record<string, boolean> }>;
     locations: Record<string, Position>;
     exits?: Record<string, { code: string; coordinates: Position }[]>;
