@@ -16,7 +16,7 @@ import Typography from "@mui/material/Typography";
 import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
 import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
 
-import { lineMap, stationChip, storageUrl } from "../constants";
+import { lineMap, storageUrl } from "../constants";
 
 import type { VideoType } from "../types";
 import type { Route } from "./+types/walk";
@@ -69,7 +69,10 @@ function WalkingTransfers({ videos }: { videos: VideoType[] }) {
                                         <Typography component="span" variant="inherit">
                                             {video.title.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
                                                 <Chip key={index} component="span" size="small" label={text} sx={{
-                                                    ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                                    width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                                    fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
+                                                    position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
+                                                    bgcolor: lineMap[text.slice(0, 2)]?.light,
                                                     color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
                                                 }} />
                                             ) : text)}

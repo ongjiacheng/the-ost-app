@@ -22,7 +22,7 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import abbreviations from "../assets/abbreviations.json";
-import { busStopChip, busStopColor, busStopPopupStyle, lineMap, occupancyMap, stationChip, storageUrl, typeMap } from "../constants";
+import { lineMap, occupancyMap, storageUrl, typeMap } from "../constants";
 import type { FeatureCollection, LineString, Position } from "geojson";
 import type { BusArrivalType, StopIndex } from "../types";
 import type { Route } from "./+types/stop_.$stop";
@@ -134,7 +134,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
         const center = stop.coordinates as [number, number];
         const map = new maplibre.Map({
             container: container.current,
-            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 15, attributionControl: false,
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false,
             crossSourceCollisions: false
         });
         const colors = Object.fromEntries(Object.entries(lineMap).map(([code, value]) => [code, value[colorMode]]));
@@ -158,11 +158,11 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
             map.addLayer({
                 id: "routes-before-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], true],
                 layout: { "line-cap": "round" },
-                paint: { "line-color": busStopColor, "line-width": 4, "line-opacity": 0.05, "line-dasharray": [0, 2] }
+                paint: { "line-color": "#A1D242", "line-width": 4, "line-opacity": 0.05, "line-dasharray": [0, 2] }
             });
             map.addLayer({
                 id: "routes-after-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], false],
-                paint: { "line-color": busStopColor, "line-width": 4 }
+                paint: { "line-color": "#A1D242", "line-width": 4 }
             });
             map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
             const context = new OffscreenCanvas(80, 40).getContext("2d")!;
@@ -185,7 +185,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                 paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
             });
             const textColors: Record<string, string> = {};
-            const badges: [string, number, number, string][] = [["stop", 80, 40, busStopColor]];
+            const badges: [string, number, number, string][] = [["stop", 80, 40, "#A1D242"]];
             for (const { properties } of network.features) {
                 const prefix = properties?.lineCode;
                 if (!prefix || textColors[prefix]) continue;
@@ -232,8 +232,8 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                 map.getCanvas().style.cursor = data.stop ? "" : "pointer";
                 const label = data.stop ?? data.station;
                 popupCode.style.cssText = data.station
-                    ? `display:inline-block;width:${stationChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${lineMap[data.lineCode]?.light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
-                    : data.stop ? busStopPopupStyle : "";
+                    ? `display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[data.lineCode]?.light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
+                    : data.stop ? `display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222` : "";
                 popupCode.textContent = label ? `${label} ` : "";
                 popupName.data = data.service ?? data.name ?? "";
                 popup.setOffset(10).setLngLat(event.lngLat).addTo(map);
@@ -274,7 +274,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
     }, [source, services, palette]);
 
     return (
-        <Paper ref={container} role="region" aria-label={`Bus stop ${stop.code} ${stop.name} and connecting routes`} sx={panelSize}>
+        <Paper ref={container} role="region" aria-label="Map" sx={{ ...panelSize, "& .maplibregl-popup-content": { padding: "5px" } }}>
             {!stop.coordinates && <Typography sx={{ p: 2 }}>Map Unavailable</Typography>}
         </Paper>
     );
@@ -306,9 +306,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
             .then(arrival => {
                 if (signal.aborted) return;
                 onRefresh(arrival);
-                if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                    arrivalRef.current?.animate([{ outlineColor: light }, { outlineColor: "transparent" }], 1000);
-                }
+
             })
             .catch(error => {
                 if (signal.aborted) return;
@@ -316,7 +314,14 @@ function NextBus({ stop, now, services, onRefresh }: Pick<LoaderData, "stop" | "
                 onRefresh();
             });
         return () => controller.abort();
-    }, [code, refresh, light, onRefresh]);
+    }, [code, refresh, onRefresh]);
+
+    useEffect(() => {
+        if (!services || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        arrivalRef.current?.querySelectorAll("th, td, a, .MuiChip-root, [role='status']").forEach(element => {
+            element.animate([{ color: light, offset: 0 }], 1000);
+        });
+    }, [services, light]);
 
     return (
         <Paper ref={arrivalRef} component="section" aria-label="Next bus arrivals" tabIndex={0}
@@ -409,14 +414,20 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
                     {stations.map(row => (
                         <TableRow key={row.name}>
                             <TableCell component="th" scope="row">
-                                <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                    {row.code.split(/\s+/).map(code => {
-                                        const prefix = code.slice(0, 2);
-                                        return <Chip key={code} component="span" size="small" label={code} sx={{
-                                            ...stationChip, mr: 0.5, bgcolor: lineMap[prefix].light,
-                                            color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
-                                        }} />;
-                                    })}
+                                <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
+                                    sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em", whiteSpace: "nowrap" }}>
+                                    <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
+                                        {row.code.split(/\s+/).map(code => {
+                                            const prefix = code.slice(0, 2);
+                                            return <Chip key={code} component="span" size="small" label={code} sx={{
+                                                width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
+                                                "& > .MuiChip-label": { px: "0.25em" },
+                                                bgcolor: lineMap[prefix].light,
+                                                color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
+                                            }} />;
+                                        })}
+                                    </Stack>
                                     {row.name}
                                 </Link>
                             </TableCell>
@@ -446,18 +457,25 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
             <Breadcrumbs aria-label="Breadcrumb">
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
                 <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
-                <Chip component="span" aria-current="page" size="small" label={stop.code} sx={busStopChip} />
+                <Typography color="text.primary" aria-current="page">{stop.code}</Typography>
             </Breadcrumbs>
             <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
-                <Typography component="h1" variant="h3"><Chip component="span" label={stop.code} sx={{ ...busStopChip, fontSize: "1rem" }} /> {stop.name}</Typography>
+                <Typography component="h1" variant="h3">{stop.name}</Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                    <Chip label={stop.code} sx={{
+                        width: "4em", flexShrink: 0, borderRadius: 1, fontSize: "1rem", fontWeight: 700,
+                        "& > .MuiChip-label": { px: "0.25em" }, bgcolor: "#A1D242", color: "#222"
+                    }} />
                     {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
                     {nearby.flatMap(row => row.exits.map(exit => (
                         <Chip key={row.code + exit} clickable component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`}
                             label={<>
                                 {row.code.split(/\s+/).map((text, index) => (
                                     <Chip key={index} component="span" size="small" label={text} sx={{
-                                        mr: 0.5, ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                        mr: 0.5, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                        fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
+                                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
+                                        bgcolor: lineMap[text.slice(0, 2)]?.light,
                                         color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
                                     }} />
                                 ))}{" "}

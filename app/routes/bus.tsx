@@ -26,7 +26,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
 
-import { busStopColor, busStopPopupStyle, storageUrl } from "../constants";
+import { storageUrl } from "../constants";
 
 import type { FeatureCollection, Point } from "geojson";
 import type { Route } from "./+types/bus";
@@ -124,7 +124,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
             map.addLayer({
                 id: "stops", type: "circle", source: "stops",
                 paint: {
-                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], busStopColor],
+                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], "#A1D242"],
                     "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
                         10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
                         16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5]
@@ -146,7 +146,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 hoveredStop = stop.id;
                 map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
                 const stopCode = document.createElement("strong");
-                stopCode.style.cssText = busStopPopupStyle;
+                stopCode.style.cssText = `display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
                 stopCode.textContent = stop.properties.code;
                 content.replaceChildren(stopCode, stop.properties.name);
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
@@ -181,9 +181,9 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
         <Paper
             ref={container}
             role="region"
-            aria-label="Singapore bus stop map"
+            aria-label="Map"
             sx={{
-                minWidth: 0, width: "100%", aspectRatio: "16 / 9"
+                minWidth: 0, width: "100%", aspectRatio: "16 / 9", "& .maplibregl-popup-content": { padding: "5px" }
             }}
         />
     );

@@ -1,9 +1,5 @@
 import type { ThemeColorsType } from "./types";
 
-export const busStopColor = "#A1D242";
-export const busStopChip = { width: 64, flexShrink: 0, borderRadius: 1, fontWeight: 700, bgcolor: busStopColor, color: "#222" };
-export const stationChip = { width: 72, flexShrink: 0, borderRadius: 1, fontWeight: 700 };
-export const busStopPopupStyle = `display:inline-block;width:${busStopChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${busStopColor};color:#222`;
 export const storageUrl = "https://storage.googleapis.com/the-ost-app";
 
 export const holidays = [
@@ -87,6 +83,13 @@ export const stationLines: Record<string, string> = {
     PT: "PGLRT",
     PE: "PGLRT",
     PW: "PGLRT"
+};
+
+export const headsigns = {
+    CCL: ["CC9", "CC10", "CC13", "CC15", "CC17", "CC19", "CC22", "CC29", "CC33", "CC34"],
+    BPLRT: { "Service A": "BP13", "Service B": "BP7" },
+    SKLRT: ["STC", "SE", "SW"],
+    PGLRT: ["PTC", "PE", "PW"]
 };
 
 export const terminus: Record<string, string[]> = {

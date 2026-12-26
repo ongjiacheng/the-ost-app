@@ -28,7 +28,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import stations from "../assets/stations.json";
 import { buildRailTracks } from "./api.update";
 
-import { holidays, lineMap, lines, stationChip, storageUrl } from "../constants";
+import { holidays, lineMap, lines, storageUrl } from "../constants";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { TrainScheduleType, TrainStationType } from "../types";
@@ -309,7 +309,7 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                         const label = document.createElement("strong");
                         label.textContent = `${id} `;
                         const prefix = id.slice(0, 2);
-                        if (lineMap[prefix]) label.style.cssText = `display:inline-block;width:${stationChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
+                        if (lineMap[prefix]) label.style.cssText = `display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
                         content.append(label);
                     }
                     content.append(name);
@@ -386,8 +386,8 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
     }, [mapInstance, trips, tracks]);
 
     return (
-        <Paper ref={container} role="region" aria-label="MRT and LRT network map"
-            sx={{ minWidth: 0, width: "100%", aspectRatio: "16 / 9", minHeight: 320 }} />
+        <Paper ref={container} role="region" aria-label="Map"
+            sx={{ minWidth: 0, width: "100%", aspectRatio: "16 / 9", minHeight: 320, "& .maplibregl-popup-content": { padding: "5px" } }} />
     );
 }
 
@@ -410,7 +410,10 @@ function RailTable(props: { table: TrainStationType[] }) {
                                 <Typography variant="body2">
                                     {station.code.split(/\s+/).map((text, index) => (
                                         <Chip key={index} component="span" size="small" label={text} sx={{
-                                            mr: 0.5, ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                            mr: 0.5, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
+                                            fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
+                                            position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
+                                            bgcolor: lineMap[text.slice(0, 2)]?.light,
                                             color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
                                         }} />
                                     ))}
