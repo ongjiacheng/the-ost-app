@@ -73,6 +73,18 @@ export const stationLines: Record<string, string> = {
     PW: "PGLRT"
 };
 
+export const terminus: Record<string, string[]> = {
+    EWL: ["Pasir Ris", "Tuas Link", "Joo Koon", "Tanah Merah", "Changi Airport"],
+    NSL: ["Jurong East", "Marina South Pier"],
+    NEL: ["HarbourFront", "Punggol Coast"],
+    CCL: ["Clockwise", "Anticlockwise", "Dhoby Ghaut", "Stadium", "Prince Edward Road"],
+    DTL: ["Bukit Panjang", "Sungei Bedok"],
+    TEL: ["Woodlands North", "Sungei Bedok"],
+    BPLRT: ["Choa Chu Kang", "Choa Chu Kang Service A", "Choa Chu Kang Service B"],
+    SKLRT: ["Sengkang", "SengKang East Loop (Inner)", "SengKang East Loop (Outer)", "SengKang West Loop (Inner)", "SengKang West Loop (Outer)"],
+    PGLRT: ["Punggol", "Punggol East Loop (Inner)", "Punggol East Loop (Outer)", "Punggol West Loop (Inner)", "Punggol West Loop (Outer)"]
+};
+
 export const crowdLines: Record<string, string[]> = {
     EWL: ["EWL", "CGL"],
     NSL: ["NSL"],
