@@ -44,7 +44,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
 
-import { lineMap, occupancyMap, operatorMap, storageUrl, typeMap } from "../constants";
+import { busStopChip, busStopPopupStyle, lineMap, occupancyMap, operatorMap, stationChip, storageUrl, typeMap } from "../constants";
 
 import type { FeatureCollection, LineString } from "geojson";
 import type { BusArrivalType, BusRouteType, BusServiceType, BusStopType, HyperlapseType, StatusType, TimecodeType, VolumeMapType } from "../types";
@@ -282,8 +282,9 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             const content = document.createElement("div");
             content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
             const stopCode = document.createElement("strong");
+            stopCode.style.cssText = busStopPopupStyle;
             stopCode.textContent = stop.properties.code;
-            content.replaceChildren(stopCode, ` ${stop.properties.name}`);
+            content.replaceChildren(stopCode, stop.properties.name);
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
             map.getCanvas().style.cursor = "pointer";
         };
@@ -535,8 +536,8 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
             <TableCell align="center">
-                <Link component={RouterLink} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} underline="hover" sx={{ fontWeight: 700 }}>
-                    {currentStop.BusStopCode}
+                <Link component={RouterLink} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} underline="hover">
+                    <Chip component="span" size="small" label={currentStop.BusStopCode} sx={busStopChip} />
                 </Link>
             </TableCell>
             <TableCell align="left" colSpan={2}>{currentStop.BusStopName}</TableCell>
@@ -545,10 +546,10 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                     <Box key={i}>
                         <Link component={RouterLink} to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
                             {codes.split(/\s+/).map((text, index) => (
-                                <Typography component="strong" variant="inherit" key={index} sx={theme => ({
-                                    fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
-                                    ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
-                                })}>{index > 0 && " "}{text}</Typography>
+                                <Chip key={index} component="span" size="small" label={text} sx={{
+                                    mr: 0.5, ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                    color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
+                                }} />
                             ))}
                         </Link>
                         {i < a.length - 1 && "\n"}
@@ -599,10 +600,10 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                     <Box key={i}>
                         <Link component={RouterLink} to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
                             {codes.split(/\s+/).map((text, index) => (
-                                <Typography component="strong" variant="inherit" key={index} sx={theme => ({
-                                    fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
-                                    ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
-                                })}>{index > 0 && " "}{text}</Typography>
+                                <Chip key={index} component="span" size="small" label={text} sx={{
+                                    mr: 0.5, ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                    color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
+                                }} />
                             ))}{" "}
                             {`${stop.StnName[i]} Exit ${stop.StnExit[i]}`}
                         </Link>
@@ -748,7 +749,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableCell align="center" sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}>↱</TableCell>
                                     {route.map(destination => (
                                         <TableCell align="center" key={destination.StopSequence} sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}>
-                                            <Typography variant="caption" sx={{ fontWeight: 700 }}>{destination.BusStopCode}</Typography>
+                                            <Chip component="span" size="small" label={destination.BusStopCode} sx={busStopChip} />
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -756,7 +757,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableRow key={origin.StopSequence}>
                                         <TableCell align="right" sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}>
                                             <Typography variant="caption">
-                                                {origin.BusStopName} <Typography component="strong" variant="inherit" sx={{ fontWeight: 700 }}>{origin.BusStopCode}</Typography>
+                                                {origin.BusStopName} <Chip component="span" size="small" label={origin.BusStopCode} sx={busStopChip} />
                                             </Typography>
                                         </TableCell>
                                         {route.map((destination, j) => {

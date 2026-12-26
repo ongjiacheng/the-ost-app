@@ -1,10 +1,14 @@
 import type { ThemeColorsType } from "./types";
 
+export const busStopColor = "#A1D242";
+export const busStopChip = { width: 64, flexShrink: 0, borderRadius: 1, fontWeight: 700, bgcolor: busStopColor, color: "#222" };
+export const stationChip = { width: 72, flexShrink: 0, borderRadius: 1, fontWeight: 700 };
+export const busStopPopupStyle = `display:inline-block;width:${busStopChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${busStopColor};color:#222`;
 export const storageUrl = "https://storage.googleapis.com/the-ost-app";
 
 export const holidays = [
     "2026-12-25",
-    "2027-01-01", "2027-02-06","2027-02-07", "2027-02-08", "2027-03-10", "2027-03-26",
+    "2027-01-01", "2027-02-06", "2027-02-07", "2027-02-08", "2027-03-10", "2027-03-26",
     "2027-05-01", "2027-05-17", "2027-05-20", "2027-08-09", "2027-10-28", "2027-12-25"
 ]
 
@@ -56,6 +60,18 @@ export const lines: Record<string, string> = {
     PGLRT: "PT"
 };
 
+export const crowdLines: Record<string, string[]> = {
+    EWL: ["EWL", "CGL"],
+    NSL: ["NSL"],
+    NEL: ["NEL"],
+    CCL: ["CCL", "CEL"],
+    DTL: ["DTL"],
+    TEL: ["TEL"],
+    BPLRT: ["BPL"],
+    SKLRT: ["SLRT"],
+    PGLRT: ["PLRT"]
+};
+
 export const stationLines: Record<string, string> = {
     EW: "EWL",
     CG: "EWL",
@@ -83,18 +99,6 @@ export const terminus: Record<string, string[]> = {
     BPLRT: ["Choa Chu Kang", "Choa Chu Kang Service A", "Choa Chu Kang Service B"],
     SKLRT: ["Sengkang", "SengKang East Loop (Inner)", "SengKang East Loop (Outer)", "SengKang West Loop (Inner)", "SengKang West Loop (Outer)"],
     PGLRT: ["Punggol", "Punggol East Loop (Inner)", "Punggol East Loop (Outer)", "Punggol West Loop (Inner)", "Punggol West Loop (Outer)"]
-};
-
-export const crowdLines: Record<string, string[]> = {
-    EWL: ["EWL", "CGL"],
-    NSL: ["NSL"],
-    NEL: ["NEL"],
-    CCL: ["CCL", "CEL"],
-    DTL: ["DTL"],
-    TEL: ["TEL"],
-    BPLRT: ["BPL"],
-    SKLRT: ["SLRT"],
-    PGLRT: ["PLRT"]
 };
 
 export const lineMap: Record<string, ThemeColorsType> = {

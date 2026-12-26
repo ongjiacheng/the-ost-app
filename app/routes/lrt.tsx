@@ -17,6 +17,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
 
 import TramIcon from "@mui/icons-material/Tram";
@@ -27,7 +28,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import stations from "../assets/stations.json";
 import { buildRailTracks } from "./api.update";
 
-import { holidays, lineMap, lines, storageUrl } from "../constants";
+import { holidays, lineMap, lines, stationChip, storageUrl } from "../constants";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { TrainScheduleType, TrainStationType } from "../types";
@@ -307,7 +308,8 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
                     for (const id of (stationCodes ?? "").split(/\s+/)) {
                         const label = document.createElement("strong");
                         label.textContent = `${id} `;
-                        label.style.color = lineMap[id.slice(0, 2)]?.light ?? "inherit";
+                        const prefix = id.slice(0, 2);
+                        if (lineMap[prefix]) label.style.cssText = `display:inline-block;width:${stationChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
                         content.append(label);
                     }
                     content.append(name);
@@ -407,10 +409,10 @@ function RailTable(props: { table: TrainStationType[] }) {
                             <TableCell>
                                 <Typography variant="body2">
                                     {station.code.split(/\s+/).map((text, index) => (
-                                        <Typography component="strong" variant="inherit" key={index} sx={theme => ({
-                                            fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
-                                            ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
-                                        })}>{index > 0 && " "}{text}</Typography>
+                                        <Chip key={index} component="span" size="small" label={text} sx={{
+                                            mr: 0.5, ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                            color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
+                                        }} />
                                     ))}
                                 </Typography>
                             </TableCell>

@@ -25,7 +25,7 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import stationGroups from "../assets/stations.json";
-import { crowdMap, holidays, lineMap, lines, terminus, stationLines, storageUrl } from "../constants";
+import { busStopChip, busStopColor, busStopPopupStyle, crowdMap, holidays, lineMap, lines, terminus, stationLines, stationChip, storageUrl } from "../constants";
 import { buildRailTracks } from "./api.update";
 import type { FeatureCollection, Position } from "geojson";
 import type { StationIndex, TrainCrowdType, TrainScheduleType, TrainTimingType } from "../types";
@@ -258,7 +258,8 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
                 for (const id of station.codes) {
                     const label = document.createElement("strong");
                     label.textContent = `${id} `;
-                    label.style.color = lineMap[id.slice(0, 2)]?.light ?? "inherit";
+                    const prefix = id.slice(0, 2);
+                    if (lineMap[prefix]) label.style.cssText = `display:inline-block;width:${stationChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
                     content.append(label);
                 }
                 content.append(station.name);
@@ -284,7 +285,7 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
             const textColors: Record<string, string> = {};
             const badges: [string, number, number, string][] = [
                 ["exit", 36, 36, exitColor],
-                ["stop", 80, 40, "#A1D242"]
+                ["stop", 80, 40, busStopColor]
             ];
             for (const line of station.lines) {
                 const prefix = lines[line];
@@ -370,7 +371,9 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
                     for (const id of (data.stop ?? data.stationCodes).split(/\s+/)) {
                         const label = document.createElement("strong");
                         label.textContent = `${id} `;
-                        label.style.color = lineMap[id.slice(0, 2)]?.light ?? "inherit";
+                        const prefix = id.slice(0, 2);
+                        if (data.stop) label.style.cssText = busStopPopupStyle;
+                        else if (lineMap[prefix]) label.style.cssText = `display:inline-block;width:${stationChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
                         content.append(label);
                     }
                     content.append(data.name);
@@ -448,10 +451,10 @@ function StationMap({ station, network, tracks, trips }: Pick<LoaderData, "stati
     );
 }
 
-const railStations = new Map(stationGroups.flatMap(group => group.stations.flatMap(({ english, code }) =>
+const stations = new Map(stationGroups.flatMap(group => group.stations.flatMap(({ english, code }) =>
     code.split(" ").map(code => [code, { name: english, previous: [] as string[], next: [] as string[] }] as const))));
-for (const prefix of new Set([...railStations.keys()].map(code => code.slice(0, 2)))) {
-    const path = [...railStations.keys()].filter(code => code.startsWith(prefix));
+for (const prefix of new Set([...stations.keys()].map(code => code.slice(0, 2)))) {
+    const path = [...stations.keys()].filter(code => code.startsWith(prefix));
     if (prefix === "CC") path.push("CC4");
     if (prefix === "BP") path.push("BP6");
     if (["SE", "SW", "PE", "PW"].includes(prefix)) {
@@ -459,8 +462,8 @@ for (const prefix of new Set([...railStations.keys()].map(code => code.slice(0, 
         path.push(prefix[0] + "TC");
     }
     for (let i = 1; i < path.length; i++) {
-        railStations.get(path[i - 1])!.next.push(path[i]);
-        railStations.get(path[i])!.previous.push(path[i - 1]);
+        stations.get(path[i - 1])!.next.push(path[i]);
+        stations.get(path[i])!.previous.push(path[i - 1]);
     }
 }
 
@@ -502,9 +505,9 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                 })).sort((a, b) =>
                     a.platform.localeCompare(b.platform, "en", { numeric: true }) ||
                     Math.max(time, a.times[0]?.arrival ?? Infinity) - Math.max(time, b.times[0]?.arrival ?? Infinity) ||
-                    (a.times[0]?.departure ?? Infinity) - (b.times[0]?.departure ?? Infinity) || a.destination.localeCompare(b.destination));
-                const platformRows = new Map<string, number>();
-                for (const { platform } of daily) platformRows.set(platform, (platformRows.get(platform) ?? 0) + 1);
+                    (a.times[0]?.departure ?? Infinity) - (b.times[0]?.departure ?? Infinity) || a.last - b.last);
+                const rows = new Map<string, number>();
+                for (const { platform } of daily) rows.set(platform, (rows.get(platform) ?? 0) + 1);
                 const { light, dark } = lineMap[code.slice(0, 2)];
                 const level = crowd[code]?.CrowdLevel ?? "NA";
                 return (
@@ -512,26 +515,26 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                         <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
                             {(["previous", "next"] as const).map(side => (
                                 <Stack key={side} sx={{ flex: 1, overflowWrap: "anywhere", order: side === "previous" ? -1 : 1, textAlign: side === "previous" ? "left" : "right" }}>
-                                    {railStations.get(code)?.[side].map(id => (
-                                        <Link key={id} component={RouterLink} to={`/station/${railStations.get(id)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
+                                    {stations.get(code)?.[side].map(id => (
+                                        <Link key={id} component={RouterLink} to={`/station/${stations.get(id)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
                                             sx={{ display: "flex", alignItems: "center", flexDirection: side === "previous" ? "row" : "row-reverse", gap: 0.5 }}>
                                             {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
                                             <Typography component="span" variant="inherit">
-                                                <Typography component="strong" variant="inherit" sx={theme => ({
-                                                    display: "block", fontWeight: 700, color: lineMap[id.slice(0, 2)]?.light,
-                                                    ...theme.applyStyles("dark", { color: lineMap[id.slice(0, 2)]?.dark })
-                                                })}>{id}</Typography>
-                                                {railStations.get(id)!.name}
+                                                <Chip component="span" size="small" label={id} sx={{
+                                                    display: "flex", ml: side === "next" ? "auto" : 0, ...stationChip, bgcolor: lineMap[id.slice(0, 2)]?.light,
+                                                    color: ["CC", "CR", "CP"].includes(id.slice(0, 2)) ? "#222" : "#FFF"
+                                                }} />
+                                                {stations.get(id)!.name}
                                             </Typography>
                                         </Link>
                                     ))}
                                 </Stack>
                             ))}
                             <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: "center", maxWidth: "40%", columnGap: 1, rowGap: 0.75 }}>
-                                <Typography variant="h6" sx={theme => ({
-                                    py: 0, lineHeight: 1.2, fontWeight: 700, color: light,
-                                    ...theme.applyStyles("dark", { color: dark })
-                                })}>{code}</Typography>
+                                <Chip label={code} sx={{
+                                    ...stationChip, fontSize: "1rem", bgcolor: light,
+                                    color: ["CC", "CR", "CP"].includes(code.slice(0, 2)) ? "#222" : "#FFF"
+                                }} />
                                 <Chip size="small" sx={{
                                     height: "auto", minHeight: 24,
                                     "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 }
@@ -541,11 +544,11 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                             </Stack>
                         </Stack>
                         {!daily.length ? <Typography>Schedule Unavailable</Typography> : (
-                            <Table size="small" aria-label={`Train timings for ${code}`} sx={{ "& .MuiTableCell-root": { textAlign: "center" } }}>
+                            <Table size="small" aria-label={`Train timings for ${code}`} sx={{ "& .MuiTableCell-root:not(.MuiTableCell-alignLeft)": { textAlign: "center" } }}>
                                 <TableHead>
                                     <TableRow>
                                         <TableCell>Platform</TableCell>
-                                        <TableCell>To</TableCell>
+                                        <TableCell align="left">To</TableCell>
                                         <TableCell colSpan={3}>Next</TableCell>
                                         <TableCell>First / Last</TableCell>
                                     </TableRow>
@@ -554,20 +557,20 @@ function NextTrain({ station, now }: Pick<LoaderData, "station" | "now">) {
                                     {daily.map(({ platform, destination, to, times, first, last, regular }, index) => (
                                         <TableRow key={`${platform}-${destination}`}>
                                             {daily[index - 1]?.platform !== platform && (
-                                                <TableCell rowSpan={platformRows.get(platform)} sx={{ verticalAlign: "middle" }}>
+                                                <TableCell rowSpan={rows.get(platform)} sx={{ verticalAlign: "middle" }}>
                                                     {platform ? <Chip size="small" label={platform} sx={theme => ({
                                                         bgcolor: light, color: theme.palette.getContrastText(light),
                                                         ...theme.applyStyles("dark", { bgcolor: dark, color: theme.palette.getContrastText(dark) })
                                                     })} /> : "—"}
                                                 </TableCell>
                                             )}
-                                            <TableCell component="th" scope="row">
+                                            <TableCell align="left" component="th" scope="row">
                                                 {to ? (
-                                                    <Link component={RouterLink} to={`/station/${railStations.get(to)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                                        <Typography component="strong" variant="inherit" sx={theme => ({
-                                                            fontWeight: 700, color: lineMap[to.slice(0, 2)]?.light,
-                                                            ...theme.applyStyles("dark", { color: lineMap[to.slice(0, 2)]?.dark })
-                                                        })}>{to}</Typography>
+                                                    <Link component={RouterLink} to={`/station/${stations.get(to)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
+                                                        <Chip component="span" size="small" label={to} sx={{
+                                                            ...stationChip, bgcolor: lineMap[to.slice(0, 2)]?.light,
+                                                            color: ["CC", "CR", "CP"].includes(to.slice(0, 2)) ? "#222" : "#FFF"
+                                                        }} />
                                                         {" "}{destination}
                                                     </Link>
                                                 ) : destination}
@@ -621,7 +624,10 @@ function StopTable({ stops }: Pick<LoaderData, "stops">) {
                         {stops.map(stop => (
                             <TableRow key={stop.code}>
                                 <TableCell component="th" scope="row">
-                                    <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover"><Typography component="strong" variant="inherit" sx={{ fontWeight: 700 }}>{stop.code}</Typography> {stop.name}</Link>
+                                    <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover">
+                                        <Chip component="span" size="small" label={stop.code} sx={{ ...busStopChip, mr: 0.5 }} />
+                                        {stop.name}
+                                    </Link>
                                 </TableCell>
                                 <TableCell>
                                     <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5 }}>
@@ -663,12 +669,13 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
                         <TableRow key={row.name}>
                             <TableCell component="th" scope="row">
                                 <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                    {row.code.split(/\s+/).map((text, index) => (
-                                        <Typography component="strong" variant="inherit" key={index} sx={theme => ({
-                                            fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
-                                            ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
-                                        })}>{index > 0 && " "}{text}</Typography>
-                                    ))}{" "}
+                                    {row.code.split(/\s+/).map(code => {
+                                        const prefix = code.slice(0, 2);
+                                        return <Chip key={code} component="span" size="small" label={code} sx={{
+                                            ...stationChip, mr: 0.5, bgcolor: lineMap[prefix].light,
+                                            color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
+                                        }} />;
+                                    })}
                                     {row.name}
                                 </Link>
                             </TableCell>
@@ -707,12 +714,11 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     {station.codes.map(code => {
                         const prefix = code.slice(0, 2);
                         const line = stationLines[prefix];
-                        const background = lineMap[prefix].light;
                         return (
                             <Chip key={code} label={code}
                                 {...(line && { clickable: true, component: RouterLink, to: `/${line.endsWith("LRT") ? "lrt" : "mrt"}?line=${line}` })}
                                 sx={{
-                                    borderRadius: 1, fontSize: "1rem", fontWeight: 700, bgcolor: background,
+                                    ...stationChip, fontSize: "1rem", bgcolor: lineMap[prefix].light,
                                     color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
                                 }} />
                         );

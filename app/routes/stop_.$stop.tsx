@@ -22,7 +22,7 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import abbreviations from "../assets/abbreviations.json";
-import { lineMap, occupancyMap, storageUrl, typeMap } from "../constants";
+import { busStopChip, busStopColor, busStopPopupStyle, lineMap, occupancyMap, stationChip, storageUrl, typeMap } from "../constants";
 import type { FeatureCollection, LineString, Position } from "geojson";
 import type { BusArrivalType, StopIndex } from "../types";
 import type { Route } from "./+types/stop_.$stop";
@@ -138,7 +138,6 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
             crossSourceCollisions: false
         });
         const colors = Object.fromEntries(Object.entries(lineMap).map(([code, value]) => [code, value[colorMode]]));
-        const routeColor = "#A1D242";
         map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
@@ -159,11 +158,11 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
             map.addLayer({
                 id: "routes-before-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], true],
                 layout: { "line-cap": "round" },
-                paint: { "line-color": routeColor, "line-width": 4, "line-opacity": 0.05, "line-dasharray": [0, 2] }
+                paint: { "line-color": busStopColor, "line-width": 4, "line-opacity": 0.05, "line-dasharray": [0, 2] }
             });
             map.addLayer({
                 id: "routes-after-stop", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], false],
-                paint: { "line-color": routeColor, "line-width": 4 }
+                paint: { "line-color": busStopColor, "line-width": 4 }
             });
             map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
             const context = new OffscreenCanvas(80, 40).getContext("2d")!;
@@ -186,7 +185,7 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                 paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
             });
             const textColors: Record<string, string> = {};
-            const badges: [string, number, number, string][] = [["stop", 80, 40, routeColor]];
+            const badges: [string, number, number, string][] = [["stop", 80, 40, busStopColor]];
             for (const { properties } of network.features) {
                 const prefix = properties?.lineCode;
                 if (!prefix || textColors[prefix]) continue;
@@ -232,7 +231,9 @@ function StopMap({ stop, network, services }: Pick<LoaderData, "stop" | "network
                 if (!data) return;
                 map.getCanvas().style.cursor = data.stop ? "" : "pointer";
                 const label = data.stop ?? data.station;
-                popupCode.style.color = data.station ? lineMap[data.lineCode]?.light ?? "inherit" : "inherit";
+                popupCode.style.cssText = data.station
+                    ? `display:inline-block;width:${stationChip.width}px;text-align:center;border-radius:4px;line-height:24px;margin-right:4px;background:${lineMap[data.lineCode]?.light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
+                    : data.stop ? busStopPopupStyle : "";
                 popupCode.textContent = label ? `${label} ` : "";
                 popupName.data = data.service ?? data.name ?? "";
                 popup.setOffset(10).setLngLat(event.lngLat).addTo(map);
@@ -409,12 +410,13 @@ function StationTable({ stations }: Pick<LoaderData, "stations">) {
                         <TableRow key={row.name}>
                             <TableCell component="th" scope="row">
                                 <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                    {row.code.split(/\s+/).map((text, index) => (
-                                        <Typography component="strong" variant="inherit" key={index} sx={theme => ({
-                                            fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
-                                            ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
-                                        })}>{index > 0 && " "}{text}</Typography>
-                                    ))}{" "}
+                                    {row.code.split(/\s+/).map(code => {
+                                        const prefix = code.slice(0, 2);
+                                        return <Chip key={code} component="span" size="small" label={code} sx={{
+                                            ...stationChip, mr: 0.5, bgcolor: lineMap[prefix].light,
+                                            color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
+                                        }} />;
+                                    })}
                                     {row.name}
                                 </Link>
                             </TableCell>
@@ -444,19 +446,20 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
             <Breadcrumbs aria-label="Breadcrumb">
                 <Link component={RouterLink} to="/" underline="hover">Home</Link>
                 <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
-                <Typography color="text.primary" aria-current="page">{stop.code}</Typography>
+                <Chip component="span" aria-current="page" size="small" label={stop.code} sx={busStopChip} />
             </Breadcrumbs>
             <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
-                <Typography component="h1" variant="h3"><Typography component="strong" variant="inherit" sx={{ fontWeight: 700 }}>{stop.code}</Typography> {stop.name}</Typography>
+                <Typography component="h1" variant="h3"><Chip component="span" label={stop.code} sx={{ ...busStopChip, fontSize: "1rem" }} /> {stop.name}</Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                     {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
                     {nearby.flatMap(row => row.exits.map(exit => (
                         <Chip key={row.code + exit} clickable component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`}
                             label={<>
                                 {row.code.split(/\s+/).map((text, index) => (
-                                    <Typography component="strong" variant="inherit" key={index} sx={{ fontWeight: 700, color: lineMap[text.slice(0, 2)]?.dark }}>
-                                        {index > 0 && " "}{text}
-                                    </Typography>
+                                    <Chip key={index} component="span" size="small" label={text} sx={{
+                                        mr: 0.5, ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                        color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
+                                    }} />
                                 ))}{" "}
                                 {row.name} Exit {exit}
                             </>} sx={{ borderRadius: 1, fontSize: "1rem", height: "auto", minHeight: 32, "& .MuiChip-label": { whiteSpace: "normal" } }} />

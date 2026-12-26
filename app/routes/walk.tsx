@@ -10,12 +10,13 @@ import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableRow from "@mui/material/TableRow";
+import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
 
 import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
 import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
 
-import { lineMap, storageUrl } from "../constants";
+import { lineMap, stationChip, storageUrl } from "../constants";
 
 import type { VideoType } from "../types";
 import type { Route } from "./+types/walk";
@@ -67,10 +68,10 @@ function WalkingTransfers({ videos }: { videos: VideoType[] }) {
                                     <Link href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
                                         <Typography component="span" variant="inherit">
                                             {video.title.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
-                                                <Typography component="strong" variant="inherit" key={index} sx={theme => ({
-                                                    fontWeight: 700, color: lineMap[text.slice(0, 2)]?.light,
-                                                    ...theme.applyStyles("dark", { color: lineMap[text.slice(0, 2)]?.dark })
-                                                })}>{text}</Typography>
+                                                <Chip key={index} component="span" size="small" label={text} sx={{
+                                                    ...stationChip, bgcolor: lineMap[text.slice(0, 2)]?.light,
+                                                    color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
+                                                }} />
                                             ) : text)}
                                         </Typography>
                                         <ArrowOutwardIcon fontSize="small" aria-hidden="true" />
