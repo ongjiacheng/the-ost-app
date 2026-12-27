@@ -551,7 +551,7 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                     <ToggleButton value={false}>Next</ToggleButton>
                     <ToggleButton value={true}>First / Last</ToggleButton>
                 </ToggleButtonGroup>
-                <Typography>TRAIN</Typography>
+                <Typography>Train</Typography>
             </Stack>
             <Box tabIndex={0} sx={{ overflow: "auto", px: 1 }}>
                 {schedules.map(({ code, day, entries: daily }) => {
@@ -688,7 +688,7 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                                                             <Typography component="div" variant="caption">{status}</Typography>
                                                             <Box sx={{ minWidth: "3.5rem", textAlign: "center" }}>
                                                                 {((seconds - 1) % 4 + 4) % 4 >= 2 && (regular && train.departure === first && "First" || train.departure === last && "Last")
-                                                                    || (seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0"))}
+                                                                    || (seconds <= 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0"))}
                                                             </Box>
                                                         </TableCell>
                                                     );
@@ -810,7 +810,7 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     {station.codes.map(code => {
                         const line = stationLines[code.slice(0, 2)];
                         return (
-                            <StationCode key={code} code={code} large to={line ? `/train/${line}` : undefined} />
+                            <StationCode key={code} code={code} large to={line ? `/train/${line.toLowerCase()}` : undefined} />
                         );
                     })}
                     {[station.chinese, station.malay, station.tamil].map(name => name && (
@@ -828,7 +828,7 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     display: "flex", flexDirection: "column", overflow: "hidden"
                 }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
-                        <Typography>INDEX TO</Typography>
+                        <Typography>Index to</Typography>
                         <ToggleButtonGroup aria-label="Bus connection indexes" value={showStations} size="small" exclusive
                             sx={{
                                 border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,

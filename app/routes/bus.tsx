@@ -61,7 +61,7 @@ export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
                         Bus<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                     </Typography>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
-                        <Typography>BY</Typography>
+                        <Typography>By</Typography>
                         <ToggleButtonGroup aria-label="Group bus services by" value={view} size="small" exclusive
                             sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5, flexWrap: "wrap", justifyContent: "center" }}
                             onChange={(_, view) => { if (view) setSearchParams({ view }); }}>

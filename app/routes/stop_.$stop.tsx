@@ -338,7 +338,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
                     <ToggleButton value={false}>Next</ToggleButton>
                     <ToggleButton value={true}>First / Last</ToggleButton>
                 </ToggleButtonGroup>
-                <Typography>BUS</Typography>
+                <Typography>Bus</Typography>
             </Stack>
             <Box key={String(weekly)} tabIndex={0} sx={{
                 px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
@@ -413,7 +413,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
                                     {arrivals.map(({ bus, schedule }, i) => {
                                         const estimated = Date.parse(bus.EstimatedArrival);
                                         const seconds = Math.ceil((estimated - time) / 1000);
-                                        let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
+                                        let timer = seconds <= 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
                                         if (schedule && ((seconds - 1) % 4 + 4) % 4 >= 2 && (i === 0 || i === arrivals.length - 1)) {
                                             const day = new Date(estimated + (8 - 3) * 3_600_000);
                                             const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
@@ -560,7 +560,7 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                     display: "flex", flexDirection: "column", overflow: "hidden"
                 }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
-                        <Typography>INDEX TO</Typography>
+                        <Typography>Index to</Typography>
                         <ToggleButtonGroup aria-label="Bus connection indexes" value={showRoads} size="small" exclusive
                             sx={{
                                 border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,

@@ -79,6 +79,9 @@ const theme = createTheme({
                 }
             }
         },
+        MuiToggleButton: {
+            styleOverrides: { root: { textTransform: "none" }, sizeSmall: { fontSize: "1rem" } }
+        },
         MuiTypography: {
             styleOverrides: {
                 root: { "&:is(h1)": { fontWeight: 700 } },

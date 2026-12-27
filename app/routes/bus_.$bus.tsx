@@ -673,7 +673,7 @@ function BusArrival({ stop, arrival, open }: { stop: BusStopType, arrival: BusAr
                     {[service.NextBus, service.NextBus2, service.NextBus3].filter(timing => Number.isFinite(Date.parse(timing?.EstimatedArrival))).map((timing, i, buses) => {
                         const estimated = Date.parse(timing.EstimatedArrival);
                         const seconds = Math.ceil((estimated - now) / 1000);
-                        let timer = seconds <= 0 ? " Now " : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
+                        let timer = seconds <= 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
                         if (((seconds - 1) % 4 + 4) % 4 >= 2 && (i === 0 || i === buses.length - 1)) {
                             const day = new Date(estimated + (8 - 3) * 3_600_000);
                             const prefix = !day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10)) ? "SUN" : day.getUTCDay() === 6 ? "SAT" : "WD";
@@ -902,7 +902,7 @@ export default function Bus({
                 {
                     services.some(s => s.Direction === 2) &&
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: { xs: 1, md: 0 } }}>
-                        <Typography>DIRECTION</Typography>
+                        <Typography>Direction</Typography>
                         <ToggleButtonGroup aria-label="Direction" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={direction} size="small" exclusive onChange={(_, value) => {
                             if (value) {
                                 setDirection(value);

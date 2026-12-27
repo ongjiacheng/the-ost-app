@@ -35,11 +35,11 @@ import type { Route } from "./+types/train_.$train";
 maplibre.setWorkerUrl(workerUrl);
 
 export function meta({ params }: Route.MetaArgs) {
-    return [{ title: `${stations.find(group => group.stations.some(station => station.code.startsWith(lines[params.train])))?.line ?? params.train} | One Stop Transport` }];
+    return [{ title: `${stations.find(group => group.stations.some(station => station.code.startsWith(lines[params.train.toUpperCase()])))?.line ?? params.train} | One Stop Transport` }];
 }
 
 export async function loader({ params }: LoaderFunctionArgs) {
-    const line = params.train;
+    const line = params.train?.toUpperCase();
     if (line !== undefined && !Object.hasOwn(lines, line)) throw new Response("Line not found", { status: 404 });
     const now = Date.now() / 1000;
     const slugs: Record<string, TrainStationType[]> = {};
@@ -136,7 +136,8 @@ export async function loader({ params }: LoaderFunctionArgs) {
     return { network, line, tracks, trips };
 }
 
-export default function Line({ loaderData, params: { train: line } }: Route.ComponentProps) {
+export default function Line({ loaderData }: Route.ComponentProps) {
+    const line = loaderData.line!;
     const lrt = line.endsWith("LRT");
     const group = stations.find(group => group.stations.some(station => station.code.startsWith(lines[line])))!;
     return (
@@ -169,7 +170,7 @@ export function LineSelector({ lrt, line = "all" }: { lrt: boolean; line?: strin
             sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5, flexWrap: "wrap", justifyContent: "center" }}>
             {["all", ...Object.keys(lines).filter(code => code.endsWith("LRT") === lrt)].map(code => (
                 <ToggleButton key={code} value={code} component={RouterLink} preventScrollReset
-                    to={code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code}`}
+                    to={code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code.toLowerCase()}`}
                     style={{ border: 0, borderRadius: 20, backgroundColor: code === line ? palette.primary.main : undefined }}>
                     {code === "all" ? "All" : code}
                 </ToggleButton>
