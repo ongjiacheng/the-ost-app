@@ -810,7 +810,7 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     {station.codes.map(code => {
                         const line = stationLines[code.slice(0, 2)];
                         return (
-                            <StationCode key={code} code={code} large to={line ? `/line/${line}` : undefined} />
+                            <StationCode key={code} code={code} large to={line ? `/train/${line}` : undefined} />
                         );
                     })}
                     {[station.chinese, station.malay, station.tamil].map(name => name && (

@@ -33,16 +33,16 @@ import { holidays, lineMap, lines, storageUrl } from "../constants";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { TrainScheduleType, TrainStationType } from "../types";
-import type { Route } from "./+types/line.$line";
+import type { Route } from "./+types/train_.$train";
 
 maplibre.setWorkerUrl(workerUrl);
 
 export function meta({ params }: Route.MetaArgs) {
-    return [{ title: `${params.line} | One Stop Transport` }];
+    return [{ title: `${params.train} | One Stop Transport` }];
 }
 
 export async function loader({ params }: LoaderFunctionArgs) {
-    const line = params.line;
+    const line = params.train;
     if (line !== undefined && !Object.hasOwn(lines, line)) throw new Response("Line not found", { status: 404 });
     const now = Date.now() / 1000;
     const slugs: Record<string, TrainStationType[]> = {};
@@ -139,7 +139,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
     return { network, line, tracks, trips };
 }
 
-export default function Line({ loaderData, params: { line } }: Route.ComponentProps) {
+export default function Line({ loaderData, params: { train: line } }: Route.ComponentProps) {
     const lrt = line.endsWith("LRT");
     const group = stations.find(group => group.stations.some(station => station.code.startsWith(lines[line])))!;
     const Icon = lrt ? TramIcon : SubwayIcon;
@@ -174,7 +174,7 @@ export function LineSelector({ lrt, line = "all" }: { lrt: boolean; line?: strin
             sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5, flexWrap: "wrap", justifyContent: "center" }}>
             {["all", ...Object.keys(lines).filter(code => code.endsWith("LRT") === lrt)].map(code => (
                 <ToggleButton key={code} value={code} component={RouterLink} preventScrollReset
-                    to={code === "all" ? (lrt ? "/lrt" : "/mrt") : `/line/${code}`}
+                    to={code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code}`}
                     style={{ border: 0, borderRadius: 20, backgroundColor: code === line ? palette.primary.main : undefined }}>
                     {code === "all" ? "All" : code}
                 </ToggleButton>

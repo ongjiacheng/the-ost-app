@@ -639,7 +639,7 @@ async function buildSiteIndex(bucket: ReturnType<Storage["bucket"]>) {
         }))).flat());
     for (const [line, prefix] of Object.entries(lines)) {
         const group = stations.find(group => group.stations.some(station => station.code.startsWith(prefix)));
-        if (group) pages.set(`/line/${line}`, `${line} ${group.line}`);
+        if (group) pages.set(`/train/${line}`, `${line} ${group.line}`);
     }
     const names = new Map<string, Set<string>>();
     for (const group of stations) for (const station of group.stations) {

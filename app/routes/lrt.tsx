@@ -8,9 +8,9 @@ import Typography from "@mui/material/Typography";
 import TramIcon from "@mui/icons-material/Tram";
 import stations from "../assets/stations.json";
 import type { Route } from "./+types/lrt";
-import { LineSelector, RailMap, RailTable } from "./line.$line";
+import { LineSelector, RailMap, RailTable } from "./train_.$train";
 
-export { loader } from "./line.$line";
+export { loader } from "./train_.$train";
 
 export function meta() {
     return [{ title: "LRT Stations | One Stop Transport" }];

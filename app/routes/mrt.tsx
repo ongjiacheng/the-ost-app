@@ -8,9 +8,9 @@ import Typography from "@mui/material/Typography";
 import SubwayIcon from "@mui/icons-material/Subway";
 import stations from "../assets/stations.json";
 import type { Route } from "./+types/mrt";
-import { LineSelector, RailMap, RailTable } from "./line.$line";
+import { LineSelector, RailMap, RailTable } from "./train_.$train";
 
-export { loader } from "./line.$line";
+export { loader } from "./train_.$train";
 
 export function meta() {
     return [{ title: "MRT Stations | One Stop Transport" }];
