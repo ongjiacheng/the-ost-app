@@ -627,14 +627,16 @@ async function buildSiteIndex(bucket: ReturnType<Storage["bucket"]>) {
     ]);
     const buses: BusGeoJsonType = JSON.parse(busData.toString());
     const connectors: { features: Feature[] } = JSON.parse(pcData.toString());
-    const pages = new Map<string, string>(await Promise.all(files.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name))
+    const pages = new Map<string, string>((await Promise.all(files.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name))
         .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map(async file => {
             const number = file.name.slice(4, -5);
             const [data] = await file.download();
             const { services }: BusRouteType = JSON.parse(data.toString());
-            const route = services.find(service => service.Direction === 1) ?? services[0];
-            return [`/bus/${number}`, `${number}${route ? ` ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}` : ""}`] as const;
-        })));
+            return services.sort((a, b) => a.Direction - b.Direction).map(route => [
+                `/bus/${number}?direction=${route.Direction}`,
+                `${number} ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}`
+            ] as const);
+        }))).flat());
     for (const [line, prefix] of Object.entries(lines)) {
         const group = stations.find(group => group.stations.some(station => station.code.startsWith(prefix)));
         if (group) pages.set(`/line/${line}`, `${line} ${group.line}`);
@@ -652,7 +654,7 @@ async function buildSiteIndex(bucket: ReturnType<Storage["bucket"]>) {
     const index = [...pages].map(([to, label]) => [label, to]);
     await Promise.all([
         bucket.file("index.json").save(JSON.stringify(index), { gzip: true, metadata: { contentType: "application/json", cacheControl: "no-cache" } }),
-        bucket.file("sitemap.txt").save(["/", "/walk", "/cycle", "/mrt", "/bus", "/lrt", ...pages.keys()].map(path => `https://onestoptransport.sg${path === "/" ? "" : path}`).join("\n") + "\n", { gzip: true, metadata: { contentType: "text/plain", cacheControl: "no-cache" } })
+        bucket.file("sitemap.txt").save([...new Set(["/", "/walk", "/cycle", "/mrt", "/bus", "/lrt", ...pages.keys()].map(path => `https://onestoptransport.sg${path === "/" ? "" : path.split("?")[0]}`))].join("\n") + "\n", { gzip: true, metadata: { contentType: "text/plain", cacheControl: "no-cache" } })
     ]);
 }
 

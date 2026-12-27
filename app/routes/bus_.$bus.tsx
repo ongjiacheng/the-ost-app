@@ -829,7 +829,7 @@ export default function Bus({
     const { palette } = useTheme();
     const [searchParams] = useSearchParams();
     const target = routes.filter(stop => stop.BusStopCode === searchParams.get("stop"))[Math.max(0, Number(searchParams.get("visit") || 1) - 1)];
-    const [direction, setDirection] = useState(target?.Direction ?? 1);
+    const [direction, setDirection] = useState(target?.Direction ?? services.find(service => service.Direction === Number(searchParams.get("direction")))?.Direction ?? 1);
     const [journey, setJourney] = useState(false);
     const [volume, setVolume] = useState<string | null>(null);
     const route = useMemo(() => routes.filter(stop => stop.Direction === direction), [routes, direction]);
