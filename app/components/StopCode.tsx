@@ -1,7 +1,7 @@
 import Chip from "@mui/material/Chip";
 import { Link } from "react-router";
 
-export default function BusStopCode({ code, large, to }: { code: string; large?: boolean; to?: string }) {
+export default function StopCode({ code, large, to }: { code: string; large?: boolean; to?: string }) {
     return <Chip {...(to ? { clickable: true, component: Link, to } : { component: "span" as const })}
         size={large ? "medium" : "small"} label={code} sx={{
             width: "3.75em", height: large ? "2em" : "1.5em", flexShrink: 0,

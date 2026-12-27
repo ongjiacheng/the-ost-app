@@ -8,7 +8,7 @@ import abbreviations from "../assets/abbreviations.json";
 import nearbyStations from "../assets/nearby_stations.json";
 import stations from "../assets/stations.json";
 
-import { headsigns, lines, stationLines } from "../constants";
+import { headsigns, lines, stationLines, storageUrl } from "../constants";
 
 import type { Feature, LineString, Point, Position } from "geojson";
 import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndexType, StopIndexType, HyperlapseType, OpenStreetMapType, TrainScheduleType, TrainStationType, TrainTripType, YouTubeType } from "../types";
@@ -619,7 +619,54 @@ async function buildTrainSchedules(bucket: ReturnType<Storage["bucket"]>) {
     await Promise.all(uploads);
 }
 
+async function buildSiteIndex(bucket: ReturnType<Storage["bucket"]>) {
+    const [[busData], [pcData], [files]] = await Promise.all([
+        bucket.file("bus.geojson").download(),
+        bucket.file("bikethrough.geojson").download(),
+        bucket.getFiles({ prefix: "bus/" })
+    ]);
+    const buses: BusGeoJsonType = JSON.parse(busData.toString());
+    const connectors: { features: Feature[] } = JSON.parse(pcData.toString());
+    const pages = new Map<string, string>(await Promise.all(files.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name))
+        .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map(async file => {
+            const number = file.name.slice(4, -5);
+            const [data] = await file.download();
+            const { services }: BusRouteType = JSON.parse(data.toString());
+            const route = services.find(service => service.Direction === 1) ?? services[0];
+            return [`/bus/${number}`, `${number}${route ? ` ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}` : ""}`] as const;
+        })));
+    for (const [line, prefix] of Object.entries(lines)) {
+        const group = stations.find(group => group.stations.some(station => station.code.startsWith(prefix)));
+        if (group) pages.set(`/line/${line}`, `${line} ${group.line}`);
+    }
+    const names = new Map<string, Set<string>>();
+    for (const group of stations) for (const station of group.stations) {
+        if (!names.has(station.english)) names.set(station.english, new Set());
+        for (const code of station.code.split(" ")) names.get(station.english)!.add(code);
+    }
+    for (const [name, codes] of names) pages.set(`/station/${name.toLowerCase().replaceAll(" ", "-")}`, `${[...codes].join(" ")} ${name}`);
+    for (const { properties: stop } of buses.features) pages.set(`/stop/${stop.code}`, `${stop.code} ${stop.name}`);
+    for (const { properties } of connectors.features) {
+        if (typeof properties?.id === "string" && typeof properties.title === "string") pages.set(`/pc/${encodeURIComponent(properties.id)}`, properties.title);
+    }
+    const index = [...pages].map(([to, label]) => [label, to]);
+    await Promise.all([
+        bucket.file("index.json").save(JSON.stringify(index), { gzip: true, metadata: { contentType: "application/json", cacheControl: "no-cache" } }),
+        bucket.file("sitemap.txt").save(["/", "/walk", "/cycle", "/mrt", "/bus", "/lrt", ...pages.keys()].map(path => `https://onestoptransport.sg${path === "/" ? "" : path}`).join("\n") + "\n", { gzip: true, metadata: { contentType: "text/plain", cacheControl: "no-cache" } })
+    ]);
+}
+
 export async function action({ request }: Route.ActionArgs) {
+    const path = new URL(request.url).pathname;
+    if (path === "/sitemap.txt" || path === "/index.json") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+        const response = await fetch(`${storageUrl}${path}`);
+        return new Response(request.method === "HEAD" ? null : response.body, {
+            status: response.status,
+            headers: { "Content-Type": path === "/index.json" ? "application/json" : "text/plain; charset=utf-8", "Cache-Control": "no-cache" }
+        });
+    }
+    if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
     const formData = await request.formData();
     if (formData.get("secret") !== process.env.DATACALLER_SECRET) return "Invalid password.";
     const bucket = new Storage().bucket("the-ost-app");
@@ -631,6 +678,10 @@ export async function action({ request }: Route.ActionArgs) {
         }
         await bucket.file(`timecodes/${file.name}`).save(Buffer.from(await file.arrayBuffer()), { gzip: true, metadata: { cacheControl: "no-cache" } });
         return `Uploaded ${file.name} to timecodes.`;
+    }
+    if (update === "sitemap") {
+        await buildSiteIndex(bucket);
+        return "Updated sitemap.";
     }
     if (update === "hyperlapse") {
         await buildBusHyperlapse(bucket);
@@ -654,3 +705,5 @@ export async function action({ request }: Route.ActionArgs) {
     }
     return "Invalid update type.";
 }
+
+export { action as loader };

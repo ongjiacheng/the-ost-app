@@ -48,7 +48,6 @@ export default function Walk({
                 <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
                     Walk<DirectionsWalkIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                 </Typography>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore walking transfers between stations.</Typography>
             </Box>
             <WalkingTransfers videos={walkingTours} />
         </Container>

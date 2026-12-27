@@ -24,7 +24,7 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import abbreviations from "../assets/abbreviations.json";
-import BusStopCode from "../components/BusStopCode";
+import StopCode from "../components/StopCode";
 import StationCode from "../components/StationCode";
 import { holidays, lineMap, occupancyMap, storageUrl, typeMap } from "../constants";
 import type { FeatureCollection, LineString, Position } from "geojson";
@@ -338,7 +338,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
                     <ToggleButton value={false}>Next</ToggleButton>
                     <ToggleButton value={true}>First / Last</ToggleButton>
                 </ToggleButtonGroup>
-                <Typography>Bus</Typography>
+                <Typography>BUS</Typography>
             </Stack>
             <Box key={String(weekly)} tabIndex={0} sx={{
                 px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
@@ -537,7 +537,7 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
             <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
                 <Typography component="h1" variant="h3">{stop.name}</Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    <BusStopCode code={stop.code} large />
+                    <StopCode code={stop.code} large />
                     {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
                     {nearby.flatMap(row => row.exits.map(exit => (
                         <Chip key={row.code + exit} clickable component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`}
@@ -560,7 +560,7 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                     display: "flex", flexDirection: "column", overflow: "hidden"
                 }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
-                        <Typography>Index to</Typography>
+                        <Typography>INDEX TO</Typography>
                         <ToggleButtonGroup aria-label="Bus connection indexes" value={showRoads} size="small" exclusive
                             sx={{
                                 border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,

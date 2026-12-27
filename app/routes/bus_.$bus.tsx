@@ -44,7 +44,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
 
-import BusStopCode from "../components/BusStopCode";
+import StopCode from "../components/StopCode";
 import StationCode from "../components/StationCode";
 import { holidays, occupancyMap, operatorMap, storageUrl, typeMap } from "../constants";
 
@@ -553,7 +553,7 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
             <TableCell align="center">
-                <BusStopCode code={currentStop.BusStopCode} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} />
+                <StopCode code={currentStop.BusStopCode} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} />
             </TableCell>
             <TableCell align="left" colSpan={2}>{currentStop.BusStopName}</TableCell>
             <TableCell align="left">
@@ -773,7 +773,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableCell align="center" sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}>↱</TableCell>
                                     {route.map(destination => (
                                         <TableCell align="center" key={destination.StopSequence} sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}>
-                                            <BusStopCode code={destination.BusStopCode} />
+                                            <StopCode code={destination.BusStopCode} />
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -781,7 +781,7 @@ function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableRow key={origin.StopSequence}>
                                         <TableCell align="right" sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}>
                                             <Typography variant="caption" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
-                                                {origin.BusStopName}<BusStopCode code={origin.BusStopCode} />
+                                                {origin.BusStopName}<StopCode code={origin.BusStopCode} />
                                             </Typography>
                                         </TableCell>
                                         {route.map((destination, j) => {
@@ -902,7 +902,7 @@ export default function Bus({
                 {
                     services.some(s => s.Direction === 2) &&
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: { xs: 1, md: 0 } }}>
-                        <Typography>Direction</Typography>
+                        <Typography>DIRECTION</Typography>
                         <ToggleButtonGroup aria-label="Direction" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={direction} size="small" exclusive onChange={(_, value) => {
                             if (value) {
                                 setDirection(value);

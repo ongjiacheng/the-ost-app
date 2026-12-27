@@ -27,7 +27,7 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import stationGroups from "../assets/stations.json";
-import BusStopCode from "../components/BusStopCode";
+import StopCode from "../components/StopCode";
 import StationCode from "../components/StationCode";
 import { crowdMap, headsigns, holidays, lineMap, lines, terminus, stationLines, storageUrl } from "../constants";
 import { buildRailTracks } from "./api.update";
@@ -551,7 +551,7 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                     <ToggleButton value={false}>Next</ToggleButton>
                     <ToggleButton value={true}>First / Last</ToggleButton>
                 </ToggleButtonGroup>
-                <Typography>Train</Typography>
+                <Typography>TRAIN</Typography>
             </Stack>
             <Box tabIndex={0} sx={{ overflow: "auto", px: 1 }}>
                 {schedules.map(({ code, day, entries: daily }) => {
@@ -720,7 +720,7 @@ function StopTable({ stops }: Pick<Route.ComponentProps["loaderData"], "stops">)
                                 <TableCell component="th" scope="row">
                                     <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover">
                                         <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
-                                            <BusStopCode code={stop.code} />
+                                            <StopCode code={stop.code} />
                                         </Stack>
                                         {stop.name}
                                     </Link>
@@ -828,7 +828,7 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     display: "flex", flexDirection: "column", overflow: "hidden"
                 }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
-                        <Typography>Index to</Typography>
+                        <Typography>INDEX TO</Typography>
                         <ToggleButtonGroup aria-label="Bus connection indexes" value={showStations} size="small" exclusive
                             sx={{
                                 border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,

@@ -30,7 +30,6 @@ export default function MRT({ loaderData }: Route.ComponentProps) {
                     </Typography>
                     <LineSelector lrt={false} />
                 </Stack>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore MRT stations by line.</Typography>
             </Box>
             <RailMap {...loaderData} />
             {stations.filter(group => group.line.endsWith(" MRT Line")).map(group => (

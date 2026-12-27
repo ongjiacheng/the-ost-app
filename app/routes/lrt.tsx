@@ -30,7 +30,6 @@ export default function LRT({ loaderData }: Route.ComponentProps) {
                     </Typography>
                     <LineSelector lrt={true} />
                 </Stack>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore LRT stations by line.</Typography>
             </Box>
             <RailMap {...loaderData} />
             {stations.filter(group => group.line.endsWith(" LRT Line")).map(group => (

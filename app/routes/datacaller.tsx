@@ -160,6 +160,9 @@ export default function Infobar() {
                     <Button variant="contained" onClick={() => updater.submit({ secret, update: "hyperlapse" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         {updater.formData?.get("update") === "hyperlapse" && updater.state !== "idle" ? "Loading..." : "Refresh YouTube"}
                     </Button>
+                    <Button variant="contained" onClick={() => updater.submit({ secret, update: "sitemap" }, { method: "post", action: "/api/update" })} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                        {updater.formData?.get("update") === "sitemap" && updater.state !== "idle" ? "Loading..." : "Refresh Sitemap"}
+                    </Button>
                     <Button variant="contained" onClick={() => setTimecodeDialogOpen(true)} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         Upload timecodes
                     </Button>

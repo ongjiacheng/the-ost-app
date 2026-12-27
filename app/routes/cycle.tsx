@@ -38,15 +38,6 @@ export function meta() {
 }
 
 export async function loader() {
-    const bikethrough = await fetch(`${storageUrl}/bikethrough.json`)
-        .then(response => {
-            if (!response.ok) throw new Response("Failed to fetch park connector videos", { status: response.status });
-            return response.json();
-        })
-        .catch(error => {
-            console.error("Failed to fetch park connector videos", error);
-            throw error;
-        }) as VideoType[];
     const cyclingTours = await fetch(`${storageUrl}/cycling_tours.json`)
         .then(response => response.json())
         .catch(error => {
@@ -57,11 +48,11 @@ export async function loader() {
         if (!response.ok) throw new Response("Failed to fetch park connector map", { status: response.status });
         return response.json() as Promise<FeatureCollection>;
     });
-    return { bikethrough, cyclingTours, network };
+    return { cyclingTours, network };
 }
 
 export default function Cycle({
-    loaderData: { bikethrough, cyclingTours }
+    loaderData: { network, cyclingTours }
 }: Route.ComponentProps) {
     return (
         <Container sx={{ pb: 2 }}>
@@ -73,9 +64,8 @@ export default function Cycle({
                 <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", sm: "flex-start" }, gap: 1 }}>
                     Cycle<DirectionsBikeIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                 </Typography>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>Explore park connectors and cycling towns.</Typography>
             </Box>
-            <ParkConnectors videos={bikethrough} />
+            <ParkConnectors network={network} />
             <CyclingTowns videos={cyclingTours} />
         </Container>
     )
@@ -186,21 +176,11 @@ function CycleMap() {
     );
 }
 
-function ParkConnectors({ videos }: { videos: VideoType[] }) {
-    const pcns = videos.flatMap(video => {
-        const names = video.title.split(" & ");
-        const shared = names.length > 1 && names[names.length - 1].endsWith(" Park Connectors");
-
-        return names
-            .map(name => {
-                name = (shared ? `${name.replace(/ Park Connectors$/, "")} Park Connector` : name).replace(/Park Connector/gi, "PC");
-                return {
-                    name,
-                    slug: encodeURIComponent(name.toLowerCase().replace(/[()[\]{}]/g, "").replace(/[\s–—-]+/g, "-").replace(/^-|-$/g, "")),
-                    video
-                };
-            });
-    }).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+function ParkConnectors({ network }: { network: FeatureCollection }) {
+    const pcns = [...new Map(network.features.flatMap(({ properties }) =>
+        typeof properties?.id === "string" && typeof properties.title === "string"
+            ? [[properties.id, { name: properties.title, slug: encodeURIComponent(properties.id) }] as const] : []
+    )).values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 
     return (
         <Stack component="section" sx={{ textAlign: "left" }}>
@@ -209,8 +189,8 @@ function ParkConnectors({ videos }: { videos: VideoType[] }) {
             <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Park connectors" sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
                 <Table aria-label="PCs">
                     <TableBody>
-                        {pcns.map(({ name, slug, video }) => (
-                            <TableRow key={`${video.videoId}-${name}`} hover>
+                        {pcns.map(({ name, slug }) => (
+                            <TableRow key={slug} hover>
                                 <TableCell sx={{ p: 0 }}>
                                     <Link component={RouterLink} to={`/pc/${slug}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
                                         {name}
