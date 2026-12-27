@@ -627,16 +627,7 @@ async function buildSiteIndex(bucket: ReturnType<Storage["bucket"]>) {
     ]);
     const buses: BusGeoJsonType = JSON.parse(busData.toString());
     const connectors: { features: Feature[] } = JSON.parse(pcData.toString());
-    const pages = new Map<string, string>((await Promise.all(files.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name))
-        .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map(async file => {
-            const number = file.name.slice(4, -5);
-            const [data] = await file.download();
-            const { services }: BusRouteType = JSON.parse(data.toString());
-            return services.sort((a, b) => a.Direction - b.Direction).map(route => [
-                `/bus/${number}?direction=${route.Direction}`,
-                `${number} ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}`
-            ] as const);
-        }))).flat());
+    const pages = new Map<string, string>();
     for (const [line, prefix] of Object.entries(lines)) {
         const group = stations.find(group => group.stations.some(station => station.code.startsWith(prefix)));
         if (group) pages.set(`/train/${line.toLowerCase()}`, `${line} ${group.line}`);
@@ -647,6 +638,16 @@ async function buildSiteIndex(bucket: ReturnType<Storage["bucket"]>) {
         for (const code of station.code.split(" ")) names.get(station.english)!.add(code);
     }
     for (const [name, codes] of names) pages.set(`/station/${name.toLowerCase().replaceAll(" ", "-")}`, `${[...codes].join(" ")} ${name}`);
+    for (const [to, label] of (await Promise.all(files.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name))
+        .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map(async file => {
+            const number = file.name.slice(4, -5);
+            const [data] = await file.download();
+            const { services }: BusRouteType = JSON.parse(data.toString());
+            return services.sort((a, b) => a.Direction - b.Direction).map(route => [
+                `/bus/${number}?direction=${route.Direction}`,
+                `${number} ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}`
+            ] as const);
+        }))).flat()) pages.set(to, label);
     for (const { properties: stop } of buses.features) pages.set(`/stop/${stop.code}`, `${stop.code} ${stop.name}`);
     for (const { properties } of connectors.features) {
         if (typeof properties?.id === "string" && typeof properties.title === "string") pages.set(`/pc/${encodeURIComponent(properties.id)}`, properties.title);
