@@ -11,7 +11,7 @@ import stations from "../assets/stations.json";
 import { headsigns, lines, stationLines } from "../constants";
 
 import type { Feature, LineString, Point, Position } from "geojson";
-import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndex, StopIndex, HyperlapseType, OpenStreetMapType, TrainScheduleType, TrainStationType, TrainTripType, YouTubeType } from "../types";
+import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndexType, StopIndexType, HyperlapseType, OpenStreetMapType, TrainScheduleType, TrainStationType, TrainTripType, YouTubeType } from "../types";
 import type { Route } from "./+types/api.update";
 
 async function fetchYouTube(playlistId: string) {
@@ -342,8 +342,8 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
             geometry: { type: "Point", coordinates: [stop.Longitude, stop.Latitude] }
         }))
     };
-    const stationIndexes = new Map<string, StationIndex>();
-    const stationPoints = new Map<string, StopIndex["nearby"][number]["points"]>();
+    const stationIndexes = new Map<string, StationIndexType>();
+    const stationPoints = new Map<string, StopIndexType["nearby"][number]["points"]>();
     const rail = await Promise.all(Object.keys(lines).map(async line => {
         const [timetable] = await bucket.file(`train/${line}.json`).download();
         const schedule: TrainScheduleType = JSON.parse(timetable.toString());
@@ -373,10 +373,10 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
         }
     }
 
-    const indexes = new Map<string, StopIndex | StationIndex>();
+    const indexes = new Map<string, StopIndexType | StationIndexType>();
     for (const { properties, geometry } of busStops.features) {
         const { code, services } = properties;
-        const index: Required<StopIndex> = {
+        const index: Required<StopIndexType> = {
             ...properties, schedules: {}, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: []
         };
         for (const row of stationsByStop.get(code) ?? []) {
@@ -450,7 +450,7 @@ async function buildBusRoutes(bucket: ReturnType<Storage["bucket"]>) {
             .map(([name, routes]) => ({ name, services: [...routes] }));
         for (const [name, routes] of [...destinations].sort(([a], [b]) => a.localeCompare(b))) {
             const station = stationIndexes.get(name);
-            if (station) index.stations.push({ name, code: station.codes.join(" "), services: [...routes] });
+            if (station) index.stations.push({ name, code: station.codes.join(" "), services: [...routes], points: stationPoints.get(name) });
         }
         indexes.set(`stop/${code}.json`, index);
     }

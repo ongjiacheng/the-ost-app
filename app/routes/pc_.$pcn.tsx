@@ -31,6 +31,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import trainStations from "../assets/stations.json";
 
+import StationCode from "../components/StationCode";
 import { lineMap, pcMap, storageUrl } from "../constants";
 
 import type { FeatureCollection } from "geojson";
@@ -115,15 +116,15 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
             bounds,
             fitBoundsOptions: { padding: 20 },
-            attributionControl: false
+            attributionControl: { compact: true }
         });
         mapRef.current = instance;
-        instance.addControl(new maplibre.AttributionControl({ compact: true }));
         instance.addControl(new maplibre.ScaleControl(), "top-right");
         instance.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         instance.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
         instance.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
         instance.once("load", () => {
+            instance.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
             if (mapRef.current === instance) setMap(instance);
         });
         return () => {
@@ -242,7 +243,7 @@ function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
     }, [map, currentIndex]);
 
     return (
-        <Paper ref={container} sx={{ flex: { md: 1 }, minWidth: 0, width: "100%", aspectRatio: { xs: "16 / 9", md: "auto" } }} />
+        <Paper ref={container} sx={{ "& .maplibregl-user-location-dot::before": { content: "none" }, flex: { md: 1 }, minWidth: 0, width: "100%", aspectRatio: { xs: "16 / 9", md: "auto" } }} />
     );
 }
 
@@ -330,13 +331,7 @@ function ParkConnectorLabels({ labels, handlePlay, statuses }: {
                                         {entry.station ? (
                                             <Link component={RouterLink} to={`/station/${entry.station.english.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
                                                 {entry.text.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
-                                                    <Chip key={index} component="span" size="small" label={text} sx={{
-                                                        width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                        fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                        bgcolor: lineMap[text.slice(0, 2)]?.light,
-                                                        color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
-                                                    }} />
+                                                    <StationCode key={index} code={text} />
                                                 ) : text)}
                                             </Link>
                                         ) : entry.link ? (

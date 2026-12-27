@@ -1,7 +1,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, useSearchParams } from "react-router";
 
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
@@ -44,7 +44,9 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
 
-import { holidays, lineMap, occupancyMap, operatorMap, storageUrl, typeMap } from "../constants";
+import BusStopCode from "../components/BusStopCode";
+import StationCode from "../components/StationCode";
+import { holidays, occupancyMap, operatorMap, storageUrl, typeMap } from "../constants";
 
 import type { FeatureCollection, LineString } from "geojson";
 import type { BusArrivalType, BusRouteType, BusServiceType, BusStopType, HyperlapseType, StatusType, TimecodeType, VolumeMapType } from "../types";
@@ -200,15 +202,15 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
             bounds,
             fitBoundsOptions: { padding: 50 },
-            attributionControl: false
+            attributionControl: { compact: true }
         });
         mapRef.current = instance;
-        instance.addControl(new maplibre.AttributionControl({ compact: true }));
         instance.addControl(new maplibre.ScaleControl(), "top-right");
         instance.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         instance.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
         instance.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
         instance.once("load", () => {
+            instance.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
             if (mapRef.current === instance) setMap(instance);
         });
         return () => {
@@ -295,7 +297,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
             const content = document.createElement("div");
             content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
             const stopCode = document.createElement("strong");
-            stopCode.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
+            stopCode.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
             stopCode.textContent = stop.properties.code;
             content.replaceChildren(stopCode, stop.properties.name);
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
@@ -395,7 +397,7 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
     }, [map, statuses]);
 
     return (
-        <Paper ref={container} role="region" aria-label="Map" sx={{ flex: { md: 1 }, minWidth: 0, width: "100%", aspectRatio: { xs: "16 / 9", md: "auto" }, "& .maplibregl-popup-content": { padding: "5px" } }} />
+        <Paper ref={container} role="region" aria-label="Map" sx={{ "& .maplibregl-user-location-dot::before": { content: "none" }, flex: { md: 1 }, minWidth: 0, width: "100%", aspectRatio: { xs: "16 / 9", md: "auto" }, "& .maplibregl-popup-content": { padding: "5px" } }} />
     );
 }
 
@@ -423,7 +425,8 @@ function BusHyperlapses({ hyperlapse, iframe }: { hyperlapse: HyperlapseType, if
     );
 }
 
-function BusJourney({ route, timecodes, handlePlay, statuses }: {
+function BusJourney({ route, timecodes, handlePlay, statuses, target }: {
+    target?: BusStopType,
     route: BusStopType[],
     service: BusServiceType,
     timecodes: Partial<Record<number, TimecodeType[]>>,
@@ -432,7 +435,8 @@ function BusJourney({ route, timecodes, handlePlay, statuses }: {
 }) {
     const container = useRef<HTMLDivElement>(null);
     const activeStop = useRef<HTMLTableRowElement>(null);
-    const activeIndex = statuses.findIndex(status => status === "current" || status === "next");
+    const playingIndex = statuses.findIndex(status => status === "current" || status === "next");
+    const activeIndex = playingIndex < 0 ? route.findIndex(stop => stop.BusStopCode === target?.BusStopCode && stop.Direction === target.Direction && stop.StopSequence === target.StopSequence) : playingIndex;
 
     useEffect(() => {
         if (!container.current) return;
@@ -504,7 +508,7 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
                     setArrival(arrival);
                     if (arrivalRef.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
                         arrivalRef.current.animate(
-                            [{ color: palette.secondary.light }, { color: getComputedStyle(arrivalRef.current).color }],
+                            [{ borderColor: palette.secondary.light, offset: 0 }],
                             { duration: 1000 }
                         );
                     }
@@ -549,28 +553,15 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
             <TableCell align="center">
-                <Link component={RouterLink} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} underline="hover">
-                    <Chip component="span" size="small" label={currentStop.BusStopCode} sx={{
-                        width: "4em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                        fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                        bgcolor: "#A1D242", color: "#222"
-                    }} />
-                </Link>
+                <BusStopCode code={currentStop.BusStopCode} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} />
             </TableCell>
             <TableCell align="left" colSpan={2}>{currentStop.BusStopName}</TableCell>
             <TableCell align="left">
                 {currentStop.StnCode?.map((codes, i, a) => (
                     <Box key={i}>
-                        <Link component={RouterLink} to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
+                        <Link component={RouterLink} to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover" sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 0.5 }}>
                             {codes.split(/\s+/).map((text, index) => (
-                                <Chip key={index} component="span" size="small" label={text} sx={{
-                                    mr: 0.5, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                    fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                    position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                    bgcolor: lineMap[text.slice(0, 2)]?.light,
-                                    color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
-                                }} />
+                                <StationCode key={index} code={text} />
                             ))}
                         </Link>
                         {i < a.length - 1 && "\n"}
@@ -586,9 +577,9 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
         <TableRow>
             <TableCell colSpan={8} sx={{ p: 0, borderBottom: 0 }}>
                 <Collapse in={open && !loading}>
-                    <Container maxWidth={false} sx={{ border: 1, borderColor: "primary.main", p: 0, textAlign: "center" }}>
+                    <Container ref={arrivalRef} maxWidth={false} sx={{ border: 1, borderColor: "primary.main", p: 0, textAlign: "center" }}>
                         <Grid container>
-                            <Grid ref={arrivalRef} size={{ xs: 6, md: 3 }}>
+                            <Grid size={{ xs: 6, md: 3 }}>
                                 <BusArrival stop={currentStop} arrival={arrival} open={open} />
                             </Grid>
                             <Grid size={{ xs: 6, md: 3 }}>
@@ -619,16 +610,10 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                 <Typography sx={{ mb: 1 }}>Nearby Stations</Typography>
                 {stop.StnCode.map((codes, i, a) => (
                     <Box key={i}>
-                        <Link component={RouterLink} to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover">
+                        <Link component={RouterLink} to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover" sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 0.5 }}>
                             {codes.split(/\s+/).map((text, index) => (
-                                <Chip key={index} component="span" size="small" label={text} sx={{
-                                    mr: 0.5, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                    fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                    position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                    bgcolor: lineMap[text.slice(0, 2)]?.light,
-                                    color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
-                                }} />
-                            ))}{" "}
+                                <StationCode key={index} code={text} />
+                            ))}
                             {`${stop.StnName[i]} Exit ${stop.StnExit[i]}`}
                         </Link>
                         {i < a.length - 1 && "\n"}
@@ -788,25 +773,15 @@ function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableCell align="center" sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}>↱</TableCell>
                                     {route.map(destination => (
                                         <TableCell align="center" key={destination.StopSequence} sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}>
-                                            <Chip component="span" size="small" label={destination.BusStopCode} sx={{
-                                                width: "4em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                bgcolor: "#A1D242", color: "#222"
-                                            }} />
+                                            <BusStopCode code={destination.BusStopCode} />
                                         </TableCell>
                                     ))}
                                 </TableRow>
                                 {volume?.[period] && route.map((origin, i) => (
                                     <TableRow key={origin.StopSequence}>
                                         <TableCell align="right" sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}>
-                                            <Typography variant="caption">
-                                                {origin.BusStopName}<Chip component="span" size="small" label={origin.BusStopCode} sx={{
-                                                    ml: "0.5em", width: "4em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                    fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                    position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                    bgcolor: "#A1D242", color: "#222"
-                                                }} />
+                                            <Typography variant="caption" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
+                                                {origin.BusStopName}<BusStopCode code={origin.BusStopCode} />
                                             </Typography>
                                         </TableCell>
                                         {route.map((destination, j) => {
@@ -852,7 +827,9 @@ export default function Bus({
 }: Route.ComponentProps) {
     const typeName = busType.find(type => type.services.flat().includes(serviceNo))?.name;
     const { palette } = useTheme();
-    const [direction, setDirection] = useState(1);
+    const [searchParams] = useSearchParams();
+    const target = routes.filter(stop => stop.BusStopCode === searchParams.get("stop"))[Math.max(0, Number(searchParams.get("visit") || 1) - 1)];
+    const [direction, setDirection] = useState(target?.Direction ?? 1);
     const [journey, setJourney] = useState(false);
     const [volume, setVolume] = useState<string | null>(null);
     const route = useMemo(() => routes.filter(stop => stop.Direction === direction), [routes, direction]);
@@ -952,24 +929,21 @@ export default function Bus({
                 <BusMap map={map} route={route} service={service} timecodes={timecodes} handlePlay={handlePlay} statuses={statuses} />
                 {hyperlapse && <BusHyperlapses hyperlapse={hyperlapse} iframe={iframe} />}
             </Stack>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mt: 1 }}>
-                <Typography component="h2" variant="h4" sx={{ display: { xs: "none", md: "block" } }}>{journey ? "Origin-Destination Volumes" : "Route Information"}</Typography>
-                <ToggleButtonGroup aria-label="Route view" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={journey} size="small" exclusive onChange={(_, value) => {
-                    if (typeof value === "boolean") {
-                        setJourney(value);
-                        if (value) setVolume(`${serviceNo}-${direction}`);
-                    }
-                }}>
-                    {[false, true].map(value => (
-                        <ToggleButton key={String(value)} value={value} style={{
-                            border: 0, borderRadius: 20,
-                            backgroundColor: value === journey ? palette.primary.main : undefined
-                        }}>{value ? "O-D Volumes" : "Route Info"}</ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
-            </Stack>
+            <ToggleButtonGroup aria-label="Route view" sx={{ display: "flex", width: "fit-content", mx: "auto", mt: 1, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={journey} size="small" exclusive onChange={(_, value) => {
+                if (typeof value === "boolean") {
+                    setJourney(value);
+                    if (value) setVolume(`${serviceNo}-${direction}`);
+                }
+            }}>
+                {[false, true].map(value => (
+                    <ToggleButton key={String(value)} value={value} style={{
+                        border: 0, borderRadius: 20,
+                        backgroundColor: value === journey ? palette.primary.main : undefined
+                    }}>{value ? "Passenger Volumes" : "Route Information"}</ToggleButton>
+                ))}
+            </ToggleButtonGroup>
             <Box sx={{ mt: 1 }}>
-                {!journey && <BusJourney route={route} service={service} timecodes={timecodes} handlePlay={handlePlay} statuses={statuses} />}
+                {!journey && <BusJourney target={target} route={route} service={service} timecodes={timecodes} handlePlay={handlePlay} statuses={statuses} />}
                 <Box hidden={!journey}>
                     {volume === `${serviceNo}-${direction}` && <BusVolume key={volume} route={route} />}
                 </Box>

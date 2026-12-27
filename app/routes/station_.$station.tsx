@@ -27,10 +27,12 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import stationGroups from "../assets/stations.json";
+import BusStopCode from "../components/BusStopCode";
+import StationCode from "../components/StationCode";
 import { crowdMap, headsigns, holidays, lineMap, lines, terminus, stationLines, storageUrl } from "../constants";
 import { buildRailTracks } from "./api.update";
 import type { FeatureCollection, Position } from "geojson";
-import type { StationIndex, TrainCrowdType, TrainScheduleType, TrainTimingType } from "../types";
+import type { StationIndexType, TrainCrowdType, TrainScheduleType, TrainTimingType } from "../types";
 import type { Route } from "./+types/station_.$station";
 
 maplibre.setWorkerUrl(workerUrl);
@@ -47,7 +49,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     const response = await fetch(`${storageUrl}/station/${params.station}.json`);
     if (!response.ok) throw new Response("Failed to fetch station", { status: response.status });
     const { chinese, malay, tamil } = namesAtStation;
-    const { exits = [], stops, stations, ...station }: StationIndex = await response.json();
+    const { exits = [], stops, stations, ...station }: StationIndexType = await response.json();
     const network: FeatureCollection = {
         type: "FeatureCollection",
         features: exits.map(({ code, coordinates }) => ({ type: "Feature", geometry: { type: "Point", coordinates }, properties: { exit: code } }))
@@ -242,10 +244,9 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
         const center = station.coordinates as [number, number];
         const map = new maplibre.Map({
             container: container.current,
-            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: { compact: true }
         });
         const colors = Object.fromEntries(Object.entries(lineMap).map(([code, value]) => [code, value[colorMode]]));
-        map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
@@ -260,7 +261,8 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
         let timer: ReturnType<typeof setInterval>;
         let disposed = false;
         map.once("load", async () => {
-            await document.fonts.load("700 20px Inter", "NS12345").catch(() => {});
+            map.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
+            await document.fonts.load("700 40px Inter", "NS12345").catch(() => { });
             if (disposed) return;
             map.addSource("network", {
                 type: "geojson",
@@ -273,7 +275,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
                     "line-width": 4, "line-opacity": 0.82
                 }
             });
-            const context = new OffscreenCanvas(128, 56).getContext("2d")!;
+            const context = new OffscreenCanvas(150, 60).getContext("2d")!;
             context.fillStyle = "#F8D45E";
             context.beginPath();
             context.roundRect(0, 0, 36, 36, 8);
@@ -292,7 +294,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
                 },
                 paint: { "text-color": "#222" }
             });
-            context.font = "700 20px Inter, sans-serif";
+            context.font = "700 40px Inter, sans-serif";
             context.textAlign = "center";
             context.textBaseline = "middle";
             for (const key of ["stop", "station"] as const) {
@@ -302,16 +304,14 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
                     const code = properties![key];
                     if (map.hasImage(`${key}-${code}`)) continue;
                     const prefix = properties!.lineCode;
-                    const width = key === "stop" ? 80 : Math.ceil(context.measureText(code).width) + 24;
-                    const height = key === "stop" ? 40 : 36;
-                    context.clearRect(0, 0, width, height);
+                    context.clearRect(0, 0, 150, 60);
                     context.beginPath();
-                    context.roundRect(0, 0, width, height, 8);
+                    context.roundRect(0, 0, 150, 60, key === "stop" ? 16 : { x: 15, y: 30 });
                     context.fillStyle = key === "stop" ? "#A1D242" : lineMap[prefix]?.light ?? palette.primary.main;
                     context.fill();
                     context.fillStyle = key === "stop" || ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF";
-                    context.fillText(code, width / 2, height / 2);
-                    map.addImage(`${key}-${code}`, context.getImageData(0, 0, width, height), { pixelRatio: 2 });
+                    context.fillText(String(code).replace(/^([A-Z]{2})(?=\d)/, "$1 "), 75, 30, 134);
+                    map.addImage(`${key}-${code}`, context.getImageData(0, 0, 150, 60), { pixelRatio: 4 });
                 }
                 map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features } });
                 map.addLayer({
@@ -323,29 +323,31 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
                     }
                 });
             }
-            map.addSource("platforms", { type: "geojson", data: {
-                type: "FeatureCollection",
-                features: station.platformGroups.map(({ coordinates, labels }, index) => {
-                    const badge = new OffscreenCanvas(labels.length * 40 - 4, 36).getContext("2d")!;
-                    badge.font = "20px sans-serif";
-                    badge.textAlign = "center";
-                    badge.textBaseline = "middle";
-                    labels.forEach(({ lineCode, label }, i) => {
-                        const x = i * 40 + 18;
-                        badge.beginPath();
-                        badge.arc(x, 18, 18, 0, 2 * Math.PI);
-                        badge.fillStyle = lineMap[lineCode]?.light ?? palette.primary.main;
-                        badge.fill();
-                        badge.fillStyle = ["CC", "CR", "CP"].includes(lineCode) ? "#222" : "#FFF";
-                        badge.fillText(label, x, 18, 30);
-                    });
-                    map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });
-                    return {
-                        type: "Feature" as const, geometry: { type: "Point" as const, coordinates },
-                        properties: { index, station: true, stationCodes: station.codes.join(" "), name: station.name }
-                    };
-                })
-            } });
+            map.addSource("platforms", {
+                type: "geojson", data: {
+                    type: "FeatureCollection",
+                    features: station.platformGroups.map(({ coordinates, labels }, index) => {
+                        const badge = new OffscreenCanvas(labels.length * 40 - 4, 36).getContext("2d")!;
+                        badge.font = "20px sans-serif";
+                        badge.textAlign = "center";
+                        badge.textBaseline = "middle";
+                        labels.forEach(({ lineCode, label }, i) => {
+                            const x = i * 40 + 18;
+                            badge.beginPath();
+                            badge.arc(x, 18, 18, 0, 2 * Math.PI);
+                            badge.fillStyle = lineMap[lineCode]?.light ?? palette.primary.main;
+                            badge.fill();
+                            badge.fillStyle = ["CC", "CR", "CP"].includes(lineCode) ? "#222" : "#FFF";
+                            badge.fillText(label, x, 18, 30);
+                        });
+                        map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });
+                        return {
+                            type: "Feature" as const, geometry: { type: "Point" as const, coordinates },
+                            properties: { index, station: true, stationCodes: station.codes.join(" "), name: station.name }
+                        };
+                    })
+                }
+            });
             map.addLayer({
                 id: "platforms", type: "symbol", source: "platforms",
                 layout: {
@@ -399,10 +401,10 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
                     content.replaceChildren();
                     for (const id of (data.stop ?? data.stationCodes).split(/\s+/)) {
                         const label = document.createElement("strong");
-                        label.textContent = `${id} `;
+                        label.textContent = id.replace(/^([A-Z]{2})(?=\d)/, "$1 ");
                         const prefix = id.slice(0, 2);
-                        if (data.stop) label.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
-                        else if (lineMap[prefix]) label.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
+                        if (data.stop) label.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
+                        else if (lineMap[prefix]) label.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;white-space:nowrap;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:0.375em / 50%;line-height:1.5;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
                         content.append(label);
                     }
                     content.append(data.name);
@@ -473,7 +475,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
     }, [source, trips, tracks]);
 
     return (
-        <Paper ref={container} role="region" aria-label={`Map of ${station.codes.join(" ")} ${station.name}, platforms ${station.platformGroups.flatMap(group => group.labels.map(item => item.label)).join(", ")}`} sx={{ width: "100%", aspectRatio: "16 / 9", minHeight: 320, "& .maplibregl-popup-content": { padding: "5px" } }}>
+        <Paper ref={container} role="region" aria-label={`Map of ${station.codes.join(" ")} ${station.name}, platforms ${station.platformGroups.flatMap(group => group.labels.map(item => item.label)).join(", ")}`} sx={{ "& .maplibregl-user-location-dot::before": { content: "none" }, width: "100%", aspectRatio: "16 / 9", minHeight: 320, "& .maplibregl-popup-content": { padding: "5px" } }}>
             {!station.coordinates && <Typography sx={{ p: 2 }}>Map Unavailable</Typography>}
         </Paper>
     );
@@ -522,7 +524,7 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
 
     useEffect(() => {
         if (!stationLines.length) return;
-        const query = new URLSearchParams(stationLines.map(code => ["TrainLine", code]));
+        const query = new URLSearchParams(stationLines.map(code => ["Line", code]));
         for (const code of codes) query.append("Station", code);
         const controller = new AbortController();
         const { signal } = controller;
@@ -538,14 +540,19 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
 
     return (
         <Paper component="section" aria-label="Train schedules" sx={{ maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}>
-            <ToggleButtonGroup aria-label="Train schedules" value={weekly} size="small" exclusive
-                sx={{ alignSelf: "center", my: 1, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
-                    "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
-                    "&& .Mui-selected": { bgcolor: "primary.main" } }}
-                onChange={(_, value) => { if (value !== null) setWeekly(value); }}>
-                <ToggleButton value={false}>Next Train</ToggleButton>
-                <ToggleButton value={true}>First / Last Train</ToggleButton>
-            </ToggleButtonGroup>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
+                <ToggleButtonGroup aria-label="Train schedules" value={weekly} size="small" exclusive
+                    sx={{
+                        border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                        "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
+                        "&& .Mui-selected": { bgcolor: "primary.main" }
+                    }}
+                    onChange={(_, value) => { if (value !== null) setWeekly(value); }}>
+                    <ToggleButton value={false}>Next</ToggleButton>
+                    <ToggleButton value={true}>First / Last</ToggleButton>
+                </ToggleButtonGroup>
+                <Typography>Train</Typography>
+            </Stack>
             <Box tabIndex={0} sx={{ overflow: "auto", px: 1 }}>
                 {schedules.map(({ code, day, entries: daily }) => {
                     const entries = weekly ? daily : daily.filter(row => row.times.length);
@@ -558,8 +565,9 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                             if (match) match.week = row;
                             else entries.push({ ...row, day, first: 0, last: 0, trains: [], times: [], week: row });
                         }
-                        entries.sort((a, b) => Number(!a.to) - Number(!b.to) || (a.to ?? "").localeCompare(b.to ?? "", "en", { numeric: true }) ||
-                            a.platform.localeCompare(b.platform, "en", { numeric: true }) || a.destination.localeCompare(b.destination));
+                        entries.sort((a, b) => a.platform.localeCompare(b.platform, "en", { numeric: true }) ||
+                            Number(!["Anticlockwise", "Clockwise"].includes(a.destination)) - Number(!["Anticlockwise", "Clockwise"].includes(b.destination)) ||
+                            Number(!a.to) - Number(!b.to) || (a.to ?? "").localeCompare(b.to ?? "", "en", { numeric: true }) || a.destination.localeCompare(b.destination));
                     } else entries.sort((a, b) =>
                         a.platform.localeCompare(b.platform, "en", { numeric: true }) ||
                         Math.max(time, a.times[0].arrival) - Math.max(time, b.times[0].arrival) ||
@@ -590,28 +598,16 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                                             <Link key={id} component={RouterLink} to={`/station/${stations.get(id)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
                                                 sx={{ display: "flex", alignItems: "center", flexDirection: side === "previous" ? "row" : "row-reverse", gap: 0.5 }}>
                                                 {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
-                                                <Typography component="span" variant="inherit">
-                                                    <Chip component="span" size="small" label={id} sx={{
-                                                        display: "flex", ml: side === "next" ? "auto" : 0, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                        fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                        bgcolor: lineMap[id.slice(0, 2)]?.light,
-                                                        color: ["CC", "CR", "CP"].includes(id.slice(0, 2)) ? "#222" : "#FFF"
-                                                    }} />
+                                                <Stack component="span" sx={{ alignItems: side === "next" ? "flex-end" : "flex-start" }}>
+                                                    <StationCode code={id} />
                                                     {stations.get(id)!.name}
-                                                </Typography>
+                                                </Stack>
                                             </Link>
                                         ))}
                                     </Stack>
                                 ))}
                                 <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: "center", maxWidth: "40%", columnGap: 1, rowGap: 0.75 }}>
-                                    <Chip label={code} sx={{
-                                        width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                        fontSize: "1em", fontWeight: 700, verticalAlign: "middle",
-                                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                        bgcolor: light,
-                                        color: ["CC", "CR", "CP"].includes(code.slice(0, 2)) ? "#222" : "#FFF"
-                                    }} />
+                                    <StationCode code={code} />
                                     <Chip size="small" sx={{
                                         height: "auto", minHeight: 24,
                                         "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 }
@@ -658,14 +654,8 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                                                 <TableCell component="th" scope="row">
                                                     {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
                                                     {to ? (
-                                                        <Link component={RouterLink} to={`/station/${stations.get(to)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                                            <Chip component="span" size="small" label={to} sx={{
-                                                                mr: "0.5em", width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                                position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                                bgcolor: lineMap[to.slice(0, 2)]?.light,
-                                                                color: ["CC", "CR", "CP"].includes(to.slice(0, 2)) ? "#222" : "#FFF"
-                                                            }} />
+                                                        <Link component={RouterLink} to={`/station/${stations.get(to)!.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
+                                                            <StationCode code={to} />
                                                             {via ? stations.get(via)!.name : destination}
                                                         </Link>
                                                     ) : destination}
@@ -730,12 +720,7 @@ function StopTable({ stops }: Pick<Route.ComponentProps["loaderData"], "stops">)
                                 <TableCell component="th" scope="row">
                                     <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover">
                                         <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
-                                            <Chip component="span" size="small" label={stop.code} sx={{
-                                                width: "4em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                "& > .MuiChip-label": { px: "0.25em" },
-                                                bgcolor: "#A1D242", color: "#222"
-                                            }} />
+                                            <BusStopCode code={stop.code} />
                                         </Stack>
                                         {stop.name}
                                     </Link>
@@ -744,7 +729,7 @@ function StopTable({ stops }: Pick<Route.ComponentProps["loaderData"], "stops">)
                                     <Stack direction="row" sx={{ flexWrap: "wrap", gap: "0.25em" }}>
                                         {stop.exits.flatMap(exit => exit.split("/")).map(exit => (
                                             <Chip key={exit} size="small" label={exit} sx={{
-                                                fontSize: "1em", minWidth: "1.75em", height: "1.75em", borderRadius: 1, "& .MuiChip-label": { px: 0.5 },
+                                                fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "0.25em", "& .MuiChip-label": { px: 0 },
                                                 bgcolor: "#F8D45E", color: "#222"
                                             }} />
                                         ))}
@@ -784,16 +769,7 @@ function StationTable({ stations }: Pick<Route.ComponentProps["loaderData"], "st
                                 <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
                                     sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em", whiteSpace: "nowrap" }}>
                                     <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
-                                        {row.code.split(/\s+/).map(code => {
-                                            const prefix = code.slice(0, 2);
-                                            return <Chip key={code} component="span" size="small" label={code} sx={{
-                                                width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                "& > .MuiChip-label": { px: "0.25em" },
-                                                bgcolor: lineMap[prefix].light,
-                                                color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
-                                            }} />;
-                                        })}
+                                        {row.code.split(/\s+/).map(code => <StationCode key={code} code={code} />)}
                                     </Stack>
                                     {row.name}
                                 </Link>
@@ -832,18 +808,9 @@ export default function Station({ loaderData: { station, network, now, stops, st
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                     {station.codes.map(code => {
-                        const prefix = code.slice(0, 2);
-                        const line = stationLines[prefix];
+                        const line = stationLines[code.slice(0, 2)];
                         return (
-                            <Chip key={code} label={code}
-                                {...(line && { clickable: true, component: RouterLink, to: `/${line.endsWith("LRT") ? "lrt" : "mrt"}?line=${line}` })}
-                                sx={{
-                                    width: "3.5em", height: 32, flexShrink: 0, borderRadius: 1,
-                                    fontSize: "1rem", fontWeight: 700, verticalAlign: "middle",
-                                    position: "relative", top: "auto", "& > .MuiChip-label": { px: "0.25em" },
-                                    bgcolor: lineMap[prefix].light,
-                                    color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
-                                }} />
+                            <StationCode key={code} code={code} large to={line ? `/line/${line}` : undefined} />
                         );
                     })}
                     {[station.chinese, station.malay, station.tamil].map(name => name && (
@@ -856,16 +823,23 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     <StationMap station={station} network={network} tracks={tracks} trips={trips} />
                     <NextTrain key={station.name} station={station} now={now} />
                 </Stack>
-                <Paper sx={{ flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
-                    display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                    <ToggleButtonGroup aria-label="Bus connection indexes" value={showStations} size="small" exclusive
-                        sx={{ alignSelf: "center", maxWidth: "100%", my: 1, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
-                            "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
-                            "&& .Mui-selected": { bgcolor: "primary.main" } }}
-                        onChange={(_, value) => { if (value !== null) setShowStations(value); }}>
-                        <ToggleButton value={false}>Nearby Bus Stops</ToggleButton>
-                        <ToggleButton value={true}>Index To Stations</ToggleButton>
-                    </ToggleButtonGroup>
+                <Paper sx={{
+                    flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
+                    display: "flex", flexDirection: "column", overflow: "hidden"
+                }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
+                        <Typography>Index to</Typography>
+                        <ToggleButtonGroup aria-label="Bus connection indexes" value={showStations} size="small" exclusive
+                            sx={{
+                                border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                                "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
+                                "&& .Mui-selected": { bgcolor: "primary.main" }
+                            }}
+                            onChange={(_, value) => { if (value !== null) setShowStations(value); }}>
+                            <ToggleButton value={false}>Bus Stops</ToggleButton>
+                            <ToggleButton value={true}>Stations</ToggleButton>
+                        </ToggleButtonGroup>
+                    </Stack>
                     <Box key={String(showStations)} tabIndex={0} sx={{ px: 1, overflow: "auto" }}>
                         {showStations ? <StationTable stations={stations} /> : <StopTable stops={stops} />}
                     </Box>

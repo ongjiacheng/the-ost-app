@@ -7,7 +7,7 @@ const live = new Map<string, { until: number; readings: Promise<TrainCrowdType[]
 let nextRequest = 0;
 
 export async function loader({ request }: Route.LoaderArgs) {
-    const lines = new URL(request.url).searchParams.getAll("TrainLine");
+    const lines = new URL(request.url).searchParams.getAll("Line");
     if (!lines.length || lines.some(line => !Object.hasOwn(crowdLines, line)))
         throw new Response("Invalid train line", { status: 400 });
     const now = Date.now();

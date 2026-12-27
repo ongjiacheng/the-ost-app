@@ -15,7 +15,6 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
-import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
 
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
@@ -25,6 +24,7 @@ import DirectionsBikeIcon from "@mui/icons-material/DirectionsBike";
 import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
+import StationCode from "../components/StationCode";
 import { lineMap, storageUrl } from "../constants";
 
 import type { FeatureCollection } from "geojson";
@@ -96,9 +96,8 @@ function CycleMap() {
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
             bounds: [[103.600, 1.235], [104.045, 1.475]],
             fitBoundsOptions: { padding: 20 },
-            attributionControl: false
+            attributionControl: { compact: true }
         });
-        map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
@@ -107,6 +106,7 @@ function CycleMap() {
         const content = document.createElement("div");
         content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line;text-align:center";
         map.once("load", () => {
+            map.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
             map.addSource("network", { type: "geojson", data: network });
             for (const [id, width] of [["network-lines", 4], ["network-hover", 5], ["network-hit-area", 10]] as const) {
                 const layer: maplibre.LineLayerSpecification = {
@@ -179,6 +179,7 @@ function CycleMap() {
             role="region"
             aria-label="Park connector network map"
             sx={{
+                "& .maplibregl-user-location-dot::before": { content: "none" },
                 minWidth: 0, width: "100%", aspectRatio: "16 / 9"
             }}
         />
@@ -239,13 +240,7 @@ function CyclingTowns({ videos }: { videos: VideoType[] }) {
                                         underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
                                         <Typography component="span" variant="inherit">
                                             {video.title.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
-                                                <Chip key={index} component="span" size="small" label={text} sx={{
-                                                    width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                    fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                    position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                                    bgcolor: lineMap[text.slice(0, 2)]?.light,
-                                                    color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
-                                                }} />
+                                                <StationCode key={index} code={text} />
                                             ) : text)}
                                         </Typography>
                                         <ArrowOutwardIcon fontSize="small" aria-hidden="true" />

@@ -24,9 +24,11 @@ import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import abbreviations from "../assets/abbreviations.json";
+import BusStopCode from "../components/BusStopCode";
+import StationCode from "../components/StationCode";
 import { holidays, lineMap, occupancyMap, storageUrl, typeMap } from "../constants";
 import type { FeatureCollection, LineString, Position } from "geojson";
-import type { BusArrivalType, StopIndex } from "../types";
+import type { BusArrivalType, StopIndexType } from "../types";
 import type { Route } from "./+types/stop_.$stop";
 
 maplibre.setWorkerUrl(workerUrl);
@@ -35,7 +37,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     if (!/^\d{5}$/.test(params.stop)) throw new Response("Bus stop not found", { status: 404 });
     const response = await fetch(`${storageUrl}/stop/${params.stop}.json`);
     if (!response.ok) throw new Response("Failed to fetch bus stop", { status: response.status });
-    const { nearby, roads, stations, routes, services, ...stop }: StopIndex = await response.json();
+    const { nearby, roads, stations, routes, services, ...stop }: StopIndexType = await response.json();
     if (stop.road) stop.road = stop.road.split(/\s+/).map(word => (abbreviations as Record<string, string>)[word] ?? word).join(" ");
     const network: FeatureCollection = { type: "FeatureCollection", features: [] };
     const maps = new Map(await Promise.all(services.map(async service => [service,
@@ -47,7 +49,7 @@ export async function loader({ params }: Route.LoaderArgs) {
         properties: { stop: stop.code, name: stop.name }
     });
     const stationsByCode = new Map<string, { name: string; coordinates: Position }>();
-    for (const { name, points } of nearby) for (const { code, coordinates } of points) {
+    for (const { name, points } of [...nearby, ...stations]) for (const { code, coordinates } of points ?? []) {
         if (!stationsByCode.has(code)) stationsByCode.set(code, { name, coordinates });
     }
     for (const [code, { name, coordinates }] of stationsByCode) {
@@ -109,7 +111,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     return {
         stop, network, now: Date.now(), nearby,
         roads: roads.map(row => ({ ...row, services: grouped.get(row.services)! })),
-        stations: stations.map(row => ({ ...row, services: grouped.get(row.services)! }))
+        stations: stations.map(({ name, code, services }) => ({ name, code, services: grouped.get(services)! }))
     };
 }
 
@@ -131,9 +133,8 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
         const center = stop.coordinates as [number, number];
         const map = new maplibre.Map({
             container: container.current,
-            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: false
+            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`, center, zoom: 17, attributionControl: { compact: true }
         });
-        map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
@@ -147,7 +148,8 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
         const popup = new maplibre.Popup({ closeButton: false }).setDOMContent(popupText);
         let disposed = false;
         map.once("load", async () => {
-            await document.fonts.load("700 20px Inter", "NS12345").catch(() => {});
+            map.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
+            await document.fonts.load("700 40px Inter", "NS12345").catch(() => { });
             if (disposed) return;
             map.addSource("network", {
                 type: "geojson",
@@ -163,7 +165,7 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
                 paint: { "line-color": "#A1D242", "line-width": 4 }
             });
             map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-            const context = new OffscreenCanvas(128, 40).getContext("2d")!;
+            const context = new OffscreenCanvas(150, 60).getContext("2d")!;
             for (const color of [palette.success.main, palette.warning.main, palette.error.main, palette.text.disabled]) {
                 context.clearRect(0, 0, 32, 32);
                 context.beginPath();
@@ -184,7 +186,7 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
                 },
                 paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
             });
-            context.font = "700 20px Inter, sans-serif";
+            context.font = "700 40px Inter, sans-serif";
             context.textAlign = "center";
             context.textBaseline = "middle";
             for (const key of ["station", "stop"] as const) {
@@ -194,16 +196,14 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
                     const code = properties![key];
                     if (map.hasImage(`${key}-${code}`)) continue;
                     const prefix = properties!.lineCode;
-                    const width = key === "stop" ? 80 : Math.ceil(context.measureText(code).width) + 24;
-                    const height = key === "stop" ? 40 : 36;
-                    context.clearRect(0, 0, width, height);
+                    context.clearRect(0, 0, 150, 60);
                     context.beginPath();
-                    context.roundRect(0, 0, width, height, 8);
+                    context.roundRect(0, 0, 150, 60, key === "stop" ? 16 : { x: 15, y: 30 });
                     context.fillStyle = key === "stop" ? "#A1D242" : lineMap[prefix]?.light ?? palette.primary.main;
                     context.fill();
                     context.fillStyle = key === "stop" || ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF";
-                    context.fillText(code, width / 2, height / 2);
-                    map.addImage(`${key}-${code}`, context.getImageData(0, 0, width, height), { pixelRatio: 2 });
+                    context.fillText(String(code).replace(/^([A-Z]{2})(?=\d)/, "$1 "), 75, 30, 134);
+                    map.addImage(`${key}-${code}`, context.getImageData(0, 0, 150, 60), { pixelRatio: 4 });
                 }
                 map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features } });
                 map.addLayer({
@@ -223,9 +223,9 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
                 map.getCanvas().style.cursor = data.stop ? "" : "pointer";
                 const label = data.stop ?? data.station;
                 popupCode.style.cssText = data.station
-                    ? `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.5em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:${lineMap[data.lineCode]?.light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
-                    : data.stop ? `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222` : "";
-                popupCode.textContent = label ? `${label} ` : "";
+                    ? `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;white-space:nowrap;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:0.375em / 50%;line-height:1.5;margin-right:4px;background:${lineMap[data.lineCode].light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
+                    : data.stop ? `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222` : "";
+                popupCode.textContent = String(label ?? "").replace(/^([A-Z]{2})(?=\d)/, "$1 ");
                 popupName.data = data.service ?? data.name ?? "";
                 popup.setOffset(10).setLngLat(event.lngLat).addTo(map);
             });
@@ -266,7 +266,7 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
     }, [source, services, palette]);
 
     return (
-        <Paper ref={container} role="region" aria-label="Map" sx={{ width: "100%", aspectRatio: "16 / 9", minHeight: 320, "& .maplibregl-popup-content": { padding: "5px" } }}>
+        <Paper ref={container} role="region" aria-label="Map" sx={{ "& .maplibregl-user-location-dot::before": { content: "none" }, width: "100%", aspectRatio: "16 / 9", minHeight: 320, "& .maplibregl-popup-content": { padding: "5px" } }}>
             {!stop.coordinates && <Typography sx={{ p: 2 }}>Map Unavailable</Typography>}
         </Paper>
     );
@@ -277,7 +277,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
     onRefresh: (arrival: Pick<BusArrivalType, "BusStopCode" | "Services">) => void;
 }) {
     const { code } = stop;
-    const arrivalRef = useRef<HTMLTableElement>(null);
+    const arrivalRef = useRef<HTMLDivElement>(null);
     const { palette } = useTheme();
     const [selection, setWeekly] = useState<boolean>();
     const available = services?.some(service => [service.NextBus, service.NextBus2, service.NextBus3]
@@ -313,9 +313,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
 
     useEffect(() => {
         if (!services || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        arrivalRef.current?.querySelectorAll("th, td, a, .MuiChip-root, [role='status']").forEach(element => {
-            element.animate([{ color: palette.secondary.light, offset: 0 }], 1000);
-        });
+        arrivalRef.current?.animate([{ borderColor: palette.secondary.light, offset: 0 }], 1000);
     }, [services, palette.secondary.light]);
 
     const day = new Date(time + (8 - 3) * 3_600_000);
@@ -328,17 +326,24 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
         .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })) : [];
 
     return (
-        <Paper component="section" aria-label="Bus schedules" sx={{ maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}>
-            <ToggleButtonGroup aria-label="Bus schedules" value={weekly} size="small" exclusive
-                sx={{ alignSelf: "center", my: 1, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
-                    "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
-                    "&& .Mui-selected": { bgcolor: "primary.main" } }}
-                onChange={(_, value) => { if (value !== null) setWeekly(value); }}>
-                <ToggleButton value={false}>Next Bus</ToggleButton>
-                <ToggleButton value={true}>First / Last Bus</ToggleButton>
-            </ToggleButtonGroup>
-            <Box key={String(weekly)} tabIndex={0} sx={{ px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
-                "&:focus-visible": { outlineColor: "primary.main" } }}>
+        <Paper ref={arrivalRef} component="section" aria-label="Bus schedules" sx={{ border: 1, borderColor: "transparent", maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
+                <ToggleButtonGroup aria-label="Bus schedules" value={weekly} size="small" exclusive
+                    sx={{
+                        border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                        "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
+                        "&& .Mui-selected": { bgcolor: "primary.main" }
+                    }}
+                    onChange={(_, value) => { if (value !== null) setWeekly(value); }}>
+                    <ToggleButton value={false}>Next</ToggleButton>
+                    <ToggleButton value={true}>First / Last</ToggleButton>
+                </ToggleButtonGroup>
+                <Typography>Bus</Typography>
+            </Stack>
+            <Box key={String(weekly)} tabIndex={0} sx={{
+                px: 1, overflow: "auto", outline: "2px solid transparent", outlineOffset: -2,
+                "&:focus-visible": { outlineColor: "primary.main" }
+            }}>
                 {weekly ? !schedules.length ? <Typography role="status" sx={{ py: 1 }}>Schedule Unavailable</Typography> : (
                     <Table size="small" aria-label="First and last bus timings" sx={{ "& .MuiTableCell-root": { textAlign: "center", px: 1 } }}>
                         <TableHead>
@@ -356,7 +361,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
                             {schedules.map(([service, rows]) => rows.map((row, index) => (
                                 <TableRow key={`${service}-${index}`}>
                                     <TableCell component="th" scope="row">
-                                        <Link component={RouterLink} to={`/bus/${service}`} variant="h6" underline="hover">{service}</Link>
+                                        <Link component={RouterLink} to={`/bus/${service}?stop=${code}&visit=${stop.schedules![service].indexOf(row) + 1}`} variant="h6" underline="hover">{service}</Link>
                                         {row.label && <Typography component="div" variant="caption">{row.label}</Typography>}
                                     </TableCell>
                                     <TableCell><Box>First</Box><Box>Last</Box></TableCell>
@@ -373,7 +378,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
                         </TableBody>
                     </Table>
                 ) : !services ? null : !available ? <Typography role="status" sx={{ py: 1 }}>Next Bus Unavailable</Typography> : (
-                    <Table ref={arrivalRef} size="small" aria-label="Bus arrivals" sx={{ "& .MuiTableCell-root": { textAlign: "center", verticalAlign: "middle" } }}>
+                    <Table size="small" aria-label="Bus arrivals" sx={{ "& .MuiTableCell-root": { textAlign: "center", verticalAlign: "middle" } }}>
                         <TableHead>
                             <TableRow>
                                 <TableCell>Service</TableCell>
@@ -386,10 +391,10 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
                                 const arrivals = [service.NextBus, service.NextBus2, service.NextBus3]
                                     .filter(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival)))
                                     .map(bus => {
-                                        const visits = rows.filter(row => row.origin === bus.OriginCode && row.destination === bus.DestinationCode);
-                                        const schedule = rows.length === 1 ? rows[0] : visits.length === 1 ? visits[0]
-                                            : visits.slice(0, -1).some(row => row.hidden) ? undefined : visits[Number(bus.VisitNumber) - 1];
-                                        return { bus, schedule };
+                                        const visits = [...rows.entries()].filter(([, row]) => row.origin === bus.OriginCode && row.destination === bus.DestinationCode);
+                                        const match = rows.length === 1 ? [0, rows[0]] as const : visits.length === 1 ? visits[0]
+                                            : visits.slice(0, -1).some(([, row]) => row.hidden) ? undefined : visits[Number(bus.VisitNumber) - 1];
+                                        return { bus, schedule: match?.[1], visit: (match?.[0] ?? 0) + 1 };
                                     });
                                 if (!arrivals.length || arrivals.some(item => !item.schedule?.label))
                                     return [{ service, label: undefined, arrivals }];
@@ -400,7 +405,9 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
                             }).map(({ service, label, arrivals }) => (
                                 <TableRow key={`${service.ServiceNo}-${label ?? ""}`}>
                                     <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
-                                        <Link component={RouterLink} to={`/bus/${service.ServiceNo}`} variant="h6" underline="hover">{service.ServiceNo}</Link>
+                                        <Link component={RouterLink} variant="h6" underline="hover" to={`/bus/${service.ServiceNo}?stop=${code}&visit=${arrivals[0]?.visit ?? 1}`}>
+                                            {service.ServiceNo}
+                                        </Link>
                                         {label && <Typography component="div" variant="caption">{label}</Typography>}
                                     </TableCell>
                                     {arrivals.map(({ bus, schedule }, i) => {
@@ -452,7 +459,7 @@ function NextBus({ stop, now, services, onRefresh }: Pick<Route.ComponentProps["
     );
 }
 
-function RoadTable({ roads }: Pick<Route.ComponentProps["loaderData"], "roads">) {
+function RoadTable({ roads, stop }: Pick<Route.ComponentProps["loaderData"], "roads" | "stop">) {
     return (
         <Stack component="section">
             <Table size="small" aria-label="Index To Roads">
@@ -466,7 +473,7 @@ function RoadTable({ roads }: Pick<Route.ComponentProps["loaderData"], "roads">)
                                 {row.services.map(group => (
                                     <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
                                         {group.map((service, i) => (
-                                            <Link key={service} component={RouterLink} to={`/bus/${service}`}
+                                            <Link key={service} component={RouterLink} to={`/bus/${service}?stop=${stop.code}&visit=${(stop.schedules?.[service]?.findIndex(row => !row.hidden) ?? -1) + 1}`}
                                                 underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
                                         ))}
                                     </Typography>
@@ -480,7 +487,7 @@ function RoadTable({ roads }: Pick<Route.ComponentProps["loaderData"], "roads">)
     );
 }
 
-function StationTable({ stations }: Pick<Route.ComponentProps["loaderData"], "stations">) {
+function StationTable({ stations, stop }: Pick<Route.ComponentProps["loaderData"], "stations" | "stop">) {
     return (
         <Stack component="section">
             <Table size="small" aria-label="Index To Stations">
@@ -493,16 +500,7 @@ function StationTable({ stations }: Pick<Route.ComponentProps["loaderData"], "st
                                 <Link component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`} underline="hover"
                                     sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em", whiteSpace: "nowrap" }}>
                                     <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
-                                        {row.code.split(/\s+/).map(code => {
-                                            const prefix = code.slice(0, 2);
-                                            return <Chip key={code} component="span" size="small" label={code} sx={{
-                                                width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                                fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                                "& > .MuiChip-label": { px: "0.25em" },
-                                                bgcolor: lineMap[prefix].light,
-                                                color: ["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"
-                                            }} />;
-                                        })}
+                                        {row.code.split(/\s+/).map(code => <StationCode key={code} code={code} />)}
                                     </Stack>
                                     {row.name}
                                 </Link>
@@ -511,7 +509,7 @@ function StationTable({ stations }: Pick<Route.ComponentProps["loaderData"], "st
                                 {row.services.map(group => (
                                     <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
                                         {group.map((service, i) => (
-                                            <Link key={service} component={RouterLink} to={`/bus/${service}`}
+                                            <Link key={service} component={RouterLink} to={`/bus/${service}?stop=${stop.code}&visit=${(stop.schedules?.[service]?.findIndex(row => !row.hidden) ?? -1) + 1}`}
                                                 underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
                                         ))}
                                     </Typography>
@@ -539,25 +537,16 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
             <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
                 <Typography component="h1" variant="h3">{stop.name}</Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    <Chip label={stop.code} sx={{
-                        width: "4em", flexShrink: 0, borderRadius: 1, fontSize: "1rem", fontWeight: 700,
-                        "& > .MuiChip-label": { px: "0.25em" }, bgcolor: "#A1D242", color: "#222"
-                    }} />
+                    <BusStopCode code={stop.code} large />
                     {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
                     {nearby.flatMap(row => row.exits.map(exit => (
                         <Chip key={row.code + exit} clickable component={RouterLink} to={`/station/${row.name.toLowerCase().replaceAll(" ", "-")}`}
                             label={<>
                                 {row.code.split(/\s+/).map((text, index) => (
-                                    <Chip key={index} component="span" size="small" label={text} sx={{
-                                        mr: 0.5, width: "3.5em", height: "1.5em", flexShrink: 0, borderRadius: 1,
-                                        fontSize: "0.9em", fontWeight: 700, verticalAlign: "middle",
-                                        position: "relative", top: "-0.1em", "& > .MuiChip-label": { px: "0.25em" },
-                                        bgcolor: lineMap[text.slice(0, 2)]?.light,
-                                        color: ["CC", "CR", "CP"].includes(text.slice(0, 2)) ? "#222" : "#FFF"
-                                    }} />
-                                ))}{" "}
+                                    <StationCode key={index} code={text} />
+                                ))}
                                 {row.name} Exit {exit}
-                            </>} sx={{ borderRadius: 1, fontSize: "1rem", height: "auto", minHeight: 32, "& .MuiChip-label": { whiteSpace: "normal" } }} />
+                            </>} sx={{ borderRadius: 1, fontSize: "1rem", height: "auto", minHeight: 32, "& > .MuiChip-label": { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" } }} />
                     )))}
                 </Stack>
             </Box>
@@ -566,18 +555,25 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                     <StopMap stop={stop} network={network} services={services} />
                     <NextBus key={stop.code} stop={stop} now={now} services={services} onRefresh={setLive} />
                 </Stack>
-                <Paper sx={{ flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
-                    display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                    <ToggleButtonGroup aria-label="Bus connection indexes" value={showRoads} size="small" exclusive
-                        sx={{ alignSelf: "center", maxWidth: "100%", my: 1, border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
-                            "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
-                            "&& .Mui-selected": { bgcolor: "primary.main" } }}
-                        onChange={(_, value) => { if (value !== null) setShowRoads(value); }}>
-                        <ToggleButton value={false}>Index To Stations</ToggleButton>
-                        <ToggleButton value={true}>Index To Roads</ToggleButton>
-                    </ToggleButtonGroup>
+                <Paper sx={{
+                    flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
+                    display: "flex", flexDirection: "column", overflow: "hidden"
+                }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
+                        <Typography>Index to</Typography>
+                        <ToggleButtonGroup aria-label="Bus connection indexes" value={showRoads} size="small" exclusive
+                            sx={{
+                                border: 1, borderColor: "divider", borderRadius: 6, p: 0.5,
+                                "&& .MuiToggleButton-root": { border: 0, borderRadius: 5, py: 0.25, px: 1 },
+                                "&& .Mui-selected": { bgcolor: "primary.main" }
+                            }}
+                            onChange={(_, value) => { if (value !== null) setShowRoads(value); }}>
+                            <ToggleButton value={false}>Stations</ToggleButton>
+                            <ToggleButton value={true}>Roads</ToggleButton>
+                        </ToggleButtonGroup>
+                    </Stack>
                     <Box key={String(showRoads)} tabIndex={0} sx={{ px: 1, overflow: "auto" }}>
-                        {showRoads ? <RoadTable roads={roads} /> : <StationTable stations={stations} />}
+                        {showRoads ? <RoadTable roads={roads} stop={stop} /> : <StationTable stations={stations} stop={stop} />}
                     </Box>
                 </Paper>
             </Stack>

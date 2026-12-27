@@ -60,16 +60,19 @@ export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
                     <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                         Bus<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                     </Typography>
-                    <ToggleButtonGroup aria-label="Group bus services by" value={view} size="small" exclusive
-                        sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5, flexWrap: "wrap", justifyContent: "center" }}
-                        onChange={(_, view) => { if (view) setSearchParams({ view }); }}>
-                        {["type", "package"].map(value => (
-                            <ToggleButton key={value} value={value} style={{
-                                border: 0, borderRadius: 20,
-                                backgroundColor: value === view ? palette.primary.main : undefined
-                            }}>{value === "type" ? "By Type / Number" : "By Package / Operator"}</ToggleButton>
-                        ))}
-                    </ToggleButtonGroup>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
+                        <Typography>By</Typography>
+                        <ToggleButtonGroup aria-label="Group bus services by" value={view} size="small" exclusive
+                            sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5, flexWrap: "wrap", justifyContent: "center" }}
+                            onChange={(_, view) => { if (view) setSearchParams({ view }); }}>
+                            {["type", "package"].map(value => (
+                                <ToggleButton key={value} value={value} style={{
+                                    border: 0, borderRadius: 20,
+                                    backgroundColor: value === view ? palette.primary.main : undefined
+                                }}>{value === "type" ? "Type / Number" : "Package / Operator"}</ToggleButton>
+                            ))}
+                        </ToggleButtonGroup>
+                    </Stack>
                 </Stack>
                 <Typography color="text.secondary" sx={{ mt: 1 }}>Explore bus services by type or package.</Typography>
             </Box>
@@ -109,9 +112,8 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
             bounds: [[103.600, 1.235], [104.045, 1.475]],
             fitBoundsOptions: { padding: 20 },
-            attributionControl: false
+            attributionControl: { compact: true }
         });
-        map.addControl(new maplibre.AttributionControl({ compact: true }));
         map.addControl(new maplibre.ScaleControl(), "top-right");
         map.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
@@ -120,6 +122,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
         const content = document.createElement("div");
         content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
         map.once("load", () => {
+            map.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
             map.addSource("stops", { type: "geojson", data: stops, generateId: true });
             map.addLayer({
                 id: "stops", type: "circle", source: "stops",
@@ -146,7 +149,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 hoveredStop = stop.id;
                 map.setFeatureState({ source: "stops", id: hoveredStop }, { hover: true });
                 const stopCode = document.createElement("strong");
-                stopCode.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:4em;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
+                stopCode.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222`;
                 stopCode.textContent = stop.properties.code;
                 content.replaceChildren(stopCode, stop.properties.name);
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
@@ -183,6 +186,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
             role="region"
             aria-label="Map"
             sx={{
+                "& .maplibregl-user-location-dot::before": { content: "none" },
                 minWidth: 0, width: "100%", aspectRatio: "16 / 9", "& .maplibregl-popup-content": { padding: "5px" }
             }}
         />

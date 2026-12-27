@@ -92,9 +92,7 @@ export type BusGeoJsonType = FeatureCollection<Point, {
     services: string[];
 }>;
 
-type StationDestination = { code: string; name: string; services: string[] };
-
-export type StopIndex = {
+export type StopIndexType = {
     schedules?: Record<string, (Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`> & { origin?: string; destination?: string; label?: string; hidden?: boolean })[]>;
     code: string;
     name: string;
@@ -104,17 +102,17 @@ export type StopIndex = {
     nearby: { code: string; name: string; exits: string[]; points: { code: string; coordinates: Position }[] }[];
     routes: { service: string; direction: number; distance: number; origin: Position; endpoint?: "start" | "end" }[];
     roads: { name: string; services: string[] }[];
-    stations: StationDestination[];
+    stations: { code: string; name: string; services: string[]; points?: StopIndexType["nearby"][number]["points"] }[];
 };
 
-export type StationIndex = {
+export type StationIndexType = {
     exits: { code: string; coordinates: Position }[];
     codes: string[];
     name: string;
     coordinates?: Position;
     lines: string[];
     stops: { code: string; name: string; coordinates: Position; exits: string[]; services: string[] }[];
-    stations: StationDestination[];
+    stations: { code: string; name: string; services: string[] }[];
 };
 
 // Train line & station
