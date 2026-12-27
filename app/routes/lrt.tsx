@@ -272,6 +272,7 @@ function RailMap({ network, line, trips, tracks }: Route.ComponentProps["loaderD
             map.addLayer({
                 id: "trains", type: "symbol", source: "trains",
                 layout: {
+                    "icon-allow-overlap": true, "icon-ignore-placement": true,
                     "icon-image": "train-{lineCode}",
                     "icon-rotate": ["get", "bearing"],
                     "icon-rotation-alignment": "map",

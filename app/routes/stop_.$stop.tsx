@@ -177,6 +177,8 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
             }
             map.addLayer({
                 id: "buses", type: "symbol", source: "buses", layout: {
+                    "icon-allow-overlap": true, "icon-ignore-placement": true,
+                    "text-allow-overlap": true, "text-ignore-placement": true,
                     "icon-image": "bus-{color}", "text-field": ["get", "service"],
                     "text-size": ["step", ["length", ["get", "service"]], 7, 3, 6, 4, 4.5]
                 },
@@ -207,6 +209,7 @@ function StopMap({ stop, network, services }: Pick<Route.ComponentProps["loaderD
                 map.addLayer({
                     id, type: "symbol", source: id,
                     layout: {
+                        "icon-allow-overlap": true, "icon-ignore-placement": true,
                         "icon-image": `${key}-{${key}}`,
                         "icon-offset": key === "station" ? ["array", "number", 2, ["get", "offset"]] : [0, 0]
                     }

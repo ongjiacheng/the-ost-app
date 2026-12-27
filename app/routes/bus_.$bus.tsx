@@ -263,7 +263,11 @@ function BusMap({ map: collection, route, service, timecodes, handlePlay, status
         }
         map.addLayer({
             id: "buses", type: "symbol", source: "buses",
-            layout: { "icon-image": "bus-{color}", "text-field": ["get", "type"], "text-size": 7 },
+            layout: {
+                "icon-allow-overlap": true, "icon-ignore-placement": true,
+                "text-allow-overlap": true, "text-ignore-placement": true,
+                "icon-image": "bus-{color}", "text-field": ["get", "type"], "text-size": 7
+            },
             paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
         });
         highlight(map);

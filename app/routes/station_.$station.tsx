@@ -285,7 +285,11 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
             });
             map.addLayer({
                 id: "exits", type: "symbol", source: "exits",
-                layout: { "icon-image": "exit", "text-field": ["get", "exit"], "text-size": 10 },
+                layout: {
+                    "icon-allow-overlap": true, "icon-ignore-placement": true,
+                    "text-allow-overlap": true, "text-ignore-placement": true,
+                    "icon-image": "exit", "text-field": ["get", "exit"], "text-size": 10
+                },
                 paint: { "text-color": "#222" }
             });
             context.font = "700 20px Inter, sans-serif";
@@ -313,6 +317,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
                 map.addLayer({
                     id, type: "symbol", source: id,
                     layout: {
+                        "icon-allow-overlap": true, "icon-ignore-placement": true,
                         "icon-image": `${key}-{${key}}`,
                         "icon-offset": key === "station" ? ["array", "number", 2, ["get", "offset"]] : [0, 0]
                     }
@@ -343,7 +348,10 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
             } });
             map.addLayer({
                 id: "platforms", type: "symbol", source: "platforms",
-                layout: { "icon-image": "platform-{index}" }
+                layout: {
+                    "icon-allow-overlap": true, "icon-ignore-placement": true,
+                    "icon-image": "platform-{index}"
+                }
             });
 
             map.addSource("trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -364,6 +372,7 @@ function StationMap({ station, network, tracks, trips }: Pick<Route.ComponentPro
             }
             map.addLayer({
                 id: "trains", type: "symbol", source: "trains", layout: {
+                    "icon-allow-overlap": true, "icon-ignore-placement": true,
                     "icon-image": "train-{lineCode}", "icon-rotate": ["get", "bearing"],
                     "icon-rotation-alignment": "map", "icon-pitch-alignment": "viewport"
                 }
