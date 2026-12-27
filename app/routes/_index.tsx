@@ -77,7 +77,7 @@ export default function Home() {
                 <Box component="section" sx={{ flex: 1, minWidth: 0 }}>
                     <Typography component="h2" variant="h6" sx={{ py: 0, mb: 1.5 }}>About This Website</Typography>
                     <Stack spacing={2} sx={{ color: "text.secondary", "& p": { lineHeight: 1.85 } }}>
-                        <Typography>Since May 2025, we have been working on this website to encapsulate the works of One Stop Transport on YouTube, and to serve as a unique travel guide that integrates maps with videos.</Typography>
+                        <Typography>Since mid-2026, we have been working on this website to encapsulate the works of One Stop Transport on YouTube, and to serve as a unique travel guide that integrates maps with videos.</Typography>
                         <Typography>This is made possible through the use of OpenStreetMap open-source geospatial mapping, optical character recognition of our YouTube videos, and metadata extraction from our Final Cut Pro libraries.</Typography>
                         <Typography>We have also integrated bus route, bus arrival, train schedule, and train crowd information from LTA Datamall. Soon, we will feature more videos, add a blog, and integrate a passenger volume visualiser.</Typography>
                     </Stack>
