@@ -19,9 +19,6 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 
-import SubwayIcon from "@mui/icons-material/Subway";
-import TramIcon from "@mui/icons-material/Tram";
-
 import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
@@ -38,7 +35,7 @@ import type { Route } from "./+types/train_.$train";
 maplibre.setWorkerUrl(workerUrl);
 
 export function meta({ params }: Route.MetaArgs) {
-    return [{ title: `${params.train} | One Stop Transport` }];
+    return [{ title: `${stations.find(group => group.stations.some(station => station.code.startsWith(lines[params.train])))?.line ?? params.train} | One Stop Transport` }];
 }
 
 export async function loader({ params }: LoaderFunctionArgs) {
@@ -142,7 +139,6 @@ export async function loader({ params }: LoaderFunctionArgs) {
 export default function Line({ loaderData, params: { train: line } }: Route.ComponentProps) {
     const lrt = line.endsWith("LRT");
     const group = stations.find(group => group.stations.some(station => station.code.startsWith(lines[line])))!;
-    const Icon = lrt ? TramIcon : SubwayIcon;
     return (
         <Container sx={{ pb: 2 }}>
             <Breadcrumbs aria-label="Breadcrumb">
@@ -153,11 +149,10 @@ export default function Line({ loaderData, params: { train: line } }: Route.Comp
             <Box sx={{ py: 2, textAlign: { xs: "center", md: "left" } }}>
                 <Stack direction="row" sx={{ alignItems: "center", justifyContent: { xs: "center", sm: "space-between" }, flexWrap: "wrap", gap: 1 }}>
                     <Typography component="h1" variant="h2" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        {line}<Icon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
+                        {group.line}
                     </Typography>
                     <LineSelector lrt={lrt} line={line} />
                 </Stack>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>{group.line}</Typography>
             </Box>
             <RailMap key={line} {...loaderData} />
             <Box sx={{ mt: 3 }}>
