@@ -687,7 +687,7 @@ function NextTrain({ station, now }: Pick<Route.ComponentProps["loaderData"], "s
                                                         })}>
                                                             <Typography component="div" variant="caption">{status}</Typography>
                                                             <Box sx={{ minWidth: "3.5rem", textAlign: "center" }}>
-                                                                {((seconds - 1) % 4 + 4) % 4 >= 2 && (regular && train.departure === first && "First" || train.departure === last && "Last")
+                                                                {((seconds - 1) % 4 + 4) % 4 >= 2 && (regular && train.departure === last && "Last" || train.departure === first && "First")
                                                                     || (seconds <= 0 ? "Now" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0"))}
                                                             </Box>
                                                         </TableCell>
