@@ -5,6 +5,7 @@ import type { TrainCrowdType } from "../types";
 import type { Route } from "./+types/api.train-crowd";
 
 const live = new Map<string, { until: number; readings: Promise<TrainCrowdType[]> }>();
+let next = 0;
 
 export async function loader({ request }: Route.LoaderArgs) {
     const lines = new URL(request.url).searchParams.getAll("Line");
@@ -15,14 +16,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     const readings = await Promise.all([...new Set(lines.flatMap(line => rail[line].crowd))].map(line => {
         const cached = live.get(line);
         if (cached && cached.until > now) return cached.readings;
-        const readings = fetchDatamall(`https://datamall2.mytransport.sg/ltaodataservice/PCDRealTime?TrainLine=${line}`, {
-            signal: AbortSignal.timeout(6000),
-        })
+        const delay = Math.max(0, next - now);
+        next = now + delay + 250;
+        const readings = new Promise(resolve => setTimeout(resolve, delay))
+            .then(() => fetchDatamall(`https://datamall2.mytransport.sg/ltaodataservice/PCDRealTime?TrainLine=${line}`, {
+                signal: AbortSignal.timeout(6000),
+            }))
             .then(async response => {
-                const data = response.ok && await response.json();
+                if (!response.ok) {
+                    live.delete(line);
+                    return [];
+                }
+                const data = await response.json();
                 return Array.isArray(data?.value) ? data.value as TrainCrowdType[] : [];
             })
-            .catch(() => []);
+            .catch(() => {
+                live.delete(line);
+                return [];
+            });
         live.set(line, { until, readings });
         return readings;
     }));

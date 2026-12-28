@@ -71,3 +71,21 @@ export async function buildBusHyperlapse(bucket: Bucket) {
     await Promise.all([...files].map(([service, data]) =>
         saveJson(bucket, `hyperlapse/${service}.json`, data)));
 }
+
+export async function buildYouTubePlaylists(bucket: Bucket) {
+    await Promise.all(([
+        ["bikethrough", process.env.BIKETHROUGH_PLAYLIST_ID, 3],
+        ["cycling_tours", process.env.CYCLING_TOURS_PLAYLIST_ID, 6],
+        ["walking_tours", process.env.WALKING_TOURS_PLAYLIST_ID, 7],
+    ] as const).map(async ([name, playlist, trim]) => {
+        if (!playlist) throw new Error(`Missing playlist ID for ${name}.`);
+        return saveJson(
+            bucket,
+            `${name}.json`,
+            (await fetchYouTube(playlist)).map(video => ({
+                ...video,
+                title: video.title.split(" ").slice(0, -trim).join(" "),
+            }))
+        );
+    }));
+}

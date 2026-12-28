@@ -1,7 +1,7 @@
 import { Storage } from "@google-cloud/storage";
 
 import { buildBusRoutes } from "../server/pipelines/bus-routes";
-import { buildBusHyperlapse } from "../server/pipelines/hyperlapse";
+import { buildBusHyperlapse, buildYouTubePlaylists } from "../server/pipelines/hyperlapse";
 import { buildMap } from "../server/pipelines/osm-map";
 import { buildSiteIndex } from "../server/pipelines/site-index";
 import { buildTrainSchedules } from "../server/pipelines/train-schedules";
@@ -15,9 +15,9 @@ const handlers: Record<string, (bucket: Bucket) => Promise<string>> = {
         return "Updated sitemap.";
     },
     hyperlapse: async bucket => {
-        await buildBusHyperlapse(bucket);
+        await Promise.all([buildBusHyperlapse(bucket), buildYouTubePlaylists(bucket)]);
         await saveJson(bucket, "hyperlapse/updated.json", new Date().toISOString());
-        return "Updated hyperlapse data.";
+        return "Updated YouTube data.";
     },
     map: async bucket => {
         await buildMap(bucket);
