@@ -39,7 +39,7 @@ export default function Home() {
                 getOptionLabel={option => option[0]}
                 getOptionKey={option => option[1]}
                 renderOption={({ key, ...props }, [label, to]) => {
-                    const Code = /^\/(station|line)\//.test(to) ? StationCode : StopCode;
+                    const Code = /^\/(station|train)\//.test(to) ? StationCode : StopCode;
                     const codes = to.startsWith("/pc/") ? [] : to.startsWith("/station/") ? label.match(/^(?:[A-Z]{2}\d*[A-Z]?\s+)+/)?.[0].trim().split(/\s+/) ?? [] : [label.split(" ")[0]];
                     return <Box component="li" key={key} {...props} sx={{ gap: 0.5 }}>
                         {codes.map(code => <Code key={code} code={code} />)}
