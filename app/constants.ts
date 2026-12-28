@@ -1,7 +1,5 @@
 import type { ThemeColorsType } from "./types";
 
-export const storageUrl = "https://storage.googleapis.com/the-ost-app";
-
 export const holidays = [
     "2026-12-25",
     "2027-01-01", "2027-02-06", "2027-02-07", "2027-02-08", "2027-03-10", "2027-03-26",
@@ -27,81 +25,16 @@ export const typeMap: Record<string, string> = {
     "BD": "Bendy"
 };
 
-export const pcMap: Record<string, ThemeColorsType> = {
-    "Round Island Route": { light: "#E07172", dark: "#CD2E2E" },
-    "Eastern Corridor": { light: "#C060A4", dark: "#860B76" },
-    "Central Corridor": { light: "#4DC3FB", dark: "#0088D5" },
-    "Rail Corridor": { light: "#C5C5C5", dark: "#454545" },
-    "Coast to Coast Central Trail": { light: "#AF8655", dark: "#653F0C" },
-    "Coast to Coast Southern Trail": { light: "#AF8655", dark: "#653F0C" },
-    "Coast to Coast Northern Trail": { light: "#AF8655", dark: "#653F0C" },
-    "Eastern Coastal Loop": { light: "#4EBABB", dark: "#007E7A" },
-    "Central Urban Loop": { light: "#ED4DA0", dark: "#C30068" },
-    "North Eastern Riverine Loop": { light: "#BD76C9", dark: "#8037A1" },
-    "Northern Explorer Loop": { light: "#00B5AC", dark: "#007769" },
-    "Western Adventure Loop": { light: "#6870B6", dark: "#162784" },
-    "Southern Ridges Loop": { light: "#80C27A", dark: "#36892F" },
-    "Bukit Timah - Rochor Green Corridor": { light: "#E96075", dark: "#D60035" }
-};
-
-export const lines: Record<string, string> = {
-    EWL: "EW",
-    NSL: "NS",
-    NEL: "NE",
-    CCL: "CC",
-    DTL: "DT",
-    TEL: "TE",
-    BPLRT: "BP",
-    SKLRT: "ST",
-    PGLRT: "PT"
-};
-
-export const crowdLines: Record<string, string[]> = {
-    EWL: ["EWL", "CGL"],
-    NSL: ["NSL"],
-    NEL: ["NEL"],
-    CCL: ["CCL", "CEL"],
-    DTL: ["DTL"],
-    TEL: ["TEL"],
-    BPLRT: ["BPL"],
-    SKLRT: ["SLRT"],
-    PGLRT: ["PLRT"]
-};
-
-export const stationLines: Record<string, string> = {
-    EW: "EWL",
-    CG: "EWL",
-    NS: "NSL",
-    NE: "NEL",
-    CC: "CCL",
-    DT: "DTL",
-    TE: "TEL",
-    BP: "BPLRT",
-    ST: "SKLRT",
-    SE: "SKLRT",
-    SW: "SKLRT",
-    PT: "PGLRT",
-    PE: "PGLRT",
-    PW: "PGLRT"
-};
-
-export const headsigns = {
-    CCL: ["CC9", "CC10", "CC13", "CC15", "CC17", "CC19", "CC22", "CC29", "CC33", "CC34"],
-    BPLRT: { "Service A": "BP13", "Service B": "BP7" },
-    SKLRT: ["STC", "SE", "SW"],
-    PGLRT: ["PTC", "PE", "PW"]
-};
-
-export const terminus: Record<string, string[]> = {
-    EWL: ["Pasir Ris", "Tuas Link", "Joo Koon", "Tanah Merah", "Changi Airport"],
-    NSL: ["Jurong East", "Marina South Pier"],
-    NEL: ["HarbourFront", "Punggol Coast"],
-    CCL: ["Clockwise", "Anticlockwise", "Dhoby Ghaut", "Stadium", "Prince Edward Road"],
-    DTL: ["Bukit Panjang", "Sungei Bedok"],
-    TEL: ["Woodlands North", "Sungei Bedok"],
-    BPLRT: ["Choa Chu Kang", "Choa Chu Kang Service A", "Choa Chu Kang Service B"],
-    SKLRT: ["Sengkang", "SengKang East Loop (Inner)", "SengKang East Loop (Outer)", "SengKang West Loop (Inner)", "SengKang West Loop (Outer)"],
-    PGLRT: ["Punggol", "Punggol East Loop (Inner)", "Punggol East Loop (Outer)", "Punggol West Loop (Inner)", "Punggol West Loop (Outer)"]
+export const lines: Record<string, { prefixes: string[]; crowd: string[] }> = {
+    EWL: { prefixes: ["EW", "CG"], crowd: ["EWL", "CGL"] },
+    NSL: { prefixes: ["NS"], crowd: ["NSL"] },
+    NEL: { prefixes: ["NE"], crowd: ["NEL"] },
+    CCL: { prefixes: ["CC"], crowd: ["CCL", "CEL"] },
+    DTL: { prefixes: ["DT"], crowd: ["DTL"] },
+    TEL: { prefixes: ["TE"], crowd: ["TEL"] },
+    BPLRT: { prefixes: ["BP"], crowd: ["BPL"] },
+    SKLRT: { prefixes: ["ST", "SE", "SW"], crowd: ["SLRT"] },
+    PGLRT: { prefixes: ["PT", "PE", "PW"], crowd: ["PLRT"] },
 };
 
 export const lineMap: Record<string, ThemeColorsType> = {

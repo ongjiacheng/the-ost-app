@@ -1,7 +1,5 @@
-import "maplibre-gl/dist/maplibre-gl.css";
-
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Link as RouterLink, useLoaderData, useLocation, useNavigate } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
@@ -9,68 +7,71 @@ import Card from "@mui/material/Card";
 import CardMedia from "@mui/material/CardMedia";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
-import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
-import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
-import { useColorScheme, useTheme } from "@mui/material/styles";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-
-import PlayCircleIcon from "@mui/icons-material/PlayCircle";
-
 import * as maplibre from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
-import trainStations from "../assets/stations.json";
-
-import StationCode from "../components/StationCode";
-import { lineMap, pcMap, storageUrl } from "../constants";
+import Toggle from "../components/Toggle";
+import TrackMap from "../components/pc/TrackMap";
+import TrackTable from "../components/pc/TrackTable";
+import { useYouTube } from "../hooks/useYouTube";
+import { fetchJson } from "../server/storage";
 
 import type { FeatureCollection } from "geojson";
-import type { PCTrackType, StatusType } from "../types";
+import type { PCTrackType, StatusType, ThemeColorsType } from "../types";
 import type { Route } from "./+types/pc_.$pcn";
+
+const pcMap: Record<string, ThemeColorsType> = {
+    "Round Island Route": { light: "#E07172", dark: "#CD2E2E" },
+    "Eastern Corridor": { light: "#C060A4", dark: "#860B76" },
+    "Central Corridor": { light: "#4DC3FB", dark: "#0088D5" },
+    "Rail Corridor": { light: "#C5C5C5", dark: "#454545" },
+    "Coast to Coast Central Trail": { light: "#AF8655", dark: "#653F0C" },
+    "Coast to Coast Southern Trail": { light: "#AF8655", dark: "#653F0C" },
+    "Coast to Coast Northern Trail": { light: "#AF8655", dark: "#653F0C" },
+    "Eastern Coastal Loop": { light: "#4EBABB", dark: "#007E7A" },
+    "Central Urban Loop": { light: "#ED4DA0", dark: "#C30068" },
+    "North Eastern Riverine Loop": { light: "#BD76C9", dark: "#8037A1" },
+    "Northern Explorer Loop": { light: "#00B5AC", dark: "#007769" },
+    "Western Adventure Loop": { light: "#6870B6", dark: "#162784" },
+    "Southern Ridges Loop": { light: "#80C27A", dark: "#36892F" },
+    "Bukit Timah - Rochor Green Corridor": { light: "#E96075", dark: "#D60035" },
+};
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
         { title: `${loaderData.track.title.replace(/\bPC\b/g, "Park Connector")} | One Stop Transport` },
-        { name: "description", content: loaderData.description }
+        { name: "description", content: loaderData.description },
     ];
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
-    const response = await fetch(`${storageUrl}/bikethrough/${encodeURIComponent(params.pcn)}.json`);
-    if (!response.ok) {
-        throw new Response(response.status === 404 ? "Park connector not found" : "Failed to fetch park connector", { status: response.status });
-    }
-
-    const track = await response.json() as PCTrackType;
-    const linkedIds = [...new Set([
+    const track = (await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(params.pcn)}.json`, {
+        notFound: "Park connector not found",
+        error: "Failed to fetch park connector",
+    }))!;
+    const ids = [...new Set([
         ...track.labels.map(l => l.link?.id),
-        ...track.direction.map(d => d.next?.id)
+        ...track.direction.map(d => d.next?.id),
     ].filter((id): id is string => Boolean(id)))];
-    const fetched = (await Promise.all(
-        linkedIds.map(async id => {
-            const pc = await fetch(`${storageUrl}/bikethrough/${encodeURIComponent(id)}.json`)
-                .then(r => r.ok ? r.json() as Promise<PCTrackType> : null)
-                .catch(() => null);
+    const [fetched, network] = await Promise.all([
+        Promise.all(ids.map(async id => {
+            const pc = await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(id)}.json`, { optional: true });
             return pc ? [id, pc] as const : null;
-        })
-    )).filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+        })),
+        fetchJson<FeatureCollection>("bikethrough.geojson", { error: "Failed to fetch park connector map" }),
+    ]);
     const linked = Object.fromEntries(
-        fetched.map(([id, pc]) => [id, pc.direction.map(d => ({
-            bound: d.bound,
-            start: d.start.time,
-            end: d.end.time,
-            coordinates: d.tracks.map(p => p.coordinate)
-        }))])
+        fetched.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)).map(([id, pc]) => [
+            id,
+            pc.direction.map(d => ({
+                bound: d.bound,
+                start: d.start.time,
+                end: d.end.time,
+                coordinates: d.tracks.map(p => p.coordinate),
+            })),
+        ])
     );
 
     const list = new Intl.ListFormat("en");
@@ -79,384 +80,104 @@ export async function loader({ params }: Route.LoaderArgs) {
         + (track.routes.names.length ? ` along the ${list.format(track.routes.names)}` : "")
         + (first ? ` connecting ${first.start.pc || first.start.road} and ${first.end.pc || first.end.road}` : "") + ".";
 
-    const network = await fetch(`${storageUrl}/bikethrough.geojson`).then(response => {
-        if (!response.ok) throw new Response("Failed to fetch park connector map", { status: response.status });
-        return response.json() as Promise<FeatureCollection>;
-    });
-    return { track, linked, description, network };
+    return { track, linked, description, network: network! };
 }
 
-maplibre.setWorkerUrl(workerUrl);
+export default function ParkConnector({ loaderData: { track, linked, description, network } }: Route.ComponentProps) {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const state = location.state as { time?: number; autoplay?: boolean; position?: [number, number]; bound?: string } | null;
+    const ended = useRef(false);
+    const [selected, setSelected] = useState<{ key: string; bound: string } | null>(null);
 
-function ParkConnectorMap({ tracks, linked, handlePlay, currentIndex, id }: {
-    id: string,
-    tracks: PCTrackType["direction"][number]["tracks"],
-    linked: { coordinates: [number, number][] }[],
-    handlePlay: (start: number) => void,
-    currentIndex: number
-}) {
-    const { network } = useLoaderData<typeof loader>();
-    const container = useRef<HTMLDivElement>(null);
-    const mapRef = useRef<maplibre.Map | null>(null);
-    const [map, setMap] = useState<maplibre.Map | null>(null);
-    const { palette } = useTheme();
-    const { mode, systemMode } = useColorScheme();
-    const colorMode = mode === "system" ? systemMode : mode;
-    const highlight = useEffectEvent((map: maplibre.Map) => {
-        if (!map.getLayer("current-point")) return;
-        map.setFilter("current-point", ["==", ["id"], currentIndex]);
-    });
+    const bound = track.direction.find(d => {
+        if (selected?.key === location.key) return d.bound === selected.bound;
+        if (state?.bound) return d.bound === state.bound;
+        return state?.time !== undefined && d.start.time <= state.time && state.time <= d.end.time;
+    }) ?? track.direction[0];
 
-    useEffect(() => {
-        if (!colorMode || !tracks.length) return;
-        const bounds = new maplibre.LngLatBounds();
-        tracks.forEach(point => bounds.extend(point.coordinate));
-        const instance = new maplibre.Map({
-            container: container.current!,
-            style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
-            bounds,
-            fitBoundsOptions: { padding: 20 },
-            attributionControl: { compact: true }
-        });
-        mapRef.current = instance;
-        instance.addControl(new maplibre.ScaleControl(), "top-right");
-        instance.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
-        instance.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
-        instance.addControl(new maplibre.FullscreenControl({ container: container.current! }), "top-right");
-        instance.once("load", () => {
-            instance.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
-            if (mapRef.current === instance) setMap(instance);
-        });
-        return () => {
-            mapRef.current = null;
-            instance.remove();
-        };
-    }, [tracks, colorMode]);
+    const time = useMemo(() => {
+        if (selected?.key === location.key) return bound.start.time;
+        if (state?.time !== undefined) return Math.min(Math.max(state.time, bound.start.time), bound.end.time);
+        if (state?.position && bound.tracks.length) {
+            const clicked = new maplibre.LngLat(...state.position);
+            return Math.min(Math.max(bound.tracks.reduce((best, point) =>
+                clicked.distanceTo(new maplibre.LngLat(...point.coordinate)) < clicked.distanceTo(new maplibre.LngLat(...best.coordinate)) ? point : best
+            ).time, bound.start.time), bound.end.time);
+        }
+        return bound.start.time;
+    }, [bound, state, selected, location.key]);
 
-    useEffect(() => {
-        if (!map || mapRef.current !== map || !colorMode) return;
-        const color = palette.primary.main;
-        map.addSource("network", {
-            type: "geojson",
-            data: network
-        });
-        map.addLayer({
-            id: "network", type: "line", source: "network",
-            filter: ["!=", ["get", "id"], id],
-            layout: { "line-cap": "round", "line-join": "round" },
-            paint: { "line-color": color, "line-width": 3, "line-opacity": 0.1 }
-        });
-        map.addSource("linked", {
-            type: "geojson",
-            data: {
-                type: "FeatureCollection",
-                features: linked.map(({ coordinates }) => ({
-                    type: "Feature" as const,
-                    properties: {},
-                    geometry: { type: "LineString" as const, coordinates }
-                }))
-            }
-        });
-        map.addLayer({ id: "linked", type: "line", source: "linked", paint: { "line-color": palette.primary.main, "line-width": 4, "line-opacity": 0.25 } });
-        map.addSource("route", {
-            type: "geojson",
-            data: {
-                type: "Feature",
-                properties: {},
-                geometry: {
-                    type: "LineString",
-                    coordinates: tracks.map(point => point.coordinate)
-                }
-            }
-        });
-        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": palette.primary.main, "line-width": 5 } });
-        const features = tracks.map((point, index) => ({
-            type: "Feature" as const,
-            id: index,
-            properties: { time: point.time },
-            geometry: { type: "Point" as const, coordinates: point.coordinate }
+    const [playback, setPlayback] = useState<{ id: string; bound: string; time: number } | null>(null);
+    const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
+
+    const labels = useMemo(() => {
+        const visible = track.labels
+            .filter(l => bound.start.time <= l.time && l.time <= bound.end.time)
+            .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
+        return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b).map(t => ({
+            time: t,
+            entries: visible.filter(l => l.time === t).sort((a, b) => a.text.localeCompare(b.text)),
         }));
-        map.addSource("points", { type: "geojson", data: { type: "FeatureCollection", features } });
-        map.addLayer({
-            id: "current-point", type: "circle", source: "points", filter: ["==", ["id"], -1],
-            paint: { "circle-color": palette.secondary.main, "circle-radius": 7, "circle-stroke-width": 1, "circle-stroke-color": "#FFFFFF" }
-        });
-        map.addLayer({
-            id: "points", type: "circle", source: "points",
-            paint: {
-                "circle-color": palette.common[colorMode === "dark" ? "white" : "black"],
-                "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9, 6],
-                "circle-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 1, 0]
-            }
-        });
-        highlight(map);
-        return () => {
-            if (mapRef.current !== map) return;
-            ["points", "current-point", "route", "linked", "network"].forEach(id => map.removeLayer(id));
-            ["points", "route", "linked", "network"].forEach(id => map.removeSource(id));
-        };
-    }, [map, tracks, linked, palette, colorMode, id, network]);
+    }, [track.labels, bound]);
 
-    useEffect(() => {
-        if (!map || mapRef.current !== map) return;
-        const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
-        let hoveredPoint: string | number | undefined;
-        const click = (event: maplibre.MapLayerMouseEvent) => {
-            const time = event.features?.[0]?.properties?.time;
-            if (typeof time === "number") handlePlay(time);
-        };
-        const mousemove = (event: maplibre.MapLayerMouseEvent) => {
-            const point = event.features?.[0];
-            if (!point?.properties || point.id === undefined || hoveredPoint === point.id) return;
-            if (hoveredPoint !== undefined) map.setFeatureState({ source: "points", id: hoveredPoint }, { hover: false });
-            hoveredPoint = point.id;
-            map.setFeatureState({ source: "points", id: hoveredPoint }, { hover: true });
-            const time = Number(point.properties.time);
-            const content = document.createElement("div");
-            content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
-            content.textContent = `${Math.floor(time / 60)}:${String(Math.floor(time) % 60).padStart(2, "0")}`;
-            popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
-            map.getCanvas().style.cursor = "pointer";
-        };
-        const mouseleave = () => {
-            if (hoveredPoint !== undefined) map.setFeatureState({ source: "points", id: hoveredPoint }, { hover: false });
-            hoveredPoint = undefined;
-            popup.remove();
-            map.getCanvas().style.cursor = "";
-        };
-        map.on("click", "points", click);
-        map.on("mousemove", "points", mousemove);
-        map.on("mouseleave", "points", mouseleave);
-        return () => {
-            popup.remove();
-            if (mapRef.current !== map) return;
-            map.off("click", "points", click);
-            map.off("mousemove", "points", mousemove);
-            map.off("mouseleave", "points", mouseleave);
-            if (hoveredPoint !== undefined && map.getSource("points")) map.setFeatureState({ source: "points", id: hoveredPoint }, { hover: false });
-            map.getCanvas().style.cursor = "";
-        };
-    }, [map, handlePlay]);
+    const adjacent = useMemo(() => {
+        const set = new Set<(typeof linked)[string][number]>();
+        if (bound.next) {
+            const dir = linked[bound.next.id]?.find(d => d.start <= bound.next!.time && bound.next!.time <= d.end) ?? linked[bound.next.id]?.[0];
+            if (dir) set.add(dir);
+        }
+        labels.forEach(row => row.entries.forEach(entry => {
+            if (!entry.link) return;
+            const dir = linked[entry.link.id]?.find(d => d.start <= entry.link!.time && entry.link!.time <= d.end);
+            if (dir) set.add(dir);
+        }));
+        return [...set];
+    }, [bound, labels, linked]);
 
-    useEffect(() => {
-        if (map && mapRef.current === map) highlight(map);
-    }, [map, currentIndex]);
-
-    return (
-        <Paper ref={container} sx={{ "& .maplibregl-user-location-dot::before": { content: "none" }, flex: { md: 1 }, minWidth: 0, width: "100%", aspectRatio: { xs: "16 / 9", md: "auto" } }} />
+    const statuses: StatusType[] = labels.map((label, i) =>
+        current >= label.time
+            ? i === labels.length - 1 || current < label.time + 4 ? "current" : "previous"
+            : i === 0 || current >= labels[i - 1].time + 4 ? "next" : "later"
     );
-}
 
-function ParkConnectorVideo({ title, videoId, publishedAt, start, autoplay, iframe }: {
-    title: string,
-    videoId: string,
-    publishedAt?: string,
-    start: number,
-    autoplay: boolean,
-    iframe: React.RefObject<HTMLIFrameElement | null>
-}) {
+    useEffect(() => {
+        ended.current = false;
+    }, [track.id, bound.bound]);
+
+    const { iframe, send } = useYouTube((t, post) => {
+        setPlayback({ id: track.id, bound: bound.bound, time: Math.min(Math.max(t, bound.start.time), bound.end.time) });
+        if (t < bound.start.time) {
+            post("seekTo", [bound.start.time, true]);
+        } else if (t >= bound.end.time) {
+            if (t > bound.end.time) post("seekTo", [bound.end.time, true]);
+            post("pauseVideo");
+            if (!ended.current && bound.next) {
+                ended.current = true;
+                navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
+                    preventScrollReset: true,
+                    state: { bound: bound.next.bound, time: bound.next.time, autoplay: true },
+                });
+            }
+        }
+    });
+
+    const play = useCallback((seek: number) => {
+        const target = Math.min(Math.max(seek, bound.start.time), bound.end.time);
+        ended.current = false;
+        setPlayback({ id: track.id, bound: bound.bound, time: target });
+        send("seekTo", [target, true]);
+        send("playVideo");
+    }, [track.id, bound.bound, bound.start.time, bound.end.time, send]);
+
     const params = new URLSearchParams({
         rel: "0",
         playsinline: "1",
         enablejsapi: "1",
         mute: "1",
-        start: String(start),
-        ...(autoplay ? { autoplay: "1" } : {})
+        start: String(time),
+        ...(Boolean(state?.autoplay) && selected?.key !== location.key ? { autoplay: "1" } : {}),
     });
-    return (
-        <Card sx={{ flex: { md: 1 }, minWidth: 0, width: "100%" }}>
-            <CardMedia
-                component="iframe"
-                ref={iframe}
-                title={title}
-                src={`https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params}`}
-                allow="autoplay; encrypted-media"
-                sx={{ aspectRatio: "16 / 9", border: 0 }}
-                allowFullScreen
-            />
-            {publishedAt && (
-                <Box sx={{ bgcolor: "action.selected", color: "text.secondary", textAlign: "center", p: 0.5 }}>
-                    Updated {new Date(publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                </Box>
-            )}
-        </Card>
-    );
-}
-
-function ParkConnectorLabels({ labels, handlePlay, statuses }: {
-    labels: { time: number; entries: PCTrackType["labels"] }[],
-    handlePlay: (start: number) => void,
-    statuses: StatusType[]
-}) {
-    const container = useRef<HTMLDivElement>(null);
-    const activeRow = useRef<HTMLTableRowElement>(null);
-    const activeIndex = statuses.findIndex(status => status === "current" || status === "next");
-
-    useEffect(() => {
-        if (!container.current) return;
-        if (!activeRow.current) {
-            container.current.scrollTop = 0;
-        } else {
-            container.current.scrollTop += activeRow.current.getBoundingClientRect().top - container.current.getBoundingClientRect().top;
-        }
-    }, [activeIndex, labels]);
-
-    return (
-        <TableContainer component={Paper} ref={container} tabIndex={0} role="region" sx={{ maxHeight: "80vh", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
-            <Table>
-                <TableHead>
-                    <TableRow>
-                        <TableCell></TableCell>
-                        <TableCell align="center">Time</TableCell>
-                        <TableCell align="left">Connections</TableCell>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {labels.map((row, index) => (
-                        <TableRow key={row.time} ref={index === activeIndex ? activeRow : undefined} sx={theme => ({
-                            backgroundColor: { current: "secondary.light", next: "primary.light", previous: undefined, later: undefined }[statuses[index] ?? "later"],
-                            ...theme.applyStyles("dark", {
-                                backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[statuses[index] ?? "later"]
-                            })
-                        })}>
-                            <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
-                                <IconButton aria-label="Play video" size="small" onClick={() => handlePlay(row.time)}>
-                                    <PlayCircleIcon />
-                                </IconButton>
-                            </TableCell>
-                            <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>{`${Math.floor(row.time / 60)}:${String(Math.floor(row.time) % 60).padStart(2, "0")}`}</TableCell>
-                            <TableCell align="left">
-                                {row.entries.map(entry => ({ ...entry, station: trainStations.flatMap(line => line.stations).find(station => station.code.split(/\s+/).some(code => entry.text.split(/\W+/).includes(code))) })).map(entry => (
-                                    <Box key={entry.text}>
-                                        {entry.station ? (
-                                            <Link component={RouterLink} to={`/station/${entry.station.english.toLowerCase().replaceAll(" ", "-")}`} underline="hover">
-                                                {entry.text.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) => index % 2 && lineMap[text.slice(0, 2)] ? (
-                                                    <StationCode key={index} code={text} />
-                                                ) : text)}
-                                            </Link>
-                                        ) : entry.link ? (
-                                            <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ time: entry.link.time, autoplay: true }} underline="hover">
-                                                {entry.text}
-                                            </Link>
-                                        ) : entry.text}
-                                    </Box>
-                                ))}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-            <Box aria-hidden="true" sx={{ height: "80vh" }} />
-        </TableContainer>
-    );
-}
-
-export default function ParkConnector({ loaderData: { track, linked, description } }: Route.ComponentProps) {
-    const { palette } = useTheme();
-    const location = useLocation();
-    const navigate = useNavigate();
-    const navState = location.state as { time?: number; autoplay?: boolean; position?: [number, number]; bound?: string } | null;
-    const iframe = useRef<HTMLIFrameElement>(null);
-    const handledEnd = useRef(false);
-    const [selected, setSelected] = useState<{ key: string; bound: string } | null>(null);
-
-    const bound = track.direction.find(d => {
-        if (selected?.key === location.key) return d.bound === selected.bound;
-        else if (navState?.bound) return d.bound === navState.bound;
-        return navState?.time !== undefined && d.start.time <= navState.time && navState.time <= d.end.time;
-    }) ?? track.direction[0];
-    const time = useMemo(() => {
-        if (selected?.key === location.key) return bound.start.time;
-        else if (navState?.time !== undefined) return Math.min(Math.max(navState.time, bound.start.time), bound.end.time);
-        else if (navState?.position && bound.tracks.length) {
-            const clicked = new maplibre.LngLat(...navState.position);
-            return Math.min(Math.max(bound.tracks.reduce((best, point) =>
-                clicked.distanceTo(new maplibre.LngLat(...point.coordinate)) <
-                    clicked.distanceTo(new maplibre.LngLat(...best.coordinate))
-                    ? point
-                    : best
-            ).time, bound.start.time), bound.end.time);
-        }
-        return bound.start.time;
-    }, [bound, navState, selected, location.key]);
-
-    const [playback, setPlayback] = useState<{ id: string; bound: string; time: number } | null>(null);
-    const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
-    const labels = useMemo(() => {
-        const visible = track.labels
-            .filter(l => bound.start.time <= l.time && l.time <= bound.end.time)
-            .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
-        return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b).map(time => ({
-            time,
-            entries: visible.filter(l => l.time === time).sort((a, b) => a.text.localeCompare(b.text))
-        }));
-    }, [track.labels, bound]);
-    const linkedTracks = useMemo(() => {
-        const lines = new Set<(typeof linked)[string][number]>();
-        if (bound.next) {
-            const direction = linked[bound.next.id]?.find(d => d.start <= bound.next!.time && bound.next!.time <= d.end) ?? linked[bound.next.id]?.[0];
-            if (direction) lines.add(direction);
-        }
-        labels.forEach(row => row.entries.forEach(entry => {
-            if (!entry.link) return;
-            const dir = linked[entry.link.id]?.find(d => d.start <= entry.link!.time && entry.link!.time <= d.end);
-            if (dir) lines.add(dir);
-        }));
-        return [...lines];
-    }, [bound, labels, linked]);
-
-    const statuses: StatusType[] = labels.map((label, index) =>
-        current >= label.time
-            ? index === labels.length - 1 || current < label.time + 4 ? "current" : "previous"
-            : index === 0 || current >= labels[index - 1].time + 4 ? "next" : "later"
-    );
-
-    useEffect(() => {
-        handledEnd.current = false;
-    }, [track.id, bound.bound]);
-
-    const handlePlay = useCallback((seek: number) => {
-        const target = iframe.current?.contentWindow;
-        if (!target) return;
-        seek = Math.min(Math.max(seek, bound.start.time), bound.end.time);
-        handledEnd.current = false;
-        setPlayback({ id: track.id, bound: bound.bound, time: seek });
-        const send = (func: string, args: unknown[] = []) =>
-            target.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
-        send("seekTo", [seek, true]);
-        send("playVideo");
-    }, [track.id, bound.bound, bound.start.time, bound.end.time]);
-
-    useEffect(() => {
-        const listen = window.setInterval(() => iframe.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "https://www.youtube.com"), 1000);
-        const onMessage = (event: MessageEvent) => {
-            if (event.origin !== "https://www.youtube.com" || event.source !== iframe.current?.contentWindow || typeof event.data !== "string" || !event.data.trimStart().startsWith("{")) return;
-            const { event: type, info }: { event?: string, info?: { currentTime?: unknown } } = JSON.parse(event.data);
-            const time = info?.currentTime;
-            if (type !== "infoDelivery" || typeof time !== "number" || !Number.isFinite(time)) return;
-            const send = (func: string, args: unknown[] = []) =>
-                iframe.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
-            setPlayback({ id: track.id, bound: bound.bound, time: Math.min(Math.max(time, bound.start.time), bound.end.time) });
-            if (time < bound.start.time) {
-                send("seekTo", [bound.start.time, true]);
-            } else if (time >= bound.end.time) {
-                if (time > bound.end.time) send("seekTo", [bound.end.time, true]);
-                send("pauseVideo");
-                if (!handledEnd.current && bound.next) {
-                    handledEnd.current = true;
-                    navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
-                        preventScrollReset: true,
-                        state: { bound: bound.next.bound, time: bound.next.time, autoplay: true }
-                    });
-                }
-            }
-        };
-        window.addEventListener("message", onMessage);
-        return () => {
-            window.clearInterval(listen);
-            window.removeEventListener("message", onMessage);
-        };
-    }, [track.id, bound, navigate]);
 
     return (
         <Container sx={{ pb: 2, textAlign: { xs: "center", md: "left" } }}>
@@ -471,32 +192,33 @@ export default function ParkConnector({ loaderData: { track, linked, description
                 </Typography>
                 <Stack direction="row" sx={{ width: "100%", order: { md: 1 }, flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
                     {track.routes.names.map(route => (
-                        <Chip key={route} label={route} sx={theme => ({
-                            borderRadius: 1, fontSize: "1rem",
-                            bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
-                            color: theme.palette.common.black,
-                            ...theme.applyStyles("dark", {
-                                bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main,
-                                color: theme.palette.common.white
-                            })
-                        })} />
+                        <Chip
+                            key={route}
+                            label={route}
+                            sx={theme => ({
+                                borderRadius: 1,
+                                fontSize: "1rem",
+                                bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
+                                color: theme.palette.common.black,
+                                ...theme.applyStyles("dark", {
+                                    bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main,
+                                    color: theme.palette.common.white,
+                                }),
+                            })}
+                        />
                     ))}
                 </Stack>
                 {track.direction.length > 1 && (
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: { xs: 1, md: 0 } }}>
-                        <ToggleButtonGroup aria-label="Direction" sx={{ border: 1, borderColor: "divider", borderRadius: 6, p: 0.5 }} value={bound.bound} size="small" exclusive onChange={(_, value) => {
-                            if (value) {
+                        <Toggle
+                            ariaLabel="Direction"
+                            value={bound.bound}
+                            options={track.direction.map(d => ({ value: d.bound, label: d.bound }))}
+                            onChange={value => {
                                 setSelected({ key: location.key, bound: value });
-                                handlePlay(track.direction.find(d => d.bound === value)!.start.time);
-                            }
-                        }}>
-                            {track.direction.map(d => (
-                                <ToggleButton key={d.bound} value={d.bound} style={{
-                                    border: 0, borderRadius: 20,
-                                    backgroundColor: d.bound === bound.bound ? palette.primary.main : undefined
-                                }}>{d.bound}</ToggleButton>
-                            ))}
-                        </ToggleButtonGroup>
+                                play(track.direction.find(d => d.bound === value)!.start.time);
+                            }}
+                        />
                     </Stack>
                 )}
             </Stack>
@@ -505,30 +227,34 @@ export default function ParkConnector({ loaderData: { track, linked, description
             </Typography>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 {bound.tracks.length > 0 && (
-                    <ParkConnectorMap
+                    <TrackMap
                         id={track.id}
+                        network={network}
                         tracks={bound.tracks}
-                        linked={linkedTracks}
-                        handlePlay={handlePlay}
-                        currentIndex={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), 0)}
+                        linked={adjacent}
+                        onPlay={play}
+                        current={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), 0)}
                     />
                 )}
-                <ParkConnectorVideo
-                    key={`${track.id}-${bound.bound}`}
-                    title={track.title}
-                    videoId={track.video_id}
-                    publishedAt={track.published_at}
-                    start={time}
-                    autoplay={Boolean(navState?.autoplay) && selected?.key !== location.key}
-                    iframe={iframe}
-                />
+                <Card key={`${track.id}-${bound.bound}`} sx={{ flex: { md: 1 }, minWidth: 0, width: "100%" }}>
+                    <CardMedia
+                        component="iframe"
+                        ref={iframe}
+                        title={track.title}
+                        src={`https://www.youtube.com/embed/${encodeURIComponent(track.video_id)}?${params}`}
+                        allow="autoplay; encrypted-media"
+                        sx={{ aspectRatio: "16 / 9", border: 0 }}
+                        allowFullScreen
+                    />
+                    {track.published_at && (
+                        <Box sx={{ bgcolor: "action.selected", color: "text.secondary", textAlign: "center", p: 0.5 }}>
+                            Updated {new Date(track.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                        </Box>
+                    )}
+                </Card>
             </Stack>
             <Box sx={{ mt: 1 }}>
-                <ParkConnectorLabels
-                    labels={labels}
-                    handlePlay={handlePlay}
-                    statuses={statuses}
-                />
+                <TrackTable labels={labels} onPlay={play} statuses={statuses} />
             </Box>
         </Container>
     );

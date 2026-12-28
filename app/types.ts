@@ -1,9 +1,7 @@
 import type { FeatureCollection, Point, Position } from "geojson";
 
-// Theme
 export type ThemeColorsType = { light: string; dark: string };
 
-// Bus arrival
 export type BusArrivalType = {
     "odata.metadata": string;
     BusStopCode: string;
@@ -24,7 +22,6 @@ export type BusArrivalType = {
     }>>;
 };
 
-// Bus route & stop
 export type BusDatamallType = {
     stop: {
         BusStopCode: string;
@@ -115,7 +112,6 @@ export type StationIndexType = {
     stations: { code: string; name: string; services: string[] }[];
 };
 
-// Train line & station
 export type TrainStationType = {
     english: string;
     chinese: string;
@@ -143,6 +139,7 @@ export type TrainTimingType = {
     day: number;
     platform: string;
     destination: string;
+    terminating?: boolean;
     first: number;
     last: number;
     trains: { arrival: number; departure: number }[];
@@ -153,6 +150,7 @@ export type TrainScheduleType = {
         platform: string;
         destination: string;
         via?: string;
+        terminating?: boolean;
         WD?: [string, string];
         SAT?: [string, string];
         SUN?: [string, string];
@@ -161,21 +159,11 @@ export type TrainScheduleType = {
     locations: Record<string, Position>;
     exits?: Record<string, { code: string; coordinates: Position }[]>;
     patterns: [destination: string, offsets: TrainTripType["stops"]][];
-    runs: [id: string, service: string, pattern: number, start: number][];
+    runs: [id: string, service: string, pattern: number, start: number, next?: number][];
 };
 
-// Passenger volume
-export type ODVolumeType = {
-    p: string;
-    o: string;
-    d: string;
-    wd: number[];
-    we: number[];
-};
+export type VolumeMapType = Record<string, Record<string, { wd: number[]; we: number[] }>>;
 
-export type VolumeMapType = Record<string, Record<string, Pick<ODVolumeType, "wd" | "we">>>;
-
-// Park connectors
 export type PCTrackType = {
     id: string;
     title: string;
@@ -216,7 +204,6 @@ export type PCTrackType = {
     }[];
 };
 
-// YouTube Video
 export type VideoType = {
     channelTitle: string;
     videoId: string;
@@ -224,13 +211,6 @@ export type VideoType = {
     publishedAt: string;
     title: string;
     description?: string;
-};
-
-export type YouTubeType = {
-    snippet: Pick<VideoType, "position" | "publishedAt" | "title"> & {
-        videoOwnerChannelTitle?: string;
-        resourceId: { videoId: string };
-    };
 };
 
 export type HyperlapseType = VideoType & {
@@ -244,13 +224,3 @@ export type TimecodeType = {
 };
 
 export type StatusType = "previous" | "current" | "next" | "later";
-
-// OpenStreetMap
-export type OpenStreetMapType = {
-    id: number;
-    tags?: Record<string, string>;
-} & (
-    | { type: "node"; lon: number; lat: number }
-    | { type: "way"; nodes: number[] }
-    | { type: "relation"; members: { type: string; ref: number; role?: string }[] }
-);

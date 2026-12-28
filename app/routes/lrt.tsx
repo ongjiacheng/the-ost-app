@@ -1,14 +1,5 @@
-import { Link as RouterLink } from "react-router";
-import Box from "@mui/material/Box";
-import Breadcrumbs from "@mui/material/Breadcrumbs";
-import Container from "@mui/material/Container";
-import Link from "@mui/material/Link";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import TramIcon from "@mui/icons-material/Tram";
-import stations from "../assets/stations.json";
+import Train from "../components/train/Train";
 import type { Route } from "./+types/lrt";
-import { LineSelector, RailMap, RailTable } from "./train_.$train";
 
 export { loader } from "./train_.$train";
 
@@ -17,27 +8,5 @@ export function meta() {
 }
 
 export default function LRT({ loaderData }: Route.ComponentProps) {
-    return (
-        <Container sx={{ pb: 2 }}>
-            <Breadcrumbs aria-label="Breadcrumb">
-                <Link component={RouterLink} to="/" underline="hover">Home</Link>
-                <Typography color="text.primary" aria-current="page">LRT</Typography>
-            </Breadcrumbs>
-            <Box sx={{ textAlign: { xs: "center", md: "left" }, py: 2 }}>
-                <Stack direction="row" sx={{ alignItems: "center", justifyContent: { xs: "center", sm: "space-between" }, flexWrap: "wrap", gap: 1 }}>
-                    <Typography component="h1" variant="h2" sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                        LRT<TramIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
-                    </Typography>
-                    <LineSelector lrt={true} />
-                </Stack>
-            </Box>
-            <RailMap {...loaderData} />
-            {stations.filter(group => group.line.endsWith(" LRT Line")).map(group => (
-                <Stack component="section" key={group.line} sx={{ mt: 3, textAlign: "left" }}>
-                    <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>{group.line}</Typography>
-                    <RailTable table={group.stations} lrt />
-                </Stack>
-            ))}
-        </Container>
-    );
+    return <Train mode="lrt" mapData={loaderData} />;
 }
