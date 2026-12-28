@@ -26,7 +26,7 @@ export default function Home() {
     const [open, setOpen] = useState(false);
     return (
         <Box sx={{ py: 5, textAlign: "center" }}>
-            <Typography variant="h3" sx={{py: 4}}>
+            <Typography variant="h3" sx={{ py: 4 }}>
                 Welcome to One Stop Transport
             </Typography>
             <Autocomplete
@@ -40,7 +40,11 @@ export default function Home() {
                 getOptionKey={option => option[1]}
                 renderOption={({ key, ...props }, [label, to]) => {
                     const Code = /^\/(station|train)\//.test(to) ? StationCode : StopCode;
-                    const codes = to.startsWith("/pc/") ? [] : to.startsWith("/station/") ? label.match(/^(?:[A-Z]{2}\d*[A-Z]?\s+)+/)?.[0].trim().split(/\s+/) ?? [] : [label.split(" ")[0]];
+                    const codes = to.startsWith("/pc/")
+                        ? []
+                        : to.startsWith("/station/")
+                            ? label.match(/^(?:[A-Z]{2}\d*[A-Z]?\s+)+/)?.[0].trim().split(/\s+/) ?? []
+                            : [label.split(" ")[0]];
                     return <Box component="li" key={key} {...props} sx={{ gap: 0.5 }}>
                         {codes.map(code => <Code key={code} code={code} />)}
                         <Box component="span" sx={{ ml: codes.length ? 0.5 : 0 }}>{label.slice(codes.join(" ").length).trim()}</Box>
@@ -61,17 +65,21 @@ export default function Home() {
                         setStatus("error");
                     }
                 }}
-                filterOptions={(options, { inputValue }) => options.filter(([label]) => inputValue.trim().toLowerCase().split(/\s+/).every(word => label.toLowerCase().includes(word))).slice(0, 30)}
+                filterOptions={(options, { inputValue }) => options.filter(([label]) =>
+                    inputValue.trim().toLowerCase().split(/\s+/).every(word =>
+                        label.toLowerCase().split(/\s+/).some(part => part.startsWith(word))
+                    )
+                ).slice(0, 30)}
                 onChange={(_, option) => { if (option) navigate(option[1]); }}
                 renderInput={params => <TextField {...params} label="Search" />}
             />
-            <Typography variant="h5" sx={{py: 2}}>
+            <Typography variant="h5" sx={{ py: 2 }}>
                 Founded in 2015, One Stop Transport is an interest group about all things transportation, comprising of alumni from the School of Science and Technology, Singapore.
             </Typography>
-            <Typography variant="h5" sx={{py: 2}}>
+            <Typography variant="h5" sx={{ py: 2 }}>
                 We are best known for our video works about the walk-cycle-ride travel modes, uploaded on 4 YouTube channels: 3449 Hyperlapses, Alvetor Transport, TheMainTrain, and Transit Evolution.
             </Typography>
-            <Typography variant="h5" sx={{py: 2}}>
+            <Typography variant="h5" sx={{ py: 2 }}>
                 From the well-received bus service route visuals and park connector bikethroughs, to rides in Singapore and abroad, there is truly something for everyone!
             </Typography>
             <Stack direction="row" sx={{ justifyContent: "center", py: 2 }}>
