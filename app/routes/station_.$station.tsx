@@ -16,7 +16,7 @@ import StationStops from "../components/station/StationStops";
 import StationTimings from "../components/station/StationTimings";
 import { groupBusServices } from "../lib/bus";
 import { buildStationNetwork, buildTrainTracks, fillTrainTracks } from "../lib/map";
-import { buildTrainTimings, getTrainLine, getTrainLineByPrefix, trainLines, trainStations } from "../lib/train";
+import { buildTrainTimings, getTrainLine, trainLines, trainStations } from "../lib/train";
 import { fetchJson } from "../server/storage";
 
 import type { Feature, FeatureCollection, Position } from "geojson";
@@ -76,7 +76,10 @@ export default function Station({ loaderData: { station, network, now, stops, st
             >
                 <StationCaplet
                     code={station.codes.join(" ")} large
-                    to={code => { const line = getTrainLineByPrefix(code.slice(0, 2)); return line ? `/train/${line.toLowerCase()}` : undefined; }}
+                    to={code => {
+                        const line = station.lines.find(id => trainLines[id].prefixes.includes(code.slice(0, 2)));
+                        return line ? `/train/${line.toLowerCase()}` : undefined;
+                    }}
                 />
                 {[station.chinese, station.malay, station.tamil].map(
                     name => name && <Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />

@@ -71,10 +71,6 @@ export function getTrainLine(line: string) {
     return prefix ? stations.find(group => group.stations.some(station => station.code.startsWith(prefix))) : undefined;
 }
 
-export function getTrainLineByPrefix(prefix: string): string | undefined {
-    return Object.entries(trainLines).find(([, { prefixes }]) => prefixes.includes(prefix))?.[0];
-}
-
 export function getTrainDestination(
     line: string, index: number, station: string, runs: TrainScheduleType["runs"], patterns: TrainScheduleType["patterns"],
     list?: TrainStationType[], linked = true
