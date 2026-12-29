@@ -1,17 +1,18 @@
 import stations from "../assets/stations.json";
 import { estimateBusDuration } from "../lib/bus";
 import { getActiveServices, getSgtMidnight } from "../lib/time";
-import { trainLines } from "../lib/train";
+import { separateStations, trainLines } from "../lib/train";
 import { fetchJson } from "./storage";
 
 import type { BusRouteType, BusServiceType, BusStopType, TrainScheduleType, VolumeMapType } from "../types";
 
-const WALK = 300;
 const GAP = 300;
-const BETA = 0.001;
-const HEADWAY = 240;
 const FALLBACK = 15;
 const BUSCAP = 100;
+const WAIT = 30;
+const ROLLOVER = 3;
+const XFER = { fast: 120, normal: 240, separate: 360 };
+const FAST = new Set(["EW13", "NS25", "EW14", "NS26", "EW24", "NS1", "EW4", "CG", "CE1", "DT16"]);
 const TRAINCAP: Record<string, number> = {
     EWL: 1800, NSL: 1800, NEL: 1800, TEL: 1200, CCL: 900, DTL: 900, BPLRT: 200, SKLRT: 200, PGLRT: 200,
 };
@@ -93,8 +94,7 @@ function lineCapacity(line: string, schedule: TrainScheduleType) {
 function loadGraph(): Promise<Graph> {
     if (rail) return rail;
     rail = (async () => {
-        const times = new Map<string, number[]>(), headways: Record<string, number> = {};
-        const caps: Record<string, Record<string, [number[], number[]]>> = {};
+        const times = new Map<string, number[]>(), caps: Record<string, Record<string, [number[], number[]]>> = {};
         const nodes: string[] = [], ids = new Map<string, number>();
         const id = (code: string) => ids.get(code) ?? (ids.set(code, nodes.length), nodes.push(code) - 1);
         const raw: { from: string; to: string; cost: number; ride: boolean }[] = [];
@@ -110,10 +110,6 @@ function loadGraph(): Promise<Graph> {
                     (times.get(key) ?? times.set(key, []).get(key)!).push(dt);
                 }
             }
-            const starts = schedule.runs.map(r => r[3]).filter(t => t >= 6 * 3600 && t <= 22 * 3600).sort((a, b) => a - b);
-            const gaps = starts.slice(1).map((t, i) => t - starts[i]).filter(g => g >= 60 && g <= 1200);
-            const med = gaps.length ? median(gaps) : HEADWAY;
-            for (const prefix of trainLines[line].prefixes) headways[prefix] = med;
         }));
         for (const [key, list] of times) {
             const [a, b] = key.split("-");
@@ -135,7 +131,9 @@ function loadGraph(): Promise<Graph> {
                 for (const b of codes) {
                     if (a === b) continue;
                     id(a); id(b);
-                    raw.push({ from: a, to: b, cost: WALK + (headways[b.slice(0, 2)] ?? HEADWAY) / 2, ride: false });
+                    const cost = separateStations.has(a) && separateStations.has(b) ? XFER.separate
+                        : FAST.has(a) && FAST.has(b) ? XFER.fast : XFER.normal;
+                    raw.push({ from: a, to: b, cost, ride: false });
                 }
             }
         }
@@ -249,8 +247,8 @@ function getRoutes(graph: Graph, origin: string, dest: string): Route[] {
     }
     let routes: Route[];
     if (second) {
-        const w2 = Math.exp(-BETA * (second.cost - best)), sum = 1 + w2;
-        routes = [{ edges: first.edges, share: 1 / sum }, { edges: second.edges, share: w2 / sum }];
+        const share = 0.5 * (1 - (second.cost - best) / GAP);
+        routes = share > 0 ? [{ edges: first.edges, share: 1 - share }, { edges: second.edges, share }] : [{ edges: first.edges, share: 1 }];
     } else routes = [{ edges: first.edges, share: 1 }];
     paths.set(key, routes);
     return routes;
@@ -258,21 +256,20 @@ function getRoutes(graph: Graph, origin: string, dest: string): Route[] {
 
 export async function computeTrainSegments(period: string, line: string, all: VolumeMapType) {
     const graph = await loadGraph();
-    const key = `${period}|${line}`;
+    const key = `${period}|${line}`, whole = line === "ALL";
     let segments = segs.get(key);
     if (!segments) {
-        const prefixes = new Set(trainLines[line]?.prefixes ?? []);
+        const prefixes = whole ? null : new Set(trainLines[line]?.prefixes ?? []);
         const raw: Record<string, [number[], number[]]> = {};
         for (const [origin, dests] of Object.entries(all)) {
             for (const [dest, pair] of Object.entries(dests)) {
                 const routes = getRoutes(graph, origin, dest);
                 if (!routes.length) continue;
                 for (const route of routes) {
-                    const edges = route.edges.filter(e => {
+                    const edges = prefixes ? route.edges.filter(e => {
                         const [a, b] = e.split("-");
                         return prefixes.has(a.slice(0, 2)) && prefixes.has(b.slice(0, 2));
-                    });
-                    if (!edges.length) continue;
+                    }) : route.edges;
                     for (const edge of edges) {
                         const acc = raw[edge] ??= [Array(24).fill(0), Array(24).fill(0)];
                         for (const d of [0, 1] as const) {
@@ -289,18 +286,19 @@ export async function computeTrainSegments(period: string, line: string, all: Vo
         if (segs.size >= 60) segs.delete(segs.keys().next().value!);
         segs.set(key, segments);
     }
-    return { segments, capacity: graph.caps[line] ?? {} };
+    const capacity = whole ? Object.assign({}, ...Object.values(graph.caps)) : (graph.caps[line] ?? {});
+    return { segments, capacity };
 }
 
 function parseClock(clock?: string) {
     const value = clock?.replace(":", "") ?? "";
     if (!/^\d{4}$/.test(value)) return null;
     const h = Number(value.slice(0, 2)), m = Number(value.slice(2));
-    return ((h + 24 - 3) % 24) * 60 + m;
+    return ((h + 24 - ROLLOVER) % 24) * 60 + m;
 }
 
 function activeMinutes(stop: BusStopType, hour: number, weekday: boolean): { span: number; both: boolean } | null {
-    const slot = ((hour + 24 - 3) % 24) * 60;
+    const slot = ((hour + 24 - ROLLOVER) % 24) * 60;
     const pairs = weekday
         ? [[stop.WD_FirstBus, stop.WD_LastBus]]
         : [[stop.SAT_FirstBus, stop.SAT_LastBus], [stop.SUN_FirstBus, stop.SUN_LastBus]];
@@ -357,8 +355,7 @@ export async function weightBusVolume(code: string, direction: number, raw: Volu
             candidates.push({ id: `${id}:${service.Direction}`, service, stops });
         }
     }
-    const self = `${code}:${direction}`, decay = 60 * BETA;
-    const weighted: VolumeMapType = {};
+    const self = `${code}:${direction}`, weighted: VolumeMapType = {};
     for (const [origin, dests] of Object.entries(raw)) {
         for (const [dest, pair] of Object.entries(dests)) {
             const matches: { id: string; service: BusServiceType; stop: BusStopType; time: number }[] = [];
@@ -385,17 +382,18 @@ export async function weightBusVolume(code: string, direction: number, raw: Volu
                 for (let i = 1; i < list.length; i++) {
                     const h = list[0] + i - 1, count = list[i];
                     if (!count) continue;
-                    const active = matches.map(m => ({ id: m.id, time: m.time, freq: bandFreq(m.service, m.stop, h, d === 0) }))
-                        .filter(m => m.freq > 0);
-                    if (!active.length) continue;
-                    const min = Math.min(...active.map(m => m.time));
-                    let total = 0, own = 0;
+                    const active = matches
+                        .map(m => ({ id: m.id, time: m.time, freq: bandFreq(m.service, m.stop, h, d === 0) }))
+                        .filter(m => m.freq > 0)
+                        .sort((a, b) => a.time - b.time);
+                    let sum = 0, weighted = 0, own = 0;
                     for (const m of active) {
-                        const w = m.freq * Math.exp(-decay * (m.time - min));
-                        total += w;
-                        if (m.id === self) own = w;
+                        if (sum > 0 && m.time >= (WAIT + weighted) / sum) break;
+                        sum += m.freq;
+                        weighted += m.freq * m.time;
+                        if (m.id === self) own = m.freq;
                     }
-                    if (total > 0 && own > 0) hours[h] = count * own / total;
+                    if (sum > 0 && own > 0) hours[h] = count * own / sum;
                 }
                 out[d] = trimHours(hours);
             }

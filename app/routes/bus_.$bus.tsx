@@ -146,7 +146,7 @@ export default function Bus({
                     service={service} network={map} route={route} timecodes={timecodes} statuses={statuses} onPlay={play}
                     volume={overlay} onSelect={volume.setSelected} onFlow={volume.setFlow}
                 />
-                {hyperlapse && (
+                {hyperlapse && !journey && (
                     <Video id={hyperlapse.videoId} iframe={iframe} title={hyperlapse.title} published={hyperlapse.publishedAt} start={start} />
                 )}
             </Stack>

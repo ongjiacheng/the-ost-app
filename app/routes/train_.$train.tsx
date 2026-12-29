@@ -12,7 +12,7 @@ import TrainVolume from "../components/train/TrainVolume";
 import { useVolumeData } from "../hooks/useVolumeData";
 import { buildTrainNetwork, buildTrainTracks, fillTrainTracks } from "../lib/map";
 import { buildTrainTrips, getTrainLine, trainLines, trainStations } from "../lib/train";
-import { computeTrainVolumes, toTrainNodes } from "../lib/volume";
+import { computeTrainVolumes, getDestTrainStations, toTrainNodes } from "../lib/volume";
 import { fetchJson } from "../server/storage";
 
 import type { FeatureCollection, Position } from "geojson";
@@ -41,10 +41,8 @@ export async function loader({ params }: LoaderFunctionArgs) {
         if (map) {
             const built = buildTrainNetwork(id, map.features, group, trainStations);
             if (line) lines[id] = { type: "FeatureCollection", features: built };
-            if (!line || id === line) {
-                Object.assign(tracks, map.directionalTracks ? map.tracks : buildTrainTracks(map.features, group ?? []));
-                network.features.push(...built);
-            }
+            Object.assign(tracks, map.directionalTracks ? map.tracks : buildTrainTracks(map.features, group ?? []));
+            if (!line || id === line) network.features.push(...built);
         }
         return schedule ? buildTrainTrips(id, schedule, group, now) : [];
     }))).flat();
@@ -58,18 +56,29 @@ export default function TrainLine({ loaderData }: Route.ComponentProps) {
     const dest = pick.line === line ? pick.to : line;
     const origins = useMemo(() => group.stations.map(s => ({ code: s.code.split(" ")[0] })), [group]);
     const dests = useMemo(
-        () => (dest === line ? group.stations : getTrainLine(dest)?.stations ?? []).map(s => ({ code: s.code.split(" ")[0] })),
+        () => (dest === line ? group.stations : getDestTrainStations(line, dest)).map(s => ({ code: s.code.split(" ")[0] })),
         [dest, group, line]
     );
-    const volume = useVolumeData({ active: journey, mode: "train", origins, dests, line });
+    const volume = useVolumeData({ active: journey, mode: "train", origins, dests, line: dest === "ALL" ? "ALL" : line });
     const from = useMemo(() => toTrainNodes(loaderData.lines[line]), [loaderData.lines, line]);
-    const to = useMemo(() => toTrainNodes(loaderData.lines[dest]), [loaderData.lines, dest]);
+    const target = useMemo<FeatureCollection | null>(() => {
+        if (dest === line) return null;
+        if (dest !== "ALL") return loaderData.lines[dest] ?? null;
+        return {
+            type: "FeatureCollection",
+            features: Object.entries(loaderData.lines).filter(([id]) => id !== line).flatMap(([, fc]) => fc.features),
+        };
+    }, [dest, line, loaderData.lines]);
+    const to = useMemo(() => toTrainNodes(
+        dest === "ALL" ? [loaderData.lines[line], ...Object.entries(loaderData.lines).filter(([id]) => id !== line).map(([, fc]) => fc)]
+            : loaderData.lines[dest]
+    ), [dest, line, loaderData.lines]);
     const overlay = useMemo(() => journey && volume.data ? computeTrainVolumes(
         from, to, dest === line, loaderData.tracks, volume.data,
         { weekday: volume.weekday, day: volume.day, hour: volume.hour, days: volume.days },
         typeof volume.selected === "string" ? volume.selected : null, volume.flow,
-        volume.estimated ? volume.segments : undefined,
-        volume.estimated && volume.capacity && !Array.isArray(volume.capacity) ? volume.capacity : undefined
+        volume.estimated && (dest === line || dest === "ALL") ? volume.segments : undefined,
+        volume.estimated && (dest === line || dest === "ALL") && volume.capacity && !Array.isArray(volume.capacity) ? volume.capacity : undefined
     ) : null, [
         dest, from, journey, line, loaderData.tracks, to, volume.capacity, volume.data, volume.day, volume.days,
         volume.estimated, volume.flow, volume.hour, volume.segments, volume.selected, volume.weekday,
@@ -100,7 +109,7 @@ export default function TrainLine({ loaderData }: Route.ComponentProps) {
                 }
             />
             <TrainMap
-                key={line} {...loaderData} volume={overlay} target={dest !== line ? loaderData.lines[dest] : null}
+                key={line} {...loaderData} volume={overlay} target={target}
                 onSelect={volume.setSelected} onFlow={volume.setFlow} lockFlow={lock}
             />
             <Box sx={{ display: "flex", justifyContent: "center", mt: 2 }}>

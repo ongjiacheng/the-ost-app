@@ -1,6 +1,8 @@
+import { getTrainLine, trainLines } from "./train";
+
 import type { FeatureCollection, LineString, Position } from "geojson";
 import type * as maplibre from "maplibre-gl";
-import type { BusStopType, VolumeMapType, VolumeModeType } from "../types";
+import type { BusStopType, TrainStationType, VolumeMapType, VolumeModeType } from "../types";
 
 export type VolumeFilterType = { weekday: boolean; day: boolean; hour: number; days: number };
 
@@ -60,15 +62,34 @@ export type VolumeMapDataType = {
 
 export type TrainNodeInputType = { code: string; codes: string; name: string; coordinates: Position; lineCode: string };
 
-export function toTrainNodes(collection: FeatureCollection | undefined): TrainNodeInputType[] {
-    const list: TrainNodeInputType[] = [], seen = new Set<string>();
-    for (const { geometry, properties } of collection?.features ?? []) {
-        if (geometry.type !== "Point" || !properties?.code || seen.has(properties.code)) continue;
-        seen.add(properties.code);
-        list.push({
-            code: properties.code, codes: properties.stationCodes || properties.code,
-            name: properties.stationName || properties.name, coordinates: geometry.coordinates, lineCode: properties.lineCode,
-        });
+export function getDestTrainStations(line: string, target: string): TrainStationType[] {
+    if (target !== "ALL") return getTrainLine(target)?.stations ?? [];
+    const list: TrainStationType[] = [], seen = new Set<string>();
+    for (const id of [line, ...Object.keys(trainLines).filter(k => k !== line)]) {
+        for (const station of getTrainLine(id)?.stations ?? []) {
+            if (seen.has(station.english)) continue;
+            seen.add(station.english);
+            list.push(station);
+        }
+    }
+    return list;
+}
+
+export function toTrainNodes(input: FeatureCollection | (FeatureCollection | undefined)[] | undefined): TrainNodeInputType[] {
+    const list: TrainNodeInputType[] = [], seen = new Set<string>(), names = new Set<string>();
+    const collections = Array.isArray(input) ? input : [input];
+    for (const collection of collections) {
+        for (const { geometry, properties } of collection?.features ?? []) {
+            if (geometry.type !== "Point" || !properties?.code) continue;
+            const name = properties.stationName || properties.name;
+            if (seen.has(properties.code) || (name && names.has(name))) continue;
+            seen.add(properties.code);
+            if (name) names.add(name);
+            list.push({
+                code: properties.code, codes: properties.stationCodes || properties.code,
+                name, coordinates: geometry.coordinates, lineCode: properties.lineCode,
+            });
+        }
     }
     return list;
 }
@@ -408,12 +429,35 @@ export function computeTrainVolumes(
             if (total) for (const o of origins) if (o.code !== dest.code) nodes.get(o.code)!.share = nodes.get(o.code)!.value / total;
         }
     }
-    const list = [...nodes.values()];
+    const list = [...nodes.values()], percent = Boolean(!focused && routed && capacity);
+    const segments: VolumeSegmentType[] = [];
+    if (!focused && routed) {
+        const seen = new Set<string>();
+        for (const [key, coords] of Object.entries(tracks)) {
+            const [u, v] = key.split("-");
+            if (!u || !v) continue;
+            const a = u < v ? u : v, b = u < v ? v : u, id = `${a}-${b}`;
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const forward = getVolumeCount(routed[`${a}-${b}`]?.[day], filter);
+            const backward = getVolumeCount(routed[`${b}-${a}`]?.[day], filter);
+            const fcap = percent ? getCapacity(capacity![`${a}-${b}`]?.[day], filter) : 0;
+            const bcap = percent ? getCapacity(capacity![`${b}-${a}`]?.[day], filter) : 0;
+            const fpct = fcap > 0 && forward > 0 ? Math.max(1, Math.round(forward / fcap * 100)) : 0;
+            const bpct = bcap > 0 && backward > 0 ? Math.max(1, Math.round(backward / bcap * 100)) : 0;
+            segments.push({
+                from: a, to: b, fromName: omap.get(a)?.name ?? dmap.get(a)?.name ?? a, toName: omap.get(b)?.name ?? dmap.get(b)?.name ?? b,
+                coordinates: (u < v ? coords : coords.toReversed()).map(([x, y]) => [x, y]),
+                forward, backward, value: forward + backward,
+                ...(percent ? { pct: Math.max(fpct, bpct), fpct, bpct } : {}),
+            });
+        }
+    }
     return {
-        mode: "train", day: filter.day, scale: getVolumeScale("train", filter.day, !focused),
+        mode: "train", day: filter.day, scale: getVolumeScale("train", filter.day, !focused), percent,
         selected: focused ? selected : null, selectedNode: focused ? nodes.get(selected!) : undefined,
-        flow: dir, nodes: list, segments: [], arcs,
+        flow: dir, nodes: list, segments, arcs,
         maxNode: Math.max(1, ...list.filter(n => !focused || n.id !== selected).map(n => n.value)),
-        maxSegment: 1, maxArc: Math.max(1, ...arcs.map(a => a.value)),
+        maxSegment: Math.max(1, ...segments.map(s => s.value)), maxArc: Math.max(1, ...arcs.map(a => a.value)),
     };
 }

@@ -48,11 +48,13 @@ export function useMapLibre({
         instance.addControl(new maplibre.FullscreenControl({ container: container.current }), "top-right");
 
         let cleanup: void | (() => void);
+        const observer = new ResizeObserver(() => instance.resize());
+        observer.observe(container.current);
         instance.once("load", () => {
             instance.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
             if (ref.current === instance) { setMap(instance); cleanup = load(instance, mode); }
         });
-        return () => { cleanup?.(); ref.current = null; setMap(null); instance.remove(); };
+        return () => { observer.disconnect(); cleanup?.(); ref.current = null; setMap(null); instance.remove(); };
     }, [mode, disabled, dep]);
 
     return { container, map, ref, mode };

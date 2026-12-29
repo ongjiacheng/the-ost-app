@@ -182,6 +182,13 @@ export default function BusMap({ service, network: collection, route, timecodes,
         );
     }, [map, ref, mode, volume, palette]);
 
+    const active = Boolean(volume);
+    useEffect(() => {
+        if (!map || ref.current !== map || bounds.isEmpty()) return;
+        const frame = requestAnimationFrame(() => { map.resize(); map.fitBounds(bounds, { padding: 50, duration: 300 }); });
+        return () => cancelAnimationFrame(frame);
+    }, [map, ref, bounds, active]);
+
     useEffect(() => {
         if (!volume || volume.selected === null || !onSelect) return;
         const key = (e: KeyboardEvent) => { if (e.key === "Escape") onSelect(null); };
