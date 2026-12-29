@@ -10,21 +10,16 @@ import type { VolumeMapType, VolumeModeType, VolumePeriodsType } from "../../typ
 async function parseVolume(bytes: Uint8Array, zipped: boolean): Promise<VolumeMapType> {
     let data = bytes;
     if (zipped) {
-        const files = unzipSync(bytes);
-        const key = Object.keys(files).find(name => name.toLowerCase().endsWith(".csv"));
+        const files = unzipSync(bytes), key = Object.keys(files).find(name => name.toLowerCase().endsWith(".csv"));
         if (!key) throw new Error("No CSV file found in archive.");
         data = files[key];
     }
     const stream = Readable.from((function* () {
         for (let i = 0; i < data.length; i += 65536) yield Buffer.from(data.subarray(i, i + 65536));
-    })()).pipe(csv({
-        mapHeaders: ({ header }) => header.trim().replace(/^\uFEFF/, ""),
-        mapValues: ({ value }) => value.trim(),
-    }));
+    })()).pipe(csv({ mapHeaders: ({ header }) => header.trim().replace(/^\uFEFF/, ""), mapValues: ({ value }) => value.trim() }));
     const raw: Record<string, Record<string, [number[], number[]]>> = {};
     for await (const row of stream) {
-        const origin = row.ORIGIN_PT_CODE;
-        const dest = row.DESTINATION_PT_CODE;
+        const origin = row.ORIGIN_PT_CODE, dest = row.DESTINATION_PT_CODE;
         if (!origin || !dest) continue;
         ((raw[origin] ??= {})[dest] ??= [Array(24).fill(0), Array(24).fill(0)])[Number(row.DAY_TYPE !== "WEEKDAY")][Number(row.TIME_PER_HOUR)] =
             Number(row.TOTAL_TRIPS);
@@ -46,19 +41,15 @@ async function loadPeriods(bucket: Bucket): Promise<VolumePeriodsType> {
         const [raw] = await bucket.file("pv/periods.json").download();
         const data = JSON.parse(raw.toString()) as Partial<VolumePeriodsType>;
         return { bus: data.bus ?? [], train: data.train ?? [] };
-    } catch {
-        return { bus: [], train: [] };
-    }
+    } catch { return { bus: [], train: [] }; }
 }
 
 async function saveVolumes(bucket: Bucket, items: { mode: VolumeModeType; period: string; od: VolumeMapType }[], emit?: (message: string) => void) {
     const opts = { contentType: "application/json", cacheControl: "public, max-age=86400" };
-    const uploads: [string, VolumeMapType][] = [];
-    const periods = await loadPeriods(bucket);
+    const uploads: [string, VolumeMapType][] = [], periods = await loadPeriods(bucket);
     for (const { mode, period, od } of items) {
-        if (mode === "train") {
-            uploads.push([`pv/train/${period}.json`, od]);
-        } else {
+        if (mode === "train") uploads.push([`pv/train/${period}.json`, od]);
+        else {
             const shards: Record<string, VolumeMapType> = {};
             for (const [origin, dests] of Object.entries(od)) (shards[origin.slice(0, 2)] ??= {})[origin] = dests;
             for (const [prefix, data] of Object.entries(shards)) uploads.push([`pv/bus/${period}/${prefix}.json`, data]);
@@ -84,21 +75,17 @@ export async function uploadVolumes(bucket: Bucket, files: File[], emit?: (messa
         const match = file.name.match(/^origin_destination_(bus|train)_(\d{6})\.csv$/i);
         if (!match) throw new Error("Invalid passenger volume upload.");
         items.push({
-            mode: match[1].toLowerCase() as VolumeModeType,
-            period: match[2],
+            mode: match[1].toLowerCase() as VolumeModeType, period: match[2],
             od: await parseVolume(new Uint8Array(await file.arrayBuffer()), false),
         });
     }
     await saveVolumes(bucket, items, emit);
-    return items.length === 1
-        ? `Uploaded ${items[0].mode} volume for ${items[0].period}.`
-        : `Uploaded ${items.length} passenger volume files.`;
+    return items.length === 1 ? `Uploaded ${items[0].mode} volume for ${items[0].period}.` : `Uploaded ${items.length} passenger volume files.`;
 }
 
 export async function buildVolumes(bucket: Bucket, mode: VolumeModeType, emit?: (message: string) => void): Promise<string> {
     const endpoint = mode === "bus" ? process.env.DATAMALL_PV_BUS_URL! : process.env.DATAMALL_PV_TRAIN_URL!;
-    const existing = new Set((await loadPeriods(bucket))[mode]);
-    const now = new Date(Date.now() + 8 * 3600_000);
+    const existing = new Set((await loadPeriods(bucket))[mode]), now = new Date(Date.now() + 8 * 3600_000);
     const pending = [4, 3, 2, 1].map(offset => {
         const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1));
         return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -110,8 +97,7 @@ export async function buildVolumes(bucket: Bucket, mode: VolumeModeType, emit?: 
         for (const period of pending) {
             const url = new URL(endpoint);
             url.searchParams.set("Date", period);
-            const response = await fetchDatamall(url);
-            const value = response.ok ? (await response.json())?.value?.[0] : undefined;
+            const response = await fetchDatamall(url), value = response.ok ? (await response.json())?.value?.[0] : undefined;
             const link: string | undefined = value?.Link ?? value?.link;
             if (link) {
                 const zip = await fetch(link);

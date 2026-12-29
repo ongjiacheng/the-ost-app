@@ -6,7 +6,7 @@ import SubwayIcon from "@mui/icons-material/Subway";
 import TramIcon from "@mui/icons-material/Tram";
 
 import stations from "../../assets/stations.json";
-import { lines } from "../../constants";
+import { trainLines } from "../../lib/train";
 import TrainMap from "./TrainMap";
 import Header from "../Header";
 import TrainTable from "./TrainTable";
@@ -35,7 +35,7 @@ export default function Train({ mode, mapData }: TrainProps) {
                         value="all"
                         options={[
                             { value: "all", label: "All" },
-                            ...Object.keys(lines).filter(id => id.endsWith("LRT") === lrt).map(id => ({ value: id, label: id })),
+                            ...Object.keys(trainLines).filter(id => id.endsWith("LRT") === lrt).map(id => ({ value: id, label: id })),
                         ]}
                         onChange={id => { if (id !== "all") navigate(`/train/${id.toLowerCase()}`); }}
                     />

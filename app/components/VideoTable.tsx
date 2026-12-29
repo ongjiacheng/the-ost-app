@@ -9,7 +9,7 @@ import Typography from "@mui/material/Typography";
 import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
 
 import StationCaplet from "./StationCaplet";
-import { lineMap } from "../constants";
+import { trainLineMap } from "../lib/train";
 
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { VideoType } from "../types";
@@ -33,7 +33,7 @@ export default function VideoTable({ title, ariaLabel, videos, sx }: VideoTableP
                                     >
                                         <Typography component="span" variant="inherit">
                                             {video.title.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) =>
-                                                index % 2 && lineMap[text.slice(0, 2)]
+                                                index % 2 && trainLineMap[text.slice(0, 2)]
                                                     ? <StationCaplet key={index} code={text} />
                                                     : text
                                             )}

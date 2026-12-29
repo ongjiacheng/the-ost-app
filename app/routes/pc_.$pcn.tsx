@@ -40,7 +40,7 @@ const pcMap: Record<string, ThemeColorsType> = {
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
         { title: `${loaderData.track.title.replace(/\bPC\b/g, "Park Connector")} | One Stop Transport` },
-        { name: "description", content: loaderData.description }
+        { name: "description", content: loaderData.description },
     ];
 }
 
@@ -49,7 +49,7 @@ export async function loader({ params }: Route.LoaderArgs) {
         `bikethrough/${encodeURIComponent(params.pcn)}.json`, { notFound: "Park connector not found", error: "Failed to fetch park connector" }
     ))!;
     const ids = [...new Set(
-        [...track.labels.map(l => l.link?.id), ...track.direction.map(d => d.next?.id)].filter((id): id is string => Boolean(id))
+        [...track.labels.map(label => label.link?.id), ...track.direction.map(dir => dir.next?.id)].filter((id): id is string => Boolean(id))
     )];
     const [fetched, network] = await Promise.all([
         Promise.all(ids.map(async id => {
@@ -60,33 +60,28 @@ export async function loader({ params }: Route.LoaderArgs) {
     ]);
     const linked = Object.fromEntries(
         fetched.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)).map(([id, pc]) => [
-            id,
-            pc.direction.map(d => ({ bound: d.bound, start: d.start.time, end: d.end.time, coordinates: d.tracks.map(p => p.coordinate)})),
+            id, pc.direction.map(dir => ({
+                bound: dir.bound, start: dir.start.time, end: dir.end.time, coordinates: dir.tracks.map(p => p.coordinate),
+            })),
         ])
     );
-
-    const list = new Intl.ListFormat("en");
-    const first = track.direction[0];
+    const list = new Intl.ListFormat("en"), first = track.direction[0];
     const description = `${track.title} is a park connector`
         + (track.routes.names.length ? ` along the ${list.format(track.routes.names)}` : "")
         + (first ? ` connecting ${first.start.pc || first.start.road} and ${first.end.pc || first.end.road}` : "") + ".";
-
     return { track, linked, description, network: network! };
 }
 
 export default function ParkConnector({ loaderData: { track, linked, description, network } }: Route.ComponentProps) {
-    const location = useLocation();
-    const navigate = useNavigate();
+    const location = useLocation(), navigate = useNavigate();
     const state = location.state as { time?: number; autoplay?: boolean; position?: [number, number]; bound?: string } | null;
     const ended = useRef(false);
     const [selected, setSelected] = useState<{ key: string; bound: string } | null>(null);
-
-    const bound = track.direction.find(d => {
-        if (selected?.key === location.key) return d.bound === selected.bound;
-        if (state?.bound) return d.bound === state.bound;
-        return state?.time !== undefined && d.start.time <= state.time && state.time <= d.end.time;
+    const bound = track.direction.find(dir => {
+        if (selected?.key === location.key) return dir.bound === selected.bound;
+        if (state?.bound) return dir.bound === state.bound;
+        return state?.time !== undefined && dir.start.time <= state.time && state.time <= dir.end.time;
     }) ?? track.direction[0];
-
     const time = useMemo(() => {
         if (selected?.key === location.key) return bound.start.time;
         if (state?.time !== undefined) return Math.min(Math.max(state.time, bound.start.time), bound.end.time);
@@ -99,18 +94,15 @@ export default function ParkConnector({ loaderData: { track, linked, description
         }
         return bound.start.time;
     }, [bound, state, selected, location.key]);
-
     const [playback, setPlayback] = useState<{ id: string; bound: string; time: number } | null>(null);
     const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
-
     const labels = useMemo(() => {
         const visible = track.labels
-            .filter(l => bound.start.time <= l.time && l.time <= bound.end.time)
-            .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
-        return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b)
-            .map(t => ({ time: t, entries: visible.filter(l => l.time === t).sort((a, b) => a.text.localeCompare(b.text)) }));
+            .filter(label => bound.start.time <= label.time && label.time <= bound.end.time)
+            .map(label => ({ ...label, text: label.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
+        return [...new Set(visible.map(label => label.time))].sort((a, b) => a - b)
+            .map(t => ({ time: t, entries: visible.filter(label => label.time === t).sort((a, b) => a.text.localeCompare(b.text)) }));
     }, [track.labels, bound]);
-
     const adjacent = useMemo(() => {
         const set = new Set<(typeof linked)[string][number]>();
         if (bound.next) {
@@ -124,31 +116,25 @@ export default function ParkConnector({ loaderData: { track, linked, description
         }));
         return [...set];
     }, [bound, labels, linked]);
-
     const statuses: StatusType[] = labels.map((label, i) =>
-        current >= label.time
-            ? i === labels.length - 1 || current < label.time + 4 ? "current" : "previous"
-            : i === 0 || current >= labels[i - 1].time + 4 ? "next" : "later"
+        current >= label.time ? (i === labels.length - 1 || current < label.time + 4 ? "current" : "previous")
+            : (i === 0 || current >= labels[i - 1].time + 4 ? "next" : "later")
     );
-
     useEffect(() => { ended.current = false; }, [track.id, bound.bound]);
-
     const { iframe, send } = useYouTube((t, post) => {
         setPlayback({ id: track.id, bound: bound.bound, time: Math.min(Math.max(t, bound.start.time), bound.end.time) });
-        if (t < bound.start.time) {
-            post("seekTo", [bound.start.time, true]);
-        } else if (t >= bound.end.time) {
+        if (t < bound.start.time) post("seekTo", [bound.start.time, true]);
+        else if (t >= bound.end.time) {
             if (t > bound.end.time) post("seekTo", [bound.end.time, true]);
             post("pauseVideo");
             if (!ended.current && bound.next) {
                 ended.current = true;
                 navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
-                    preventScrollReset: true, state: { bound: bound.next.bound, time: bound.next.time, autoplay: true }
+                    preventScrollReset: true, state: { bound: bound.next.bound, time: bound.next.time, autoplay: true },
                 });
             }
         }
     });
-
     const play = useCallback((seek: number) => {
         const target = Math.min(Math.max(seek, bound.start.time), bound.end.time);
         ended.current = false;
@@ -161,17 +147,15 @@ export default function ParkConnector({ loaderData: { track, linked, description
         <Container sx={{ pb: 2, textAlign: { xs: "center", md: "left" } }}>
             <Header
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: "Cycle", to: "/cycle" }, { label: track.title }]}
-                title={track.title}
-                variant="h3"
+                title={track.title} variant="h3"
                 action={track.direction.length > 1 && (
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                         <Toggle
-                            ariaLabel="Direction"
-                            value={bound.bound}
-                            options={track.direction.map(d => ({ value: d.bound, label: d.bound }))}
+                            ariaLabel="Direction" value={bound.bound}
+                            options={track.direction.map(dir => ({ value: dir.bound, label: dir.bound }))}
                             onChange={value => {
                                 setSelected({ key: location.key, bound: value });
-                                play(track.direction.find(d => d.bound === value)!.start.time);
+                                play(track.direction.find(dir => dir.bound === value)!.start.time);
                             }}
                         />
                     </Stack>
@@ -179,15 +163,12 @@ export default function ParkConnector({ loaderData: { track, linked, description
             >
                 {track.routes.names.map(route => (
                     <Chip
-                        key={route}
-                        label={route}
+                        key={route} label={route}
                         sx={theme => ({
-                            borderRadius: 1,
-                            fontSize: "1rem",
-                            bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
-                            color: theme.palette.common.black,
+                            borderRadius: 1, fontSize: "1rem",
+                            bgcolor: pcMap[route]?.light ?? theme.palette.primary.main, color: theme.palette.common.black,
                             ...theme.applyStyles("dark", {
-                                bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main, color: theme.palette.common.white
+                                bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main, color: theme.palette.common.white,
                             }),
                         })}
                     />
@@ -202,13 +183,8 @@ export default function ParkConnector({ loaderData: { track, linked, description
                     />
                 )}
                 <Video
-                    key={`${track.id}-${bound.bound}`}
-                    id={track.video_id}
-                    iframe={iframe}
-                    title={track.title}
-                    published={track.published_at}
-                    start={time}
-                    autoplay={Boolean(state?.autoplay && selected?.key !== location.key)}
+                    key={`${track.id}-${bound.bound}`} id={track.video_id} iframe={iframe} title={track.title}
+                    published={track.published_at} start={time} autoplay={Boolean(state?.autoplay && selected?.key !== location.key)}
                 />
             </Stack>
             <Box sx={{ mt: 1 }}><TrackTable labels={labels} onPlay={play} statuses={statuses} /></Box>

@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
+
 import Autocomplete from "@mui/material/Autocomplete";
-import TextField from "@mui/material/TextField";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-
 import FacebookIcon from "@mui/icons-material/Facebook";
 import InstagramIcon from "@mui/icons-material/Instagram";
 import LinkedInIcon from "@mui/icons-material/LinkedIn";
 import YouTubeIcon from "@mui/icons-material/YouTube";
+
 import StationCaplet from "../components/StationCaplet";
 import StopCaplet from "../components/StopCaplet";
 
@@ -24,6 +25,7 @@ export default function Home() {
     const [status, setStatus] = useState("idle");
     const [search, setSearch] = useState("");
     const [open, setOpen] = useState(false);
+
     return (
         <Box sx={{ py: 5, textAlign: "center" }}>
             <Typography variant="h3" sx={{ py: 4 }}>Welcome to One Stop Transport</Typography>
@@ -43,10 +45,12 @@ export default function Home() {
                         : to.startsWith("/station/")
                             ? label.match(/^(?:[A-Z]{2}\d*[A-Z]?\s+)+/)?.[0].trim().split(/\s+/) ?? []
                             : [label.split(" ")[0]];
-                    return <Box component="li" key={key} {...props} sx={{ gap: 0.5 }}>
-                        {codes.map(code => <Code key={code} code={code} />)}
-                        <Box component="span" sx={{ ml: codes.length ? 0.5 : 0 }}>{label.slice(codes.join(" ").length).trim()}</Box>
-                    </Box>;
+                    return (
+                        <Box component="li" key={key} {...props} sx={{ gap: 0.5 }}>
+                            {codes.map(code => <Code key={code} code={code} />)}
+                            <Box component="span" sx={{ ml: codes.length ? 0.5 : 0 }}>{label.slice(codes.join(" ").length).trim()}</Box>
+                        </Box>
+                    );
                 }}
                 loading={status === "loading"}
                 noOptionsText={status === "error" ? "Search unavailable" : "No matches"}
@@ -63,8 +67,8 @@ export default function Home() {
                         setStatus("error");
                     }
                 }}
-                filterOptions={(options, { inputValue }) => options.filter(([label]) =>
-                    inputValue.trim().toLowerCase().split(/\s+/).every(word => label.toLowerCase().split(/\s+/).some(part => part.startsWith(word)))
+                filterOptions={(list, { inputValue: value }) => list.filter(([label]) =>
+                    value.trim().toLowerCase().split(/\s+/).every(word => label.toLowerCase().split(/\s+/).some(part => part.startsWith(word)))
                 ).slice(0, 30)}
                 onChange={(_, option) => { if (option) navigate(option[1]); }}
                 renderInput={params => <TextField {...params} label="Search" />}
@@ -88,5 +92,5 @@ export default function Home() {
                 <IconButton component="a" href="https://www.linkedin.com/company/one-stop-transport-sg"><LinkedInIcon /></IconButton>
             </Stack>
         </Box>
-    )
+    );
 }

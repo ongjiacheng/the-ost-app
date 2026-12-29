@@ -1,10 +1,10 @@
-import { buildRailTracks } from "../../lib/rail";
-import { getLineGroup } from "../../lib/stations";
+import { buildTrainTracks } from "../../lib/map";
+import { getTrainLine } from "../../lib/train";
 import { saveJson, type Bucket } from "../storage";
 
 import type { Feature, LineString, Point } from "geojson";
 
-type OpenStreetMapType = { id: number; tags?: Record<string, string>; } & (
+type OpenStreetMapType = { id: number; tags?: Record<string, string> } & (
     | { type: "node"; lon: number; lat: number }
     | { type: "way"; nodes: number[] }
     | { type: "relation"; members: { type: string; ref: number; role?: string }[] }
@@ -12,14 +12,10 @@ type OpenStreetMapType = { id: number; tags?: Record<string, string>; } & (
 
 export async function* fetchOpenStreetMap(ids: number[]) {
     for (const id of ids) {
-        const url = `https://api.openstreetmap.org/api/0.6/relation/${id}/full.json`;
-        const options = { headers: { "User-Agent": "OneStopTransport/1.0" }};
+        const url = `https://api.openstreetmap.org/api/0.6/relation/${id}/full.json`, options = { headers: { "User-Agent": "OneStopTransport/1.0" } };
         const request = () => fetch(url, options).catch(error => { console.error(`Failed to fetch OSM relation ${id}`, error); throw error; });
         let response = await request();
-        if (response.status === 509) {
-            await new Promise(resolve => setTimeout(resolve, 10000));
-            response = await request();
-        }
+        if (response.status === 509) { await new Promise(resolve => setTimeout(resolve, 10000)); response = await request(); }
         if (!response.ok) throw new Error(`Failed to download OSM relation ${id}: ${response.status}.`);
         const data: { elements: OpenStreetMapType[] } = await response.json();
         const relation = data.elements.find(element => element.type === "relation" && element.id === id);
@@ -39,20 +35,15 @@ export async function buildMap(bucket: Bucket, root: number, emit?: (message: st
             if (relation.tags?.type !== "route_master") return [];
             return relation.members.filter(member => member.type === "relation").map(member => member.ref);
         }));
-
     const files = new Map<string, Feature<LineString | Point>[]>();
     let count = 0;
     emit?.(`Downloading (0/${routes.size})...`);
     for await (const { relation: route, elements } of fetchOpenStreetMap([...routes])) {
         emit?.(`Downloading (${++count}/${routes.size})...`);
-        const id = route.id;
-        if (route.tags?.type !== "route") {
-            console.warn(`Skipping non-route OSM relation ${id} in transport network`);
-            continue;
-        }
+        const { id, tags } = route;
+        if (tags?.type !== "route") { console.warn(`Skipping non-route OSM relation ${id} in transport network`); continue; }
         const nodes = new Map(elements.filter(element => element.type === "node").map(node => [node.id, node]));
         const ways = new Map(elements.filter(element => element.type === "way").map(way => [way.id, way.nodes]));
-        const tags = route.tags;
         if (!tags?.ref) throw new Error(`Missing ref in OSM relation ${id}.`);
         const features = files.get(tags.ref) ?? [];
         for (const member of route.members) {
@@ -62,14 +53,12 @@ export async function buildMap(bucket: Bucket, root: number, emit?: (message: st
                 if (!member.role?.startsWith("stop") && !["station", "halt"].includes(node.tags?.railway ?? "")) continue;
                 if (features.some(feature => feature.geometry.type === "Point" && feature.properties?.node === node.id)) continue;
                 features.push({
-                    type: "Feature",
-                    properties: { node: node.id, name: node.tags?.name, "name:en": node.tags?.["name:en"] },
+                    type: "Feature", properties: { node: node.id, name: node.tags?.name, "name:en": node.tags?.["name:en"] },
                     geometry: { type: "Point", coordinates: [node.lon, node.lat] },
                 });
                 continue;
             }
-            if (member.type !== "way") continue;
-            if (root === 3149676 && member.role?.startsWith("platform")) continue;
+            if (member.type !== "way" || (root === 3149676 && member.role?.startsWith("platform"))) continue;
             const way = ways.get(member.ref);
             if (!way) throw new Error(`Missing OSM way ${member.ref} in relation ${id}.`);
             const coordinates = way.map(ref => {
@@ -78,11 +67,8 @@ export async function buildMap(bucket: Bucket, root: number, emit?: (message: st
                 return [node.lon, node.lat];
             });
             features.push({
-                type: "Feature",
-                properties: root === 3149676
-                    ? { relation: id, name: tags.name, "name:en": tags["name:en"] }
-                    : { direction: tags.direction },
-                geometry: { type: "LineString", coordinates },
+                type: "Feature", geometry: { type: "LineString", coordinates },
+                properties: root === 3149676 ? { relation: id, name: tags.name, "name:en": tags["name:en"] } : { direction: tags.direction },
             });
         }
         files.set(tags.ref, features);
@@ -90,11 +76,9 @@ export async function buildMap(bucket: Bucket, root: number, emit?: (message: st
     let saved = 0;
     emit?.(`Uploading (0/${files.size})...`);
     await Promise.all([...files].map(async ([name, features]) => {
-        const tracks = root === 3149676
-            ? buildRailTracks(features, getLineGroup(name)?.stations ?? [])
-            : undefined;
+        const tracks = root === 3149676 ? buildTrainTracks(features, getTrainLine(name)?.stations ?? []) : undefined;
         for (const feature of features) if (feature.geometry.type === "Point") delete feature.properties?.node;
-        await saveJson(bucket, `map/${name}.geojson`, { type: "FeatureCollection", features, tracks, directionalTracks: tracks ? true : undefined});
+        await saveJson(bucket, `map/${name}.geojson`, { type: "FeatureCollection", features, tracks, directionalTracks: tracks ? true : undefined });
         emit?.(`Uploading (${++saved}/${files.size})...`);
     }));
 }

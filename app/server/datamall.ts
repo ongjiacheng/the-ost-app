@@ -1,7 +1,7 @@
 import "dotenv/config";
 
 export async function fetchDatamall(url: string | URL, init?: RequestInit): Promise<Response> {
-    return fetch(url, { ...init, headers: { AccountKey: process.env.DATAMALL_API_KEY!, accept: "application/json", ...init?.headers}});
+    return fetch(url, { ...init, headers: { AccountKey: process.env.DATAMALL_API_KEY!, accept: "application/json", ...init?.headers } });
 }
 
 export async function fetchDatamallPaginated<T>(endpoint: string): Promise<T[]> {
@@ -13,8 +13,7 @@ export async function fetchDatamallPaginated<T>(endpoint: string): Promise<T[]> 
         if (!response.ok) throw new Error(`Failed to download DataMall ${url.pathname}: ${response.status}.`);
         const data: { value?: T[] } = await response.json();
         if (!Array.isArray(data.value)) throw new Error(`Failed to parse DataMall ${url.pathname}.`);
-        const { value } = data;
-        if (!value.length) return items;
-        items.push(...value);
+        if (!data.value.length) return items;
+        items.push(...data.value);
     }
 }

@@ -15,11 +15,10 @@ import Typography from "@mui/material/Typography";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
-import holidays from "../../assets/holidays.json";
 import groups from "../../assets/stations.json";
-import { crowdMap, lineMap } from "../../constants";
 import { compareNumeric, slugifyStation } from "../../lib/format";
-import { formatSgtTime, getSgtMidnight } from "../../lib/time";
+import { formatClock, formatSgtTime, getDayType, getSgtMidnight } from "../../lib/time";
+import { lightTrainLines, trainCrowdMap, trainLineMap } from "../../lib/train";
 import StationCaplet from "../StationCaplet";
 import Toggle from "../Toggle";
 
@@ -30,14 +29,8 @@ const graph = new Map(groups.flatMap(group => group.stations.flatMap(({ english,
 )));
 for (const prefix of new Set([...graph.keys()].map(code => code.slice(0, 2)))) {
     const path = [...graph.keys()].filter(code => code.startsWith(prefix));
-    if (["SE", "SW", "PE", "PW"].includes(prefix)) {
-        path.unshift(prefix[0] + "TC");
-        path.push(prefix[0] + "TC");
-    }
-    for (let i = 1; i < path.length; i++) {
-        graph.get(path[i - 1])!.next.push(path[i]);
-        graph.get(path[i])!.previous.push(path[i - 1]);
-    }
+    if (["SE", "SW", "PE", "PW"].includes(prefix)) { path.unshift(prefix[0] + "TC"); path.push(prefix[0] + "TC"); }
+    for (let i = 1; i < path.length; i++) { graph.get(path[i - 1])!.next.push(path[i]); graph.get(path[i])!.previous.push(path[i - 1]); }
 }
 for (const [from, to, side] of [["CC34", "CC4", "previous"], ["BP13", "BP6", "next"]] as const) {
     graph.get(from)!.next.push(to);
@@ -57,18 +50,14 @@ export type StationTimingsProps = {
 };
 
 export default function StationTimings({ station, now }: StationTimingsProps) {
-    const [time, setTime] = useState(now);
-    const [selection, setWeekly] = useState<boolean>();
+    const [time, setTime] = useState(now), [selection, setWeekly] = useState<boolean>();
     const [crowd, setCrowd] = useState<Record<string, TrainCrowdType>>({});
-    const midnight = getSgtMidnight(time / 1000) * 1000;
-    const { lines, codes } = station;
-    const refresh = Math.floor(time / 600_000);
+    const midnight = getSgtMidnight(time / 1000) * 1000, { lines, codes } = station, refresh = Math.floor(time / 600_000);
     const schedules = codes.map(code => {
         const timings = station.timings.filter(row => row.code === code);
         const day = timings.find(row => row.day < midnight && row.last + 6000 > time)?.day ?? midnight;
         const entries = timings.filter(row => row.day === day).map(row => ({
-            week: undefined as typeof station.weekly[number] | undefined,
-            ...row,
+            week: undefined as typeof station.weekly[number] | undefined, ...row,
             times: row.trains.filter(train => train.departure + 6000 > time && train.arrival <= time + 3_600_000).slice(0, 3),
         }));
         return { code, day, entries };
@@ -76,18 +65,13 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
     const weekly = selection ?? !schedules.some(({ entries }) => entries.some(row => row.times.length));
 
     useEffect(() => { const timer = setInterval(() => setTime(Date.now()), 1000); return () => clearInterval(timer); }, []);
-
     useEffect(() => {
         if (!lines.length) return;
         const query = new URLSearchParams(lines.map(code => ["Line", code]));
         for (const code of codes) query.append("Station", code);
-        const controller = new AbortController();
-        const { signal } = controller;
+        const controller = new AbortController(), { signal } = controller;
         fetch(`/api/train-crowd?${query}`, { signal })
-            .then(response => {
-                if (!response.ok) throw new Error(`Train crowd request failed: ${response.status}`);
-                return response.json();
-            })
+            .then(response => { if (!response.ok) throw new Error(`Train crowd request failed: ${response.status}`); return response.json(); })
             .then(data => { if (!signal.aborted) setCrowd(data); })
             .catch(() => { if (!signal.aborted) setCrowd({}); });
         return () => controller.abort();
@@ -95,16 +79,13 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
 
     return (
         <Paper
-            component="section"
-            aria-label="Train schedules"
+            component="section" aria-label="Train schedules"
             sx={{ maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}
         >
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
                 <Toggle
-                    ariaLabel="Train schedules"
-                    value={weekly}
+                    ariaLabel="Train schedules" value={weekly} onChange={setWeekly}
                     options={[{ value: false, label: "Next" }, { value: true, label: "First / Last" }]}
-                    onChange={setWeekly}
                     sx={{ "&& .MuiToggleButton-root": { py: 0.25, px: 1 } }}
                 />
                 <Typography>Train</Typography>
@@ -112,42 +93,33 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
             <Box tabIndex={0} sx={{ overflow: "auto", px: 1 }}>
                 {schedules.map(({ code, day, entries: daily }) => {
                     const entries = weekly ? daily : daily.filter(row => row.times.length);
-                    const date = new Date(day + 28_800_000);
-                    const current = holidays.includes(date.toISOString().slice(0, 10)) || !date.getUTCDay()
-                        ? "SUN"
-                        : date.getUTCDay() === 6 ? "SAT" : "WD";
+                    const date = new Date(day + 28_800_000), current = getDayType(day);
                     if (weekly) {
                         for (const row of station.weekly.filter(item => item.code === code)) {
                             const match = entries.find(item =>
-                                item.platform === row.platform &&
-                                item.destination === row.destination &&
-                                item.via === row.via &&
-                                Boolean(item.terminating) === Boolean(row.terminating)
+                                item.platform === row.platform && item.destination === row.destination
+                                && item.via === row.via && Boolean(item.terminating) === Boolean(row.terminating)
                             );
                             if (match) match.week = row;
                             else entries.push({ ...row, day, first: 0, last: 0, trains: [], times: [], week: row });
                         }
                         entries.sort((a, b) =>
-                            compareNumeric(a.platform, b.platform) ||
-                            Number(!["Anticlockwise", "Clockwise"].includes(a.destination))
-                                - Number(!["Anticlockwise", "Clockwise"].includes(b.destination)) ||
-                            Number(!a.to) - Number(!b.to) ||
-                            compareNumeric(a.to ?? "", b.to ?? "") ||
-                            a.destination.localeCompare(b.destination)
+                            compareNumeric(a.platform, b.platform)
+                            || Number(!["Anticlockwise", "Clockwise"].includes(a.destination))
+                                - Number(!["Anticlockwise", "Clockwise"].includes(b.destination))
+                            || Number(!a.to) - Number(!b.to) || compareNumeric(a.to ?? "", b.to ?? "") || a.destination.localeCompare(b.destination)
                         );
                     } else {
                         entries.sort((a, b) =>
-                            compareNumeric(a.platform, b.platform) ||
-                            Math.max(time, a.times[0].arrival) - Math.max(time, b.times[0].arrival) ||
-                            a.times[0].departure - b.times[0].departure
+                            compareNumeric(a.platform, b.platform) || Math.max(time, a.times[0].arrival) - Math.max(time, b.times[0].arrival)
+                            || a.times[0].departure - b.times[0].departure
                         );
                     }
                     const comparable = weekly && entries.some(row => row.week?.[current]);
                     const departures = weekly ? entries.map(({ first, last, regular, week }) =>
                         [first, last].map((value, i) => {
                             if (!i && !regular) return;
-                            const original = week?.[current]?.[i].replace(/^(..)(..)$/, "$1:$2");
-                            const actual = value ? formatSgtTime(value) : undefined;
+                            const original = week?.[current]?.[i].replace(/^(..)(..)$/, "$1:$2"), actual = value ? formatSgtTime(value) : undefined;
                             if (!comparable || original === actual) return { actual };
                             const minutes = original ? Number(original.slice(0, 2)) * 60 + Number(original.slice(3)) : 0;
                             const delta = (Math.floor((value - day) / 60_000) - minutes + 2160) % 1440 - 720;
@@ -155,34 +127,22 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                         })
                     ) : [];
                     const rows: number[] = [];
-                    for (let i = entries.length - 1; i >= 0; i--)
-                        rows[i] = entries[i].platform === entries[i + 1]?.platform ? rows[i + 1] + 1 : 1;
-                    const { light } = lineMap[code.slice(0, 2)];
-                    const level = crowd[code]?.CrowdLevel ?? "NA";
+                    for (let i = entries.length - 1; i >= 0; i--) rows[i] = entries[i].platform === entries[i + 1]?.platform ? rows[i + 1] + 1 : 1;
+                    const { light } = trainLineMap[code.slice(0, 2)], level = crowd[code]?.CrowdLevel ?? "NA";
                     return (
                         <Box key={code} sx={{ py: 1, textAlign: "center" }}>
                             <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
                                 {(["previous", "next"] as const).map(side => (
-                                    <Stack
-                                        key={side}
-                                        sx={{
-                                            flex: 1,
-                                            overflowWrap: "anywhere",
-                                            order: side === "previous" ? -1 : 1,
-                                            textAlign: side === "previous" ? "left" : "right",
-                                        }}
-                                    >
+                                    <Stack key={side} sx={{
+                                        flex: 1, overflowWrap: "anywhere", order: side === "previous" ? -1 : 1,
+                                        textAlign: side === "previous" ? "left" : "right",
+                                    }}>
                                         {graph.get(code)?.[side].map(id => (
                                             <Link
-                                                key={id}
-                                                component={RouterLink}
-                                                to={`/station/${slugifyStation(graph.get(id)!.name)}`}
-                                                underline="hover"
-                                                sx={{
-                                                    display: "flex",
-                                                    alignItems: "center",
-                                                    flexDirection: side === "previous" ? "row" : "row-reverse",
-                                                    gap: 0.5,
+                                                key={id} component={RouterLink} to={`/station/${slugifyStation(graph.get(id)!.name)}`}
+                                                underline="hover" sx={{
+                                                    display: "flex", alignItems: "center",
+                                                    flexDirection: side === "previous" ? "row" : "row-reverse", gap: 0.5,
                                                 }}
                                             >
                                                 {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
@@ -199,17 +159,15 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                 >
                                     <StationCaplet code={code} />
                                     <Chip
-                                        size="small"
-                                        sx={{ height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 } }}
-                                        label={level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`}
+                                        size="small" sx={{ height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 } }}
+                                        label={level === "NA" ? "Crowd Unavailable" : `${trainCrowdMap[level].label} Crowd`}
                                         color={level === "l" ? "success" : level === "m" ? "warning" : level === "h" ? "error" : "default"}
                                     />
                                 </Stack>
                             </Stack>
                             {!entries.length ? <Typography>{weekly ? "Schedule Unavailable" : "Next Train Unavailable"}</Typography> : (
                                 <Table
-                                    size="small"
-                                    aria-label={`Train timings for ${code}`}
+                                    size="small" aria-label={`Train timings for ${code}`}
                                     sx={{ "& .MuiTableCell-root:not(.MuiTableCell-alignLeft)": { textAlign: "center" } }}
                                 >
                                     <TableHead>
@@ -237,17 +195,11 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                             <Stack direction="row" sx={{ justifyContent: "center", flexWrap: "wrap", gap: "0.25em" }}>
                                                                 {platform.split("/").map(letter => (
                                                                     <Chip
-                                                                        key={letter}
-                                                                        size="small"
-                                                                        label={letter.trim()}
+                                                                        key={letter} size="small" label={letter.trim()}
                                                                         sx={{
-                                                                            fontSize: "1em",
-                                                                            width: "1.75em",
-                                                                            height: "1.75em",
-                                                                            borderRadius: "50%",
-                                                                            "& .MuiChip-label": { px: 0 },
-                                                                            bgcolor: light,
-                                                                            color: ["CC", "CR", "CP"].includes(code.slice(0, 2)) ? "#222" : "#FFF",
+                                                                            fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "50%",
+                                                                            "& .MuiChip-label": { px: 0 }, bgcolor: light,
+                                                                            color: lightTrainLines.has(code.slice(0, 2)) ? "#222" : "#FFF",
                                                                         }}
                                                                     />
                                                                 ))}
@@ -259,13 +211,10 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                     {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
                                                     {to ? (
                                                         <Link
-                                                            component={RouterLink}
-                                                            to={`/station/${slugifyStation(graph.get(to)!.name)}`}
-                                                            underline="hover"
-                                                            sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}
+                                                            component={RouterLink} to={`/station/${slugifyStation(graph.get(to)!.name)}`}
+                                                            underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}
                                                         >
-                                                            <StationCaplet code={to} />
-                                                            {via ? graph.get(via)!.name : destination}
+                                                            <StationCaplet code={to} />{via ? graph.get(via)!.name : destination}
                                                         </Link>
                                                     ) : destination}
                                                 </TableCell>
@@ -274,31 +223,27 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                         key={key}
                                                         sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}
                                                     >
-                                                            {departures[index].map((item, i) => {
-                                                                if (key !== current) {
-                                                                    return (
-                                                                        <Box key={i}>
-                                                                            {(item && week?.[key]?.[i].replace(/^(..)(..)$/, "$1:$2")) ?? "—"}
-                                                                        </Box>
-                                                                    );
-                                                                }
-                                                                return (
-                                                                    <Box key={i} sx={{ whiteSpace: "nowrap" }}>
-                                                                        {item?.original && <del>{item.original}</del>}{" "}
-                                                                        {item?.color ? (
-                                                                            <Box component="strong" sx={{ color: item.color }}>
-                                                                                {item.actual ?? "—"}
-                                                                            </Box>
-                                                                        ) : item?.actual ?? "—"}
-                                                                    </Box>
-                                                                );
-                                                            })}
-                                                        </TableCell>
+                                                        {departures[index].map((item, i) => key !== current ? (
+                                                            <Box key={i}>{(item && week?.[key]?.[i].replace(/^(..)(..)$/, "$1:$2")) ?? "—"}</Box>
+                                                        ) : (
+                                                            <Box key={i} sx={{ whiteSpace: "nowrap" }}>
+                                                                {item?.original && <del>{item.original}</del>}{" "}
+                                                                {item?.color
+                                                                    ? <Box component="strong" sx={{ color: item.color }}>{item.actual ?? "—"}</Box>
+                                                                    : item?.actual ?? "—"}
+                                                            </Box>
+                                                        ))}
+                                                    </TableCell>
                                                 )) : [0, 1, 2].map(i => {
                                                     const train = times[i];
                                                     if (!train) return <TableCell key={i}>—</TableCell>;
+                                                    const front = platform
+                                                        ? !entries.some(other =>
+                                                            other.platform === platform && other.times.some(item => item.departure < train.departure)
+                                                        ) : i === 0;
                                                     const status = !terminating && (
-                                                        train.arrival === train.departure || train.departure <= time || train.arrival + 6000 <= time
+                                                        train.departure <= time
+                                                        || (front && (train.arrival === train.departure || train.arrival + 6000 <= time))
                                                     ) ? "Departs" : "Arrives";
                                                     const seconds = Math.ceil(
                                                         ((status === "Departs" ? train.departure : train.arrival) - time) / 1000
@@ -307,8 +252,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                         <TableCell
                                                             key={i}
                                                             sx={theme => ({
-                                                                fontFamily: "monospace",
-                                                                whiteSpace: "pre",
+                                                                fontFamily: "monospace", whiteSpace: "pre",
                                                                 color: status === "Departs" ? "secondary.main" : "primary.main",
                                                                 ...theme.applyStyles("dark", {
                                                                     color: status === "Departs" ? "secondary.light" : "primary.light",
@@ -319,10 +263,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                             <Box sx={{ minWidth: "3.5rem", textAlign: "center" }}>
                                                                 {((seconds - 1) % 4 + 4) % 4 >= 2 && regular
                                                                     && (train.departure === last && "Last" || train.departure === first && "First")
-                                                                    || (seconds <= 0
-                                                                        ? "Now"
-                                                                        : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-                                                                            .padStart(5, "0"))}
+                                                                    || (seconds <= 0 ? "Now" : formatClock(seconds, true))}
                                                             </Box>
                                                         </TableCell>
                                                     );

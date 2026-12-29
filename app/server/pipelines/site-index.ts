@@ -1,7 +1,6 @@
 import stations from "../../assets/stations.json";
-import { lines } from "../../constants";
 import { compareNumeric, slugifyStation } from "../../lib/format";
-import { getLineGroup } from "../../lib/stations";
+import { getTrainLine, trainLines } from "../../lib/train";
 import { saveJson, saveText, type Bucket } from "../storage";
 
 import type { Feature } from "geojson";
@@ -20,20 +19,18 @@ export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) =>
     const connectors: { features: Feature[] } = JSON.parse(pc.toString());
     const services: Record<string, BusRouteType["services"]> = JSON.parse(summary.toString());
     const pages = new Map<string, string>();
-    for (const line of Object.keys(lines)) {
-        const group = getLineGroup(line);
+    for (const line of Object.keys(trainLines)) {
+        const group = getTrainLine(line);
         if (group) pages.set(`/train/${line.toLowerCase()}`, `${line} ${group.line}`);
     }
     const names = new Map<string, Set<string>>();
     for (const group of stations) {
         for (const station of group.stations) {
-            if (!names.has(station.english)) names.set(station.english, new Set());
-            for (const code of station.code.split(" ")) names.get(station.english)!.add(code);
+            const set = names.get(station.english) ?? names.set(station.english, new Set()).get(station.english)!;
+            for (const code of station.code.split(" ")) set.add(code);
         }
     }
-    for (const [name, codes] of names) {
-        pages.set(`/station/${slugifyStation(name)}`, `${[...codes].join(" ")} ${name}`);
-    }
+    for (const [name, codes] of names) pages.set(`/station/${slugifyStation(name)}`, `${[...codes].join(" ")} ${name}`);
     for (const [number, routes] of Object.entries(services).sort(([a], [b]) => compareNumeric(a, b))) {
         for (const route of routes.sort((a, b) => a.Direction - b.Direction)) {
             pages.set(
@@ -42,9 +39,7 @@ export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) =>
             );
         }
     }
-    for (const { properties: stop } of buses.features) {
-        pages.set(`/stop/${stop.code}`, `${stop.code} ${stop.name}`);
-    }
+    for (const { properties: stop } of buses.features) pages.set(`/stop/${stop.code}`, `${stop.code} ${stop.name}`);
     for (const { properties } of connectors.features) {
         if (typeof properties?.id === "string" && typeof properties.title === "string") {
             pages.set(`/pc/${encodeURIComponent(properties.id)}`, properties.title);

@@ -4,7 +4,7 @@ import { fetchDatamall } from "../server/datamall";
 import type { BusArrivalType } from "../types";
 import type { Route } from "./+types/api.bus-arrival";
 
-async function busArrivals(code: string, service?: string | null): Promise<BusArrivalType> {
+async function fetchBusArrivals(code: string, service?: string | null): Promise<BusArrivalType> {
     const params = new URLSearchParams({ BusStopCode: code });
     if (service) params.set("ServiceNo", service);
     const response = await fetchDatamall(`https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival?${params}`);
@@ -15,8 +15,8 @@ async function busArrivals(code: string, service?: string | null): Promise<BusAr
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-    const { searchParams } = new URL(request.url);
-    const code = searchParams.get("BusStopCode");
+    const params = new URL(request.url).searchParams;
+    const code = params.get("BusStopCode");
     if (!code) throw new Response("Missing bus stop code", { status: 400 });
-    return busArrivals(code, searchParams.get("ServiceNo"));
+    return fetchBusArrivals(code, params.get("ServiceNo"));
 }

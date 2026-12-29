@@ -7,35 +7,27 @@ type YouTubeType = {
         & { videoOwnerChannelTitle?: string; resourceId: { videoId: string } };
 };
 
-export async function fetchYouTube(playlistId: string) {
-    const endpoint = process.env.YOUTUBE_PLAYLIST_URL;
-    const key = process.env.YOUTUBE_API_KEY;
+export async function fetchYouTube(id: string) {
+    const endpoint = process.env.YOUTUBE_PLAYLIST_URL, key = process.env.YOUTUBE_API_KEY;
     if (!endpoint || !key) throw new Error("Missing YouTube API configuration.");
-
     const items: YouTubeType[] = [];
     let token: string | undefined;
     do {
         const url = new URL(endpoint);
         url.searchParams.set("part", "snippet");
-        url.searchParams.set("playlistId", playlistId);
+        url.searchParams.set("playlistId", id);
         url.searchParams.set("maxResults", "50");
         url.searchParams.set("key", key);
         if (token) url.searchParams.set("pageToken", token);
-
         const response = await fetch(url).catch(error => { console.error("Failed to fetch YouTube playlist", error); throw error; });
         if (!response.ok) throw new Error(`Failed to download YouTube playlist: ${response.status}.`);
         const data: { items?: YouTubeType[]; nextPageToken?: string } = await response.json();
         items.push(...(data.items ?? []));
         token = data.nextPageToken;
     } while (token);
-
     return items.map(({ snippet }) => ({
-        channelTitle: snippet.videoOwnerChannelTitle ?? "",
-        position: snippet.position,
-        publishedAt: snippet.publishedAt,
-        title: snippet.title,
-        videoId: snippet.resourceId.videoId,
-        description: snippet.description ?? "",
+        channelTitle: snippet.videoOwnerChannelTitle ?? "", position: snippet.position, publishedAt: snippet.publishedAt,
+        title: snippet.title, videoId: snippet.resourceId.videoId, description: snippet.description ?? "",
     }));
 }
 
@@ -46,22 +38,16 @@ export async function buildBusHyperlapse(bucket: Bucket, emit?: (message: string
     const videos = await fetchYouTube(playlist);
     emit?.("Downloading (1/1)...");
     const files = new Map<string, HyperlapseType[]>();
-
     for (const video of videos) {
         const service = video.title.match(
             /(?:Trunk|Feeder|Jurong Industrial|Limited-Stop|Express|City Direct|Bus|Route|Service)\s+(\d+[A-Za-z]?)/i
         )?.[1];
         if (!service) continue;
-
         const explicit = video.title.match(/Direction\s+(\d+)/i)?.[1];
         const peak = video.title.match(/(Morning|Evening) Peak/i)?.[1].toLowerCase();
-        const direction = Number(explicit ?? (peak === "evening" ? "2" : "1"));
-
-        const group = files.get(service) ?? [];
-        group.push({ ...video, ServiceNo: service, Direction: direction});
-        files.set(service, group);
+        (files.get(service) ?? files.set(service, []).get(service)!)
+            .push({ ...video, ServiceNo: service, Direction: Number(explicit ?? (peak === "evening" ? "2" : "1")) });
     }
-
     let saved = 0;
     emit?.(`Uploading (0/${files.size})...`);
     await Promise.all([...files].map(async ([service, data]) => {
@@ -76,12 +62,11 @@ export async function buildYouTubePlaylists(bucket: Bucket, emit?: (message: str
         ["cycling_tours", process.env.CYCLING_TOURS_PLAYLIST_ID, 6],
         ["walking_tours", process.env.WALKING_TOURS_PLAYLIST_ID, 7],
     ] as const;
-    let loaded = 0;
-    let saved = 0;
+    let loaded = 0, saved = 0;
     emit?.(`Downloading (0/${lists.length})...`);
     const results = await Promise.all(lists.map(async ([name, playlist, trim]) => {
         if (!playlist) throw new Error(`Missing playlist ID for ${name}.`);
-        const videos = (await fetchYouTube(playlist)).map(video => ({ ...video, title: video.title.split(" ").slice(0, -trim).join(" ")}));
+        const videos = (await fetchYouTube(playlist)).map(video => ({ ...video, title: video.title.split(" ").slice(0, -trim).join(" ") }));
         emit?.(`Downloading (${++loaded}/${lists.length})...`);
         return [name, videos] as const;
     }));

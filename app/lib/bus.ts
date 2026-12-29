@@ -1,12 +1,45 @@
-import holidays from "../assets/holidays.json";
+import { formatClock, getDayType } from "./time";
 
-import type { BusArrivalType, BusServiceType, BusStopType } from "../types";
+import type { BusArrivalType, BusServiceType, BusStopType, ThemeColorsType } from "../types";
 
-export function formatArrival(estimated: number, now: number): string {
+export const busOccupancyMap: Record<string, { label: string; color: "success" | "warning" | "error" }> = {
+    SEA: { label: "Low", color: "success" }, SDA: { label: "Medium", color: "warning" }, LSD: { label: "High", color: "error" },
+};
+
+export const busOperatorMap: Record<string, ThemeColorsType & { name: string }> = {
+    SBST: { name: "SBS Transit", light: "#792585", dark: "#B669B2" },
+    SMRT: { name: "SMRT Buses", light: "#CB2C21", dark: "#E06F69" },
+    TTS: { name: "Tower Transit", light: "#429450", dark: "#87CC93" },
+    GAS: { name: "Go-Ahead", light: "#EBBB44", dark: "#F5EB80" },
+};
+
+export const busTypeMap: Record<string, string> = { SD: "Single", DD: "Double", BD: "Bendy" };
+
+export function formatBusArrival(
+    estimated: number, now: number, index?: number, total?: number,
+    schedule?: Partial<Record<`${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`, string>>
+): string {
     const seconds = Math.ceil((estimated - now) / 1000);
-    return seconds <= 0
-        ? "Now"
-        : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`.padStart(5, "0");
+    if (schedule && index !== undefined && total !== undefined && ((seconds - 1) % 4 + 4) % 4 >= 2 && (index === 0 || index === total - 1)) {
+        const prefix = getBusDayType(estimated);
+        const day = new Date(estimated + (8 - 3) * 3_600_000);
+        for (const kind of ["First", "Last"] as const) {
+            if (index !== (kind === "First" ? 0 : total - 1)) continue;
+            const hhmm = schedule[`${prefix}_${kind}Bus`]?.replace(":", "");
+            if (!hhmm || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) continue;
+            const scheduled = ((+hhmm.slice(0, 2) + 24 - 3) % 24 * 60 + +hhmm.slice(2)) * 60_000;
+            const delay = day.getTime() % 86_400_000 - scheduled;
+            if (kind === "First" ? delay <= 300_000 : delay >= -300_000) return kind;
+        }
+    }
+    return seconds <= 0 ? "Now" : formatClock(seconds, true);
+}
+
+export function formatBusMeta(type?: string, load?: string): string {
+    return [
+        type && busTypeMap[type] && `${busTypeMap[type]}${type === "BD" ? "" : " Deck"}`,
+        load && busOccupancyMap[load] && `${busOccupancyMap[load].label} Load`,
+    ].filter(Boolean).join(" | ");
 }
 
 export function formatBusTime(clock?: string): string {
@@ -15,9 +48,16 @@ export function formatBusTime(clock?: string): string {
 }
 
 export function getBusDayType(ms: number): "WD" | "SAT" | "SUN" {
-    const day = new Date(ms + (8 - 3) * 3_600_000);
-    if (!day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10))) return "SUN";
-    return day.getUTCDay() === 6 ? "SAT" : "WD";
+    return getDayType(ms, 3);
+}
+
+export function groupBusServices(services: string[]): string[][] {
+    const groups = new Map<string, string[]>();
+    for (const service of new Set(services)) {
+        const number = service.match(/^\d+/)?.[0] ?? service;
+        (groups.get(number) ?? groups.set(number, []).get(number)!).push(service);
+    }
+    return [...groups.values()].map(group => group.sort());
 }
 
 export function sampleBusStops(stops: BusStopType[], service: BusServiceType, now = Date.now()): BusStopType[] {
@@ -30,24 +70,19 @@ export function sampleBusStops(stops: BusStopType[], service: BusServiceType, no
     const spacing = Math.min(7.5, Math.max(1.5, 0.375 * (values.length ? Math.min(...values) : 15)));
     const start = stops.length > 1 ? stops.length - 2 : 0;
     const sampled: BusStopType[] = [stops[start]];
-    for (let i = start - 1; i > 0; i--) {
-        if (sampled.at(-1)!.Distance - stops[i].Distance >= spacing) sampled.push(stops[i]);
-    }
+    for (let i = start - 1; i > 0; i--) if (sampled.at(-1)!.Distance - stops[i].Distance >= spacing) sampled.push(stops[i]);
     if (stops.length > 1 && sampled.at(-1)!.Distance > spacing && sampled.at(-1) !== stops[1]) sampled.push(stops[1]);
     return sampled.reverse();
 }
 
 export function stitchBusArrivals(
-    stops: BusStopType[],
-    sampled: BusStopType[],
-    arrivals: (BusArrivalType | undefined)[],
-    service: BusServiceType
+    stops: BusStopType[], sampled: BusStopType[], arrivals: (BusArrivalType | undefined)[], service: BusServiceType
 ): { eta: number; lng: number; lat: number; type: string; load: string; code: string; name: string }[] {
     const groups = arrivals.flatMap((arrival, index) => {
         const svc = arrival?.Services?.[0];
         if (!svc) return [];
         const stop = sampled[index];
-        const visits = stops.filter(s => s.BusStopCode === stop.BusStopCode);
+        const visits = stops.filter(item => item.BusStopCode === stop.BusStopCode);
         const buses = [svc.NextBus, svc.NextBus2, svc.NextBus3].flatMap(bus => {
             const eta = Date.parse(bus?.EstimatedArrival ?? "");
             if (!bus || !Number.isFinite(eta)) return [];
@@ -64,8 +99,7 @@ export function stitchBusArrivals(
 
     const stitched = groups.length ? [...groups.at(-1)!.buses] : [];
     for (let r = groups.length - 1; r > 0; r--) {
-        const prev = groups[r - 1].buses;
-        const next = groups[r].buses;
+        const [prev, next] = [groups[r - 1].buses, groups[r].buses];
         let overlap = 0;
         for (let k = Math.min(prev.length, next.length); k >= 1; k--) {
             const offset = next.length - k;
@@ -75,16 +109,10 @@ export function stitchBusArrivals(
                 if ((b.eta - a.eta) / 60_000 < groups[r].stop.Distance - groups[r - 1].stop.Distance - 1) return false;
                 if (i > 0 && Math.abs((b.eta - next[offset + i - 1].eta) - (a.eta - prev[i - 1].eta)) > 180_000) return false;
                 return !a.lng || !a.lat || !b.lng || !b.lat || Math.hypot(b.lng - a.lng, b.lat - a.lat) < 0.005;
-            })) {
-                overlap = k;
-                break;
-            }
+            })) { overlap = k; break; }
         }
-        for (let i = 0; i < overlap; i++) {
-            if (prev[i].lng && prev[i].lat) stitched[stitched.length - overlap + i] = prev[i];
-        }
+        for (let i = 0; i < overlap; i++) if (prev[i].lng && prev[i].lat) stitched[stitched.length - overlap + i] = prev[i];
         stitched.push(...prev.slice(overlap));
     }
-
     return stitched.filter(bus => bus.lng && bus.lat);
 }

@@ -22,7 +22,6 @@ import { getPeriodDays } from "../lib/time";
 import type { VolumeMapType, VolumeModeType } from "../types";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 type Row = { key: string | number; code: string; name: string; caplet: ReactNode };
 
 export default function VolumeTable({
@@ -30,39 +29,25 @@ export default function VolumeTable({
 }: {
     mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; controls?: ReactNode;
 }) {
-    const [periods, setPeriods] = useState<string[]>([]);
-    const [period, setPeriod] = useState("");
-    const [day, setDay] = useState(false);
-    const [hour, setHour] = useState(new Date().getHours());
-    const [weekday, setWeekday] = useState(![0, 6].includes(new Date().getDay()));
-    const [ready, setReady] = useState(false);
-    const [volume, setVolume] = useState<Record<string, VolumeMapType>>({});
-    const suffix = dests.map(row => row.code).join(",");
-    const key = period ? `${period}|${suffix}` : "";
+    const [periods, setPeriods] = useState<string[]>([]), [period, setPeriod] = useState(""), [day, setDay] = useState(false);
+    const [hour, setHour] = useState(new Date().getHours()), [weekday, setWeekday] = useState(![0, 6].includes(new Date().getDay()));
+    const [ready, setReady] = useState(false), [volume, setVolume] = useState<Record<string, VolumeMapType>>({});
+    const suffix = dests.map(row => row.code).join(","), key = period ? `${period}|${suffix}` : "";
     const loading = !ready || Boolean(key && !volume[key]);
-    const days = period ? getPeriodDays(period)[weekday ? 0 : 1] : 1;
-    const scale = (mode === "train" ? 10 : 1) * (day ? 10 : 1);
+    const days = period ? getPeriodDays(period)[weekday ? 0 : 1] : 1, scale = (mode === "train" ? 10 : 1) * (day ? 10 : 1);
 
     useEffect(() => {
         if (key && volume[key]) return;
-        const controller = new AbortController();
-        const params = new URLSearchParams({ Mode: mode, ...(period ? { Period: period } : {}) });
+        const controller = new AbortController(), params = new URLSearchParams({ Mode: mode, ...(period ? { Period: period } : {}) });
         origins.forEach(row => params.append("Origin", row.code));
         dests.forEach(row => params.append("Destination", row.code));
         fetch(`/api/od-volume?${params}`, { signal: controller.signal })
             .then(response => response.json() as Promise<{ periods: string[]; period: string; data: VolumeMapType }>)
             .then(({ periods: list, period: current, data }) => {
                 setPeriods(list);
-                if (current) {
-                    setPeriod(current);
-                    setVolume(prev => ({ ...prev, [`${current}|${suffix}`]: data }));
-                }
+                if (current) { setPeriod(current); setVolume(prev => ({ ...prev, [`${current}|${suffix}`]: data })); }
             })
-            .catch(error => {
-                if (error?.name === "AbortError") return;
-                console.error(error);
-                if (key) setVolume(prev => ({ ...prev, [key]: {} }));
-            })
+            .catch(error => { if (error?.name === "AbortError") return; console.error(error); if (key) setVolume(prev => ({ ...prev, [key]: {} })); })
             .finally(() => { if (!controller.signal.aborted) setReady(true); });
         return () => controller.abort();
     }, [dests, key, mode, origins, period, suffix, volume]);
@@ -96,20 +81,13 @@ export default function VolumeTable({
                                 {`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}
                             </Typography>
                             <Slider
-                                aria-labelledby="hour-slider"
-                                value={hour}
-                                max={23}
-                                marks
-                                valueLabelDisplay="auto"
+                                aria-labelledby="hour-slider" value={hour} max={23} marks valueLabelDisplay="auto"
                                 onChange={(_, value) => setHour(value as number)}
                             />
                         </Stack>
                     )}
                     <TableContainer
-                        component={Paper}
-                        tabIndex={0}
-                        role="region"
-                        aria-label="Origin-Destination Volumes"
+                        component={Paper} tabIndex={0} role="region" aria-label="Origin-Destination Volumes"
                         sx={{ flex: 1, minHeight: 0, overflow: "auto" }}
                     >
                         <Table>
@@ -123,12 +101,16 @@ export default function VolumeTable({
                                     </TableCell>
                                     {dests.map(dest => (
                                         <TableCell
-                                            align="center"
-                                            key={dest.key}
-                                            sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}
+                                            align="center" key={dest.key}
+                                            sx={{
+                                                backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2,
+                                            }}
                                         >
                                             <Stack sx={{ alignItems: "center", gap: 0.5 }}>
-                                                <Typography variant="caption" sx={{ writingMode: "vertical-rl", whiteSpace: "nowrap", lineHeight: 1.1 }}>
+                                                <Typography
+                                                    variant="caption"
+                                                    sx={{ writingMode: "vertical-rl", whiteSpace: "nowrap", lineHeight: 1.1 }}
+                                                >
                                                     {dest.name}
                                                 </Typography>
                                                 {dest.caplet}
@@ -150,23 +132,16 @@ export default function VolumeTable({
                                             const counts = volume[key]?.[origin.code]?.[dest.code]?.[weekday ? 0 : 1];
                                             const commuters = (directed ? i <= j : origin.code !== dest.code)
                                                 ? Math.round((counts?.length
-                                                    ? day
-                                                        ? counts.slice(1).reduce((acc, val) => acc + val, 0)
-                                                        : (hour >= counts[0] ? counts[hour - counts[0] + 1] ?? 0 : 0)
-                                                    : 0) / days)
+                                                    ? day ? counts.slice(1).reduce((acc, val) => acc + val, 0)
+                                                        : (hour >= counts[0] ? counts[hour - counts[0] + 1] ?? 0 : 0) : 0) / days)
                                                 : null;
                                             return (
                                                 <TableCell align="right" key={dest.key}>
                                                     <Typography variant="body2" sx={{
-                                                        color: (commuters === null || commuters === 0)
-                                                            ? "text.disabled"
-                                                            : commuters <= 2 * scale
-                                                                ? "info.main"
-                                                                : commuters <= 10 * scale
-                                                                    ? "success.main"
-                                                                    : commuters <= 50 * scale
-                                                                        ? "warning.main"
-                                                                        : "error.main"
+                                                        color: (commuters === null || commuters === 0) ? "text.disabled"
+                                                            : commuters <= 2 * scale ? "info.main"
+                                                                : commuters <= 10 * scale ? "success.main"
+                                                                    : commuters <= 50 * scale ? "warning.main" : "error.main",
                                                     }}>
                                                         {commuters === null ? "-" : commuters}
                                                     </Typography>

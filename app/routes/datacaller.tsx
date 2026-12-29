@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { useFetcher, useRevalidator } from "react-router";
 
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -22,18 +22,17 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DownloadIcon from "@mui/icons-material/Download";
 
 import Header from "../components/Header";
 import { fetchJson } from "../server/storage";
 
+import type { Route } from "./+types/datacaller";
+
 const channels = [
-    { value: "3449", label: "3449 Hyperlapses" },
-    { value: "AT", label: "Alvetor Transport" },
-    { value: "TMT", label: "TheMainTrain" },
-    { value: "TE", label: "Transit Evolution" },
+    { value: "3449", label: "3449 Hyperlapses" }, { value: "AT", label: "Alvetor Transport" },
+    { value: "TMT", label: "TheMainTrain" }, { value: "TE", label: "Transit Evolution" },
 ] as const;
 
 type Source =
@@ -49,56 +48,57 @@ const sources: Source[] = [
     { key: "pv-bus", name: "Bus passenger volumes", label: "Refresh Bus Volumes" },
     { key: "pv-train", name: "Train passenger volumes", label: "Refresh Train Volumes" },
     {
-        key: "upload-pv",
-        name: "Passenger volumes",
-        label: "Upload Volumes",
-        title: "Upload passenger volumes",
+        key: "upload-pv", name: "Passenger volumes", label: "Upload Volumes", title: "Upload passenger volumes",
         prompt: "Choose a CSV file of the format origin_destination_(bus|train)_(YYYYMM).csv.",
-        accept: ".csv,text/csv",
-        pattern: /^origin_destination_(bus|train)_\d{6}\.csv$/i,
+        accept: ".csv,text/csv", pattern: /^origin_destination_(bus|train)_\d{6}\.csv$/i,
     },
     { key: "hyperlapse", name: "Bus hyperlapses", label: "Refresh Hyperlapses" },
     {
-        key: "upload-timecodes",
-        name: "Stop timecodes",
-        label: "Upload Timecodes",
-        title: "Upload stop timecodes",
+        key: "upload-timecodes", name: "Stop timecodes", label: "Upload Timecodes", title: "Upload stop timecodes",
         prompt: "Choose a JSON file with timecodes of the format (svcNo)_(dir).json.",
-        accept: ".json,application/json",
-        pattern: /^\d+[A-Za-z]?_[12]\.json$/,
+        accept: ".json,application/json", pattern: /^\d+[A-Za-z]?_[12]\.json$/,
     },
     {
-        key: "upload-bikethrough",
-        name: "Park connectors",
-        label: "Upload Bikethrough",
-        title: "Upload park connectors",
+        key: "upload-bikethrough", name: "Park connectors", label: "Upload Bikethrough", title: "Upload park connectors",
         prompt: "Choose bikethrough.geojson and/or connector JSON files.",
-        accept: ".json,.geojson,application/json,application/geo+json",
-        pattern: /^(?:bikethrough\.geojson|(?!bikethrough\.json$)[a-z0-9'-]+\.json)$/,
+        accept: ".json,.geojson,application/json,application/geo+json", pattern: /^(?:bikethrough\.geojson|(?!bikethrough\.json$)[a-z0-9'-]+\.json)$/,
     },
     { key: "playlists", name: "YouTube playlists", label: "Refresh Playlists" },
     { key: "sitemap", name: "Sitemap", label: "Refresh Sitemap" },
 ];
 
+export function meta() { return [{ title: "DataCaller | One Stop Transport" }]; }
+
+export async function loader() {
+    return (await fetchJson<Record<string, string>>("updated.json", { optional: true, cache: "no-store" })) ?? {};
+}
+
+export default function DataCaller({ loaderData: updated }: Route.ComponentProps) {
+    const [secret, setSecret] = useState("");
+    return (
+        <Container>
+            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "DataCaller" }]} title="DataCaller 6.3" />
+            <Typography sx={{ mb: 2 }}>29 Dec 2026: Revised implementation. Introduce access control to infobar generation.</Typography>
+            <TextField
+                label="Password" type="password" size="small" value={secret}
+                onChange={event => setSecret(event.target.value)} fullWidth sx={{ mt: 2 }}
+            />
+            <Infobar secret={secret} />
+            <Updater secret={secret} updated={updated} />
+        </Container>
+    );
+}
+
 function useUpdate() {
     const revalidator = useRevalidator();
-    const [running, setRunning] = useState(false);
-    const [status, setStatus] = useState("");
-    const [failed, setFailed] = useState(false);
+    const [running, setRunning] = useState(false), [status, setStatus] = useState(""), [failed, setFailed] = useState(false);
 
     async function run(body: FormData) {
-        setRunning(true);
-        setFailed(false);
-        setStatus("Starting...");
+        setRunning(true); setFailed(false); setStatus("Starting...");
         try {
             const response = await fetch("/api/update", { method: "POST", body });
-            if (!response.ok || !response.body) {
-                setFailed(true);
-                setStatus(await response.text());
-                return;
-            }
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
+            if (!response.ok || !response.body) { setFailed(true); setStatus(await response.text()); return; }
+            const reader = response.body.getReader(), decoder = new TextDecoder();
             let buffer = "";
             while (true) {
                 const { done, value } = await reader.read();
@@ -109,36 +109,20 @@ function useUpdate() {
                 for (const part of parts) {
                     if (!part.startsWith("data: ")) continue;
                     const event: { status?: string; done?: boolean; error?: string } = JSON.parse(part.slice(6));
-                    if (event.error) {
-                        setFailed(true);
-                        setStatus(event.error);
-                    } else if (event.status) {
-                        setStatus(event.status);
-                    }
+                    if (event.error) { setFailed(true); setStatus(event.error); }
+                    else if (event.status) setStatus(event.status);
                     if (event.done) revalidator.revalidate();
                 }
             }
-        } catch (error) {
-            setFailed(true);
-            setStatus(error instanceof Error ? error.message : String(error));
-        } finally {
-            setRunning(false);
-        }
+        } catch (error) { setFailed(true); setStatus(error instanceof Error ? error.message : String(error)); }
+        finally { setRunning(false); }
     }
-
     return { running, status, failed, run };
 }
 
 function ActionButton({ action, label, secret }: { action: string; label: string; secret: string }) {
     const { running, status, failed, run } = useUpdate();
-
-    function trigger() {
-        const body = new FormData();
-        body.set("secret", secret);
-        body.set("update", action);
-        void run(body);
-    }
-
+    function trigger() { const body = new FormData(); body.set("secret", secret); body.set("update", action); void run(body); }
     return (
         <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
             <Button variant="contained" size="small" onClick={trigger} disabled={!secret || running} sx={{ whiteSpace: "nowrap" }}>
@@ -155,9 +139,7 @@ function UploadButton({
     action: string; label: string; title: string; prompt: string; accept: string; pattern: RegExp; secret: string;
 }) {
     const { running, status, failed, run } = useUpdate();
-    const [open, setOpen] = useState(false);
-    const [files, setFiles] = useState<File[]>([]);
-
+    const [open, setOpen] = useState(false), [files, setFiles] = useState<File[]>([]);
     function submit() {
         if (!files.length) return;
         const form = new FormData();
@@ -168,14 +150,10 @@ function UploadButton({
         setFiles([]);
         void run(form);
     }
-
     return (
         <>
             <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
-                <Button
-                    variant="contained" size="small" onClick={() => setOpen(true)}
-                    disabled={!secret || running} sx={{ whiteSpace: "nowrap" }}
-                >
+                <Button variant="contained" size="small" onClick={() => setOpen(true)} disabled={!secret || running} sx={{ whiteSpace: "nowrap" }}>
                     {running ? "Uploading..." : label}
                 </Button>
                 {status && <Typography variant="caption" color={failed ? "error" : "text.secondary"}>{status}</Typography>}
@@ -186,13 +164,7 @@ function UploadButton({
                     <Typography sx={{ mb: 2 }}>{prompt}</Typography>
                     <Button component="label" variant="outlined">
                         {files.length === 1 ? files[0].name : files.length ? `${files.length} files selected` : "Choose files"}
-                        <input
-                            type="file"
-                            hidden
-                            multiple
-                            accept={accept}
-                            onChange={event => setFiles(Array.from(event.target.files ?? []))}
-                        />
+                        <input type="file" hidden multiple accept={accept} onChange={event => setFiles(Array.from(event.target.files ?? []))} />
                     </Button>
                 </DialogContent>
                 <DialogActions>
@@ -212,18 +184,7 @@ function UploadButton({
 
 function Infobar({ secret }: { secret: string }) {
     const fetcher = useFetcher<string>();
-    const [service, setService] = useState("");
-    const [direction, setDirection] = useState("1");
-    const [channel, setChannel] = useState("TE");
-
-    function load() {
-        fetcher.submit({ secret, ServiceNo: service, Direction: direction, Channel: channel }, { method: "post", action: "/api/infobar" });
-    }
-
-    function copy() {
-        if (fetcher.data) navigator.clipboard.writeText(fetcher.data);
-    }
-
+    const [service, setService] = useState(""), [direction, setDirection] = useState("1"), [channel, setChannel] = useState("TE");
     return (
         <>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: "stretch", mt: 2 }}>
@@ -245,20 +206,22 @@ function Infobar({ secret }: { secret: string }) {
                     </Select>
                 </FormControl>
             </Stack>
-            <Button variant="contained" onClick={load} disabled={!secret || fetcher.state !== "idle"} sx={{ mt: 2 }}>
+            <Button
+                variant="contained" disabled={!secret || fetcher.state !== "idle"} sx={{ mt: 2 }}
+                onClick={() => fetcher.submit(
+                    { secret, ServiceNo: service, Direction: direction, Channel: channel }, { method: "post", action: "/api/infobar" }
+                )}
+            >
                 {fetcher.state === "idle" ? "Generate infobar" : "Loading..."}
             </Button>
             {(fetcher.state === "idle" && fetcher.data === "") && <Typography color="error" sx={{ pt: 2 }}>Invalid service.</Typography>}
             {fetcher.data === "Invalid password." && <Typography color="error" sx={{ pt: 2 }}>{fetcher.data}</Typography>}
             {fetcher.data && fetcher.data !== "Invalid password." && (
                 <Paper variant="outlined" sx={{ mt: 3, p: 2 }}>
-                    <Button startIcon={<ContentCopyIcon />} onClick={copy} sx={{ m: 1 }}>Copy</Button>
+                    <Button startIcon={<ContentCopyIcon />} onClick={() => navigator.clipboard.writeText(fetcher.data!)} sx={{ m: 1 }}>Copy</Button>
                     <Button
-                        startIcon={<DownloadIcon />}
-                        component="a"
-                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(fetcher.data)}`}
-                        download={`${service}.txt`}
-                        sx={{ m: 1 }}
+                        startIcon={<DownloadIcon />} component="a"
+                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(fetcher.data)}`} download={`${service}.txt`} sx={{ m: 1 }}
                     >
                         Download
                     </Button>
@@ -295,31 +258,5 @@ function Updater({ secret, updated }: { secret: string; updated: Record<string, 
                 </Table>
             </TableContainer>
         </Stack>
-    );
-}
-
-export function meta() {
-    return [{ title: "DataCaller | One Stop Transport" }];
-}
-
-export async function loader() {
-    return (await fetchJson<Record<string, string>>("updated.json", { optional: true, cache: "no-store" })) ?? {};
-}
-
-export default function DataCaller() {
-    const updated = useLoaderData<typeof loader>();
-    const [secret, setSecret] = useState("");
-
-    return (
-        <Container>
-            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "DataCaller" }]} title="DataCaller 6.3" />
-            <Typography sx={{ mb: 2 }}>29 Dec 2026: Revised implementation. Introduce access control to infobar generation.</Typography>
-            <TextField
-                label="Password" type="password" size="small" value={secret}
-                onChange={event => setSecret(event.target.value)} fullWidth sx={{ mt: 2 }}
-            />
-            <Infobar secret={secret} />
-            <Updater secret={secret} updated={updated} />
-        </Container>
     );
 }

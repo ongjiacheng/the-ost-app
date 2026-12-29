@@ -1,12 +1,10 @@
 import type { Storage } from "@google-cloud/storage";
 
 export const base = "https://storage.googleapis.com/the-ost-app";
-
 export type Bucket = ReturnType<Storage["bucket"]>;
 
 export async function fetchJson<T>(
-    path: string,
-    options?: { optional?: boolean; cache?: RequestCache; notFound?: string; error?: string }
+    path: string, options?: { optional?: boolean; cache?: RequestCache; notFound?: string; error?: string }
 ): Promise<T | null> {
     path = path.startsWith("/") ? path : `/${path}`;
     try {
@@ -28,23 +26,14 @@ export async function fetchJson<T>(
 }
 
 export async function saveJson(
-    bucket: Bucket,
-    path: string,
-    data: unknown,
-    options?: { resumable?: boolean; contentType?: string; cacheControl?: string }
+    bucket: Bucket, path: string, data: unknown, options?: { resumable?: boolean; contentType?: string; cacheControl?: string }
 ) {
     return bucket.file(path).save(JSON.stringify(data), {
-        gzip: true,
-        ...(options?.resumable !== undefined ? { resumable: options.resumable } : {}),
+        gzip: true, ...(options?.resumable !== undefined ? { resumable: options.resumable } : {}),
         metadata: { ...(options?.contentType ? { contentType: options.contentType } : {}), cacheControl: options?.cacheControl ?? "no-cache" },
     });
 }
 
-export async function saveText(
-    bucket: Bucket,
-    path: string,
-    content: string,
-    contentType = "text/plain"
-) {
-    return bucket.file(path).save(content, { gzip: true, metadata: { contentType, cacheControl: "no-cache"}});
+export async function saveText(bucket: Bucket, path: string, content: string, type = "text/plain") {
+    return bucket.file(path).save(content, { gzip: true, metadata: { contentType: type, cacheControl: "no-cache" } });
 }

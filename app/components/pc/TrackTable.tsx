@@ -14,8 +14,9 @@ import TableRow from "@mui/material/TableRow";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 
 import stations from "../../assets/stations.json";
-import { lineMap } from "../../constants";
 import { slugifyStation } from "../../lib/format";
+import { formatClock } from "../../lib/time";
+import { trainLineMap } from "../../lib/train";
 import StationCaplet from "../StationCaplet";
 
 import type { PCTrackType, StatusType } from "../../types";
@@ -33,11 +34,9 @@ export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps
 
     useEffect(() => {
         if (!container.current) return;
-        if (!active.current) {
-            container.current.scrollTop = 0;
-        } else {
-            container.current.scrollTop += active.current.getBoundingClientRect().top - container.current.getBoundingClientRect().top;
-        }
+        container.current.scrollTop = active.current
+            ? container.current.scrollTop + active.current.getBoundingClientRect().top - container.current.getBoundingClientRect().top
+            : 0;
     }, [index, labels]);
 
     return (
@@ -51,7 +50,7 @@ export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps
             <Table>
                 <TableHead>
                     <TableRow>
-                        <TableCell></TableCell>
+                        <TableCell />
                         <TableCell align="center">Time</TableCell>
                         <TableCell align="left">Connections</TableCell>
                     </TableRow>
@@ -63,27 +62,19 @@ export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps
                             ref={i === index ? active : undefined}
                             sx={theme => ({
                                 backgroundColor: {
-                                    current: "secondary.light",
-                                    next: "primary.light",
-                                    previous: undefined,
-                                    later: undefined,
+                                    current: "secondary.light", next: "primary.light", previous: undefined, later: undefined,
                                 }[statuses[i] ?? "later"],
                                 ...theme.applyStyles("dark", {
                                     backgroundColor: {
-                                        current: "secondary.dark",
-                                        next: "primary.dark",
-                                        previous: undefined,
-                                        later: undefined,
+                                        current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined,
                                     }[statuses[i] ?? "later"],
                                 }),
                             })}
                         >
                             <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
-                                <IconButton aria-label="Play video" size="small" onClick={() =>onPlay(row.time)}><PlayCircleIcon /></IconButton>
+                                <IconButton aria-label="Play video" size="small" onClick={() => onPlay(row.time)}><PlayCircleIcon /></IconButton>
                             </TableCell>
-                            <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
-                                {`${Math.floor(row.time / 60)}:${String(Math.floor(row.time) % 60).padStart(2, "0")}`}
-                            </TableCell>
+                            <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>{formatClock(row.time)}</TableCell>
                             <TableCell align="left">
                                 {row.entries.map(entry => ({
                                     ...entry,
@@ -95,7 +86,7 @@ export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps
                                         {entry.station ? (
                                             <Link component={RouterLink} to={`/station/${slugifyStation(entry.station.english)}`} underline="hover">
                                                 {entry.text.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, j) =>
-                                                    j % 2 && lineMap[text.slice(0, 2)] ? <StationCaplet key={j} code={text} /> : text
+                                                    j % 2 && trainLineMap[text.slice(0, 2)] ? <StationCaplet key={j} code={text} /> : text
                                                 )}
                                             </Link>
                                         ) : entry.link ? (

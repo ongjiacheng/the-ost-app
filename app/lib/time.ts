@@ -2,31 +2,36 @@ import holidays from "../assets/holidays.json";
 
 import type { TrainScheduleType } from "../types";
 
-const SGT_OFFSET_SEC = 28_800;
-const SGT_OFFSET_MS = SGT_OFFSET_SEC * 1000;
-const DAY_SEC = 86_400;
+const OFFSET = 28_800;
+const DAY = 86_400;
 
-export function getSgtMidnight(now: number, offset = 0): number {
-    return Math.floor((now + SGT_OFFSET_SEC) / DAY_SEC + offset) * DAY_SEC - SGT_OFFSET_SEC;
+export function formatClock(seconds: number, pad = false): string {
+    const text = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, "0")}`;
+    return pad ? text.padStart(5, "0") : text;
 }
 
 export function formatSgtTime(ms: number): string {
-    return new Date(ms + SGT_OFFSET_MS).toISOString().slice(11, 16);
+    return new Date(ms + OFFSET * 1000).toISOString().slice(11, 16);
 }
 
-export function getActiveServices(
-    calendar: TrainScheduleType["calendar"],
-    midnight: number
-): Set<string> {
-    const date = new Date((midnight + SGT_OFFSET_SEC) * 1000);
+export function getDayType(ms: number, cutoff = 0): "WD" | "SAT" | "SUN" {
+    const day = new Date(ms + (8 - cutoff) * 3_600_000);
+    if (!day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10))) return "SUN";
+    return day.getUTCDay() === 6 ? "SAT" : "WD";
+}
+
+export function getSgtMidnight(now: number, offset = 0): number {
+    return Math.floor((now + OFFSET) / DAY + offset) * DAY - OFFSET;
+}
+
+export function getActiveServices(calendar: TrainScheduleType["calendar"], midnight: number): Set<string> {
+    const date = new Date((midnight + OFFSET) * 1000);
     const iso = date.toISOString().slice(0, 10);
     const day = iso.replaceAll("-", "");
     const weekday = holidays.includes(iso) ? 0 : date.getUTCDay();
     const active = new Set<string>();
     for (const [id, service] of Object.entries(calendar)) {
-        if (service.exceptions[day] ?? (day >= service.start && day <= service.end && service.days[weekday])) {
-            active.add(id);
-        }
+        if (service.exceptions[day] ?? (day >= service.start && day <= service.end && service.days[weekday])) active.add(id);
     }
     return active;
 }
