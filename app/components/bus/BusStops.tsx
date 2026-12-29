@@ -251,8 +251,6 @@ function BusArrival({ stop, arrival, open }: { stop: BusStopType; arrival: BusAr
                             .filter(timing => Number.isFinite(Date.parse(timing?.EstimatedArrival)))
                             .map((timing, i, buses) => {
                                 const load = busOccupancyMap[timing.Load];
-                                const description = `${busTypeMap[timing.Type] ?? "Bus"} · `
-                                    + `${load ? `${load.label} occupancy` : "Occupancy unavailable"}`;
                                 return (
                                     <Stack key={i} sx={{ flex: 1, alignItems: "center", gap: 0.5 }}>
                                         <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>
@@ -261,7 +259,7 @@ function BusArrival({ stop, arrival, open }: { stop: BusStopType; arrival: BusAr
                                         {(timing.Type || load) && (
                                             <Chip
                                                 label={busTypeMap[timing.Type] ?? (timing.Type || "Bus")} sx={{ width: "4rem", flexShrink: 0 }}
-                                                size="small" title={description} aria-label={description} color={load?.color ?? "default"}
+                                                size="small" color={load?.color ?? "default"}
                                             />
                                         )}
                                     </Stack>

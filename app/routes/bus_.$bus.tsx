@@ -16,7 +16,9 @@ import BusInfo from "../components/bus/BusInfo";
 import BusMap from "../components/bus/BusMap";
 import BusStops from "../components/bus/BusStops";
 import BusVolume from "../components/bus/BusVolume";
+import { useVolumeData } from "../hooks/useVolumeData";
 import { useYouTube } from "../hooks/useYouTube";
+import { computeBusVolumes, sliceBusSegments } from "../lib/volume";
 import { fetchJson } from "../server/storage";
 
 import type { FeatureCollection, LineString } from "geojson";
@@ -67,7 +69,6 @@ export default function Bus({
         target?.Direction ?? services.find(item => item.Direction === Number(params.get("direction")))?.Direction ?? 1
     );
     const [journey, setJourney] = useState(false);
-    const [volume, setVolume] = useState<string | null>(null);
     const route = useMemo(() => routes.filter(stop => stop.Direction === direction), [routes, direction]);
     const service = services.find(item => item.Direction === direction)!, hyperlapse = hyperlapses.find(item => item.Direction === direction);
     const start = (target?.Direction === direction
@@ -78,6 +79,15 @@ export default function Bus({
         () => ({ ...maps, features: maps.features.filter(feature => String(feature.properties?.direction) === String(direction)) }),
         [maps, direction]
     );
+    const paths = useMemo(() => sliceBusSegments(map, route), [map, route]);
+    const origins = useMemo(() => route.slice(0, -1).map(stop => ({ code: stop.BusStopCode })), [route]);
+    const dests = useMemo(() => route.slice(1).map(stop => ({ code: stop.BusStopCode })), [route]);
+    const volume = useVolumeData({ active: journey, mode: "bus", origins, dests });
+    const overlay = useMemo(() => journey && volume.data ? computeBusVolumes(
+        route, paths, volume.data, { weekday: volume.weekday, day: volume.day, hour: volume.hour, days: volume.days },
+        typeof volume.selected === "number" ? volume.selected : null, volume.flow
+    ) : null, [journey, paths, route, volume.data, volume.day, volume.days, volume.flow, volume.hour, volume.selected, volume.weekday]);
+
     const [state, setState] = useState<{ videoId: string; direction: number; statuses: StatusType[] } | null>(null);
     const statuses = state?.videoId === hyperlapse?.videoId && state?.direction === direction ? state.statuses : [];
     const { iframe, send } = useYouTube(time => {
@@ -111,7 +121,7 @@ export default function Bus({
                             options={services.map(item => ({
                                 value: item.Direction, label: item.Direction, ariaLabel: `Direction ${item.Direction} to ${item.DestinationName}`,
                             }))}
-                            onChange={value => { setDirection(value); setJourney(false); }}
+                            onChange={value => { setDirection(value); setJourney(false); volume.setSelected(null); }}
                         />
                     </Stack>
                 )}
@@ -127,7 +137,10 @@ export default function Bus({
             <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>{description}</Typography>
             <Box sx={{ mt: 1 }}><BusInfo service={service} /></Box>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
-                <BusMap service={service} network={map} route={route} timecodes={timecodes} statuses={statuses} onPlay={play} />
+                <BusMap
+                    service={service} network={map} route={route} timecodes={timecodes} statuses={statuses} onPlay={play}
+                    volume={overlay} onSelect={volume.setSelected} onFlow={volume.setFlow}
+                />
                 {hyperlapse && (
                     <Video id={hyperlapse.videoId} iframe={iframe} title={hyperlapse.title} published={hyperlapse.publishedAt} start={start} />
                 )}
@@ -136,12 +149,12 @@ export default function Bus({
                 <Toggle
                     ariaLabel="Route view" value={journey}
                     options={[{ value: false, label: "Route Information" }, { value: true, label: "Passenger Volumes" }]}
-                    onChange={value => { setJourney(value); if (value) setVolume(`${code}-${direction}`); }}
+                    onChange={value => { setJourney(value); if (!value) volume.setSelected(null); }}
                 />
             </Box>
             <Box sx={{ mt: 1 }}>
                 {!journey && <BusStops target={target} route={route} timecodes={timecodes} onPlay={play} statuses={statuses} />}
-                <Box hidden={!journey}>{volume === `${code}-${direction}` && <BusVolume key={volume} route={route} />}</Box>
+                {journey && <BusVolume route={route} state={volume} />}
             </Box>
         </Container>
     );

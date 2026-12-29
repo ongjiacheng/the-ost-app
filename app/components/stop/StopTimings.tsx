@@ -147,8 +147,6 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                     </TableCell>
                                     {arrivals.map(({ bus, schedule }, i) => {
                                         const load = busOccupancyMap[bus?.Load];
-                                        const description = `${busTypeMap[bus?.Type] ?? "Bus"} · `
-                                            + `${load ? `${load.label} Occupancy` : "Occupancy Unavailable"}`;
                                         return (
                                             <TableCell key={i} sx={{ p: 0.5 }}>
                                                 <Stack
@@ -163,7 +161,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                                     {(bus.Type || load) && (
                                                         <Chip
                                                             label={busTypeMap[bus.Type] ?? (bus.Type || "Bus")} sx={{ width: "4rem", flexShrink: 0 }}
-                                                            size="small" title={description} aria-label={description} color={load?.color ?? "default"}
+                                                            size="small" color={load?.color ?? "default"}
                                                         />
                                                     )}
                                                 </Stack>

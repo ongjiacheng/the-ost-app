@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import Container from "@mui/material/Container";
 import FormControl from "@mui/material/FormControl";
@@ -17,40 +17,39 @@ import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
-import { getPeriodDays } from "../lib/time";
+import { getVolumeCount, getVolumeScale } from "../lib/volume";
 
-import type { VolumeMapType, VolumeModeType } from "../types";
+import type { Theme } from "@mui/material/styles";
+import type { VolumeStateType } from "../hooks/useVolumeData";
+import type { VolumeModeType } from "../types";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-type Row = { key: string | number; code: string; name: string; caplet: ReactNode };
+type Row = { key: string | number; id: string | number; code: string; name: string; caplet: ReactNode };
 
 export default function VolumeTable({
-    mode, origins, dests = origins, directed, controls,
+    mode, origins, dests = origins, directed, controls, state,
 }: {
-    mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; controls?: ReactNode;
+    mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; controls?: ReactNode; state: VolumeStateType;
 }) {
-    const [periods, setPeriods] = useState<string[]>([]), [period, setPeriod] = useState(""), [day, setDay] = useState(false);
-    const [hour, setHour] = useState(new Date().getHours()), [weekday, setWeekday] = useState(![0, 6].includes(new Date().getDay()));
-    const [ready, setReady] = useState(false), [volume, setVolume] = useState<Record<string, VolumeMapType>>({});
-    const suffix = dests.map(row => row.code).join(","), key = period ? `${period}|${suffix}` : "";
-    const loading = !ready || Boolean(key && !volume[key]);
-    const days = period ? getPeriodDays(period)[weekday ? 0 : 1] : 1, scale = (mode === "train" ? 10 : 1) * (day ? 10 : 1);
-
-    useEffect(() => {
-        if (key && volume[key]) return;
-        const controller = new AbortController(), params = new URLSearchParams({ Mode: mode, ...(period ? { Period: period } : {}) });
-        origins.forEach(row => params.append("Origin", row.code));
-        dests.forEach(row => params.append("Destination", row.code));
-        fetch(`/api/od-volume?${params}`, { signal: controller.signal })
-            .then(response => response.json() as Promise<{ periods: string[]; period: string; data: VolumeMapType }>)
-            .then(({ periods: list, period: current, data }) => {
-                setPeriods(list);
-                if (current) { setPeriod(current); setVolume(prev => ({ ...prev, [`${current}|${suffix}`]: data })); }
-            })
-            .catch(error => { if (error?.name === "AbortError") return; console.error(error); if (key) setVolume(prev => ({ ...prev, [key]: {} })); })
-            .finally(() => { if (!controller.signal.aborted) setReady(true); });
-        return () => controller.abort();
-    }, [dests, key, mode, origins, period, suffix, volume]);
+    const {
+        periods, period, setPeriod, day, setDay, hour, setHour, weekday, setWeekday,
+        loading, days, data, selected, setSelected, flow, setFlow,
+    } = state;
+    const scale = getVolumeScale(mode, day);
+    const pick = (id: string | number, next: "from" | "to") => {
+        if (selected === id && flow === next) setSelected(null);
+        else { setSelected(id); setFlow(next); }
+    };
+    const tint = (on: boolean) => (theme: Theme) => ({
+        backgroundColor: "background.paper",
+        ...(on && { backgroundImage: `linear-gradient(${theme.palette.action.selected}, ${theme.palette.action.selected})` }),
+    });
+    const rows = data ? origins.map((origin, i) => dests.map((dest, j) => (directed ? i <= j : origin.code !== dest.code)
+        ? getVolumeCount(data[origin.code]?.[dest.code]?.[weekday ? 0 : 1], { day, hour, days })
+        : null)) : [];
+    const rsums = rows.map(list => list.reduce<number>((sum, val) => sum + (val ?? 0), 0));
+    const csums = dests.map((_, j) => rows.reduce((sum, list) => sum + (list[j] ?? 0), 0));
+    const grand = rsums.reduce((sum, val) => sum + val, 0);
 
     return (
         <Container sx={{ maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
@@ -101,10 +100,11 @@ export default function VolumeTable({
                                     </TableCell>
                                     {dests.map(dest => (
                                         <TableCell
-                                            align="center" key={dest.key}
-                                            sx={{
-                                                backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2,
-                                            }}
+                                            align="center" key={dest.key} onClick={() => pick(dest.id, "to")}
+                                            sx={[
+                                                tint(selected === dest.id && flow === "to"),
+                                                { cursor: "pointer", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 },
+                                            ]}
                                         >
                                             <Stack sx={{ alignItems: "center", gap: 0.5 }}>
                                                 <Typography
@@ -117,26 +117,37 @@ export default function VolumeTable({
                                             </Stack>
                                         </TableCell>
                                     ))}
+                                    <TableCell
+                                        align="right"
+                                        sx={{
+                                            backgroundColor: "background.paper", borderLeft: 1, borderColor: "divider",
+                                            position: "sticky", right: 0, top: 0, verticalAlign: "bottom", zIndex: 4,
+                                        }}
+                                    >
+                                        <Typography variant="caption" sx={{ fontWeight: 700 }}>Total</Typography>
+                                    </TableCell>
                                 </TableRow>
-                                {volume[key] && origins.map((origin, i) => (
+                                {data && origins.map((origin, i) => (
                                     <TableRow key={origin.key}>
                                         <TableCell
-                                            align="right"
-                                            sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}
+                                            align="right" onClick={() => pick(origin.id, "from")}
+                                            sx={[
+                                                tint(selected === origin.id && flow === "from"),
+                                                { cursor: "pointer", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 },
+                                            ]}
                                         >
                                             <Typography variant="caption" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
                                                 {origin.name}{origin.caplet}
                                             </Typography>
                                         </TableCell>
                                         {dests.map((dest, j) => {
-                                            const counts = volume[key]?.[origin.code]?.[dest.code]?.[weekday ? 0 : 1];
-                                            const commuters = (directed ? i <= j : origin.code !== dest.code)
-                                                ? Math.round((counts?.length
-                                                    ? day ? counts.slice(1).reduce((acc, val) => acc + val, 0)
-                                                        : (hour >= counts[0] ? counts[hour - counts[0] + 1] ?? 0 : 0) : 0) / days)
-                                                : null;
+                                            const commuters = rows[i][j];
+                                            const active = (selected === origin.id && flow === "from") || (selected === dest.id && flow === "to");
                                             return (
-                                                <TableCell align="right" key={dest.key}>
+                                                <TableCell
+                                                    align="right" key={dest.key}
+                                                    sx={active ? { backgroundColor: "action.hover" } : undefined}
+                                                >
                                                     <Typography variant="body2" sx={{
                                                         color: (commuters === null || commuters === 0) ? "text.disabled"
                                                             : commuters <= 2 * scale ? "info.main"
@@ -148,8 +159,59 @@ export default function VolumeTable({
                                                 </TableCell>
                                             );
                                         })}
+                                        <TableCell
+                                            align="right"
+                                            sx={[
+                                                tint(selected === origin.id && flow === "from"),
+                                                { borderLeft: 1, borderColor: "divider", position: "sticky", right: 0, zIndex: 1 },
+                                            ]}
+                                        >
+                                            <Typography variant="body2" sx={{ fontWeight: 600, color: rsums[i] ? "text.primary" : "text.disabled" }}>
+                                                {rsums[i]}
+                                            </Typography>
+                                        </TableCell>
                                     </TableRow>
                                 ))}
+                                {data && (
+                                    <TableRow>
+                                        <TableCell
+                                            align="right"
+                                            sx={{
+                                                backgroundColor: "background.paper", borderTop: 1, borderColor: "divider",
+                                                bottom: 0, left: 0, position: "sticky", zIndex: 4,
+                                            }}
+                                        >
+                                            <Typography variant="caption" sx={{ fontWeight: 700 }}>Total</Typography>
+                                        </TableCell>
+                                        {dests.map((dest, j) => (
+                                            <TableCell
+                                                align="right" key={dest.key}
+                                                sx={[
+                                                    tint(selected === dest.id && flow === "to"),
+                                                    { borderTop: 1, borderColor: "divider", bottom: 0, position: "sticky", zIndex: 2 },
+                                                ]}
+                                            >
+                                                <Typography
+                                                    variant="body2"
+                                                    sx={{ fontWeight: 600, color: csums[j] ? "text.primary" : "text.disabled" }}
+                                                >
+                                                    {csums[j]}
+                                                </Typography>
+                                            </TableCell>
+                                        ))}
+                                        <TableCell
+                                            align="right"
+                                            sx={{
+                                                backgroundColor: "background.paper", borderLeft: 1, borderTop: 1, borderColor: "divider",
+                                                bottom: 0, position: "sticky", right: 0, zIndex: 4,
+                                            }}
+                                        >
+                                            <Typography variant="body2" sx={{ fontWeight: 700, color: grand ? "text.primary" : "text.disabled" }}>
+                                                {grand}
+                                            </Typography>
+                                        </TableCell>
+                                    </TableRow>
+                                )}
                             </TableBody>
                         </Table>
                     </TableContainer>

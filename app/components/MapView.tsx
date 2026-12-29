@@ -1,23 +1,27 @@
+import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 
+import type { ReactNode } from "react";
 import type { SxProps, Theme } from "@mui/material/styles";
 
-export type MapViewProps = { containerRef: React.RefObject<HTMLDivElement | null>; ariaLabel?: string; sx?: SxProps<Theme>; };
+export type MapViewProps = { containerRef: React.RefObject<HTMLDivElement | null>; ariaLabel?: string; sx?: SxProps<Theme>; children?: ReactNode };
 
-export default function MapView({ containerRef, ariaLabel = "Map", sx }: MapViewProps) {
+export default function MapView({ containerRef, ariaLabel = "Map", sx, children }: MapViewProps) {
     return (
         <Paper
-            ref={containerRef}
             role="region"
             aria-label={ariaLabel}
             sx={[
                 {
+                    position: "relative", overflow: "hidden", minWidth: 0, width: "100%", aspectRatio: "16 / 9", minHeight: 320,
                     "& .maplibregl-user-location-dot::before": { content: "none" },
-                    minWidth: 0, width: "100%", aspectRatio: "16 / 9", minHeight: 320,
                     "& .maplibregl-popup-content": { padding: "5px" },
                 },
                 ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
             ]}
-        />
+        >
+            <Box ref={containerRef} sx={{ width: "100%", height: "100%" }} />
+            {children}
+        </Paper>
     );
 }
