@@ -34,7 +34,10 @@ export function useMapLibre({ bounds, center, zoom, fitBoundsOptions = { padding
         const instance = new maplibre.Map({
             container: container.current,
             style: `https://tiles.openfreemap.org/styles/${colorMode === "dark" ? "dark" : "positron"}`,
-            attributionControl: { compact: true, customAttribution: '© <a href="https://datamall.lta.gov.sg" target="_blank" rel="noopener noreferrer">LTA DataMall</a>' },
+            attributionControl: {
+                compact: true,
+                customAttribution: '© <a href="https://datamall.lta.gov.sg" target="_blank" rel="noopener noreferrer">LTA DataMall</a>',
+            },
             ...(cfg.center !== undefined
                 ? { center: cfg.center, zoom: cfg.zoom ?? 15 }
                 : { bounds: cfg.bounds, fitBoundsOptions: cfg.fitBoundsOptions }),

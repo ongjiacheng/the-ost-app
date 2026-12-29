@@ -19,7 +19,10 @@ import type { TrainScheduleType } from "../types";
 import type { Route } from "./+types/train_.$train";
 
 export function meta({ params }: Route.MetaArgs) {
-    return [{ title: `${getLineGroup(params.train.toUpperCase())?.line ?? params.train} | One Stop Transport` }];
+    return [{
+        title: `${(getLineGroup(params.train.toUpperCase())?.line ?? params.train)
+            .replace(" MRT ", " ").replace(/ LRT Line$/, " LRT")} | One Stop Transport`,
+    }];
 }
 
 export async function loader({ params }: LoaderFunctionArgs) {
@@ -73,7 +76,9 @@ export async function loader({ params }: LoaderFunctionArgs) {
                     start: start + base,
                     stops,
                     lineCode: lines[line].prefixes[0],
-                    name: formatTrainDestination(getChainDestination(line, r, stops[0][0], schedule.runs, schedule.patterns, group, linked), stops.at(-1)![0], group),
+                    name: formatTrainDestination(
+                        getChainDestination(line, r, stops[0][0], schedule.runs, schedule.patterns, group, linked), stops.at(-1)![0], group
+                    ),
                     run: Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2)),
                 });
             }
@@ -115,14 +120,19 @@ export default function Line({ loaderData }: Route.ComponentProps) {
         <Container sx={{ pb: 2 }}>
             <Header
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: lrt ? "LRT" : "MRT", to: lrt ? "/lrt" : "/mrt" }, { label: line }]}
-                title={group.line}
+                title={group.line.replace(lrt ? " Line" : " MRT", "")}
                 variant="h3"
                 action={
                     <Toggle
                         ariaLabel="Line"
                         value={line}
-                        options={[{ value: "all", label: "All" }, ...Object.keys(lines).filter(code => code.endsWith("LRT") === lrt).map(code => ({ value: code, label: code }))]}
-                        onChange={code => navigate(code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code.toLowerCase()}`, { preventScrollReset: true })}
+                        options={[
+                            { value: "all", label: "All" },
+                            ...Object.keys(lines).filter(code => code.endsWith("LRT") === lrt).map(code => ({ value: code, label: code }))
+                        ]}
+                        onChange={code => navigate(
+                            code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code.toLowerCase()}`, { preventScrollReset: true }
+                        )}
                     />
                 }
             />

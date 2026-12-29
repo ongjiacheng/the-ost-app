@@ -31,7 +31,11 @@ const theme = createTheme({
                 }),
             },
         },
-        MuiLink: { styleOverrides: { root: ({ theme }) => [{ color: theme.palette.primary.dark }, theme.applyStyles("dark", { color: theme.palette.primary.light })]}},
+        MuiLink: {
+            styleOverrides: {
+                root: ({ theme }) => [{ color: theme.palette.primary.dark }, theme.applyStyles("dark", { color: theme.palette.primary.light })],
+            },
+        },
         MuiContainer: { styleOverrides: { root: { paddingTop: 8, paddingBottom: 8, paddingLeft: 0, paddingRight: 0, textAlign: "center"}}},
         MuiTableCell: { styleOverrides: { root: { paddingTop: 6, paddingBottom: 6, paddingLeft: 6, paddingRight: 6, whiteSpace: "pre-wrap"}}},
         MuiToggleButton: { styleOverrides: { root: { textTransform: "none" }, sizeSmall: { fontSize: "1rem" } }},
@@ -87,7 +91,12 @@ export default function AppShell({ children, fullHeight = true}: { children: Rea
             <CssBaseline enableColorScheme />
             <Box sx={{ ...(fullHeight ? { height: "100vh" } : { minHeight: "100vh" }), display: "flex", flexDirection: "column" }}>
                 <NavBar />
-                <Container component="main" sx={fullHeight ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: { xs: 1, sm: 2 } } : { flexGrow: 1, py: 6, px: { xs: 1, sm: 2 } }}>
+                <Container
+                    component="main"
+                    sx={fullHeight
+                        ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: { xs: 1, sm: 2 } }
+                        : { flexGrow: 1, py: 6, px: { xs: 1, sm: 2 } }}
+                >
                     {children}
                 </Container>
             </Box>

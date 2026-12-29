@@ -70,13 +70,16 @@ export default function Home() {
                 renderInput={params => <TextField {...params} label="Search" />}
             />
             <Typography variant="h5" sx={{ py: 2 }}>
-                Founded in 2015, One Stop Transport is an interest group about all things transportation, comprising of alumni from the School of Science and Technology, Singapore.
+                Founded in 2015, One Stop Transport is an interest group about all things transportation,
+                comprising of alumni from the School of Science and Technology, Singapore.
             </Typography>
             <Typography variant="h5" sx={{ py: 2 }}>
-                We are best known for our video works about the walk-cycle-ride travel modes, uploaded on 4 YouTube channels: 3449 Hyperlapses, Alvetor Transport, TheMainTrain, and Transit Evolution.
+                We are best known for our video works about the walk-cycle-ride travel modes, uploaded on 4 YouTube channels:
+                3449 Hyperlapses, Alvetor Transport, TheMainTrain, and Transit Evolution.
             </Typography>
             <Typography variant="h5" sx={{ py: 2 }}>
-                From the well-received bus service route visuals and park connector bikethroughs, to rides in Singapore and abroad, there is truly something for everyone!
+                From the well-received bus service route visuals and park connector bikethroughs,
+                to rides in Singapore and abroad, there is truly something for everyone!
             </Typography>
             <Stack direction="row" sx={{ justifyContent: "center", py: 2 }}>
                 <IconButton component="a" href="https://tinyurl.com/osthyperlapse"><YouTubeIcon /></IconButton>

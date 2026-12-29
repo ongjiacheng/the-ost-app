@@ -8,7 +8,10 @@ import Typography from "@mui/material/Typography";
 
 export type BreadcrumbItem = { label: string; to?: string; };
 
-export type HeaderProps = { breadcrumbs: BreadcrumbItem[]; title: React.ReactNode; variant?: "h2" | "h3"; icon?: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode; };
+export type HeaderProps = {
+    breadcrumbs: BreadcrumbItem[]; title: React.ReactNode; variant?: "h2" | "h3"; icon?: React.ReactNode; action?: React.ReactNode;
+    children?: React.ReactNode;
+};
 
 export default function Header({ breadcrumbs, title, variant = "h2", icon, action, children }: HeaderProps) {
     return (
@@ -27,15 +30,29 @@ export default function Header({ breadcrumbs, title, variant = "h2", icon, actio
                 })}
             </Breadcrumbs>
             <Box sx={{ textAlign: { xs: "center", md: "left" }, py: variant === "h3" ? 0 : 2 }}>
-                <Stack direction="row" sx={{ alignItems: "center", justifyContent: action ? { xs: "center", sm: "space-between" } : { xs: "center", sm: "flex-start" }, flexWrap: "wrap", gap: 1}}>
-                    <Typography component="h1" variant={variant} sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1}}>
+                <Stack
+                    direction="row"
+                    sx={{
+                        alignItems: "center",
+                        justifyContent: action ? { xs: "center", sm: "space-between" } : { xs: "center", sm: "flex-start" },
+                        flexWrap: "wrap",
+                        gap: 1,
+                    }}
+                >
+                    <Typography
+                        component="h1"
+                        variant={variant}
+                        sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}
+                    >
                         {title}
                         {icon}
                     </Typography>
                     {action}
                 </Stack>
                 {children && (
-                    <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1, mt: 1 }}>{children}</Stack>
+                    <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1, mt: 1 }}>
+                        {children}
+                    </Stack>
                 )}
             </Box>
         </>

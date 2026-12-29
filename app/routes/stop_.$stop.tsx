@@ -24,11 +24,19 @@ import type { Route } from "./+types/stop_.$stop";
 
 export async function loader({ params }: Route.LoaderArgs) {
     if (!/^\d{5}$/.test(params.stop)) throw new Response("Bus stop not found", { status: 404 });
-    const { nearby, roads, stations, routes, services, ...stop } = (await fetchJson<StopIndexType>(`stop/${params.stop}.json`, { error: "Failed to fetch bus stop"}))!;
+    const { nearby, roads, stations, routes, services, ...stop } = (await fetchJson<StopIndexType>(
+        `stop/${params.stop}.json`, { error: "Failed to fetch bus stop" }
+    ))!;
     if (stop.road) stop.road = expandRoadName(stop.road);
     const network: FeatureCollection = { type: "FeatureCollection", features: [] };
-    const maps = new Map(await Promise.all(services.map(async service => [service, await fetchJson<FeatureCollection<LineString>>(`map/${service}.geojson`, { optional: true })] as const)));
-    network.features.push({ type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name }});
+    const maps = new Map(await Promise.all(
+        services.map(async service => [
+            service, await fetchJson<FeatureCollection<LineString>>(`map/${service}.geojson`, { optional: true })
+        ] as const)
+    ));
+    network.features.push({
+        type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name }
+    });
     const byCode = new Map<string, { name: string; coordinates: Position }>();
     for (const { name, points } of [...nearby, ...stations]) {
         for (const { code, coordinates } of points ?? []) {
@@ -40,12 +48,16 @@ export async function loader({ params }: Route.LoaderArgs) {
         network.features.push({
             type: "Feature",
             geometry: { type: "Point", coordinates },
-            properties: { station: code, name, lineCode: code.slice(0, 2), offset: [0, (shared.findIndex(([id]) => id === code) - (shared.length - 1) / 2) * 24]},
+            properties: {
+                station: code, name, lineCode: code.slice(0, 2), offset: [0, (shared.findIndex(([id]) => id === code) - (shared.length - 1) / 2) * 24]
+            },
         });
     }
     const [longitude, latitude] = stop.coordinates;
     for (const { service, direction, distance: mileage, origin, endpoint } of routes) {
-        const segments = (maps.get(service)?.features ?? []) .filter(feature => Number(feature.properties?.direction) === direction) .map(feature => feature.geometry.coordinates)
+        const segments = (maps.get(service)?.features ?? [])
+            .filter(feature => Number(feature.properties?.direction) === direction)
+            .map(feature => feature.geometry.coordinates)
             .filter(points => points.length > 1);
         const target = mileage / 111.32;
         let distance = 0, best = Infinity, split = 0, point: number[] = [];
@@ -74,7 +86,10 @@ export async function loader({ params }: Route.LoaderArgs) {
             start++;
         }
         for (const [index, coordinates] of segments.entries()) {
-            network.features.push({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: { service, name: `Bus ${service}`, beforeStop: index < start }});
+            network.features.push({
+                type: "Feature", geometry: { type: "LineString", coordinates },
+                properties: { service, name: `Bus ${service}`, beforeStop: index < start }
+            });
         }
     }
     const grouped = new Map<string[], string[][]>();
@@ -106,7 +121,8 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
     const [show, setShow] = useState(false);
     const [live, setLive] = useState<Pick<BusArrivalType, "BusStopCode" | "Services">>();
     const services = live?.BusStopCode === stop.code ? live.Services : undefined;
-    const href = (service: string) => `/bus/${service}?stop=${stop.code}&visit=${(stop.schedules?.[service]?.findIndex(row => !row.hidden) ?? -1) + 1}`;
+    const href = (service: string) =>
+        `/bus/${service}?stop=${stop.code}&visit=${(stop.schedules?.[service]?.findIndex(row => !row.hidden) ?? -1) + 1}`;
 
     return (
         <Container sx={{ pb: 2 }}>
@@ -140,7 +156,10 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                     <StopMap stop={stop} network={network} services={services} />
                     <StopTimings key={stop.code} stop={stop} now={now} services={services} onRefresh={setLive} />
                 </Stack>
-                <Paper sx={{ flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" }, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                <Paper sx={{
+                    flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
+                    display: "flex", flexDirection: "column", overflow: "hidden"
+                }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
                         <Typography>Index to</Typography>
                         <Toggle

@@ -1,6 +1,7 @@
 import { lineMap } from "../constants";
 
-const base = "font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;line-height:1.5";
+const base = "font-family:Inter,sans-serif;font-weight:700;display:inline-block;"
+    + "width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;line-height:1.5";
 
 export function createStopCaplet(code: string) {
     const caplet = document.createElement("strong");

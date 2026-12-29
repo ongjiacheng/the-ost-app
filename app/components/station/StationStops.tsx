@@ -42,16 +42,31 @@ export default function StationStops({ stops }: StationStopsProps) {
                                                 key={exit}
                                                 size="small"
                                                 label={exit}
-                                                sx={{ fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "0.25em", "& .MuiChip-label": { px: 0 }, bgcolor: "#F8D45E", color: "#222"}}
+                                                sx={{
+                                                    fontSize: "1em",
+                                                    width: "1.75em",
+                                                    height: "1.75em",
+                                                    borderRadius: "0.25em",
+                                                    "& .MuiChip-label": { px: 0 },
+                                                    bgcolor: "#F8D45E",
+                                                    color: "#222",
+                                                }}
                                             />
                                         ))}
                                     </Stack>
                                 </TableCell>
                                 <TableCell>
                                     {stop.services.map(group => (
-                                        <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
+                                        <Typography
+                                            component="span"
+                                            variant="inherit"
+                                            key={group[0]}
+                                            sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}
+                                        >
                                             {group.map((service, i) => (
-                                                <Link key={service} component={RouterLink} to={`/bus/${service}`} underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
+                                                <Link key={service} component={RouterLink} to={`/bus/${service}`} underline="hover">
+                                                    {i ? service.replace(/^\d+/, "/") : service}
+                                                </Link>
                                             ))}
                                         </Typography>
                                     ))}

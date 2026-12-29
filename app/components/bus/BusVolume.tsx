@@ -60,25 +60,53 @@ export default function BusVolume({ route }: { route: BusStopType[] }) {
                                 <MenuItem value="202609">Sep 2026</MenuItem>
                             </Select>
                         </FormControl>
-                        <FormControlLabel control={<Switch checked={weekday} onChange={e => setWeekday(e.target.checked)} />} label={weekday ? "Weekday" : "Weekend"} />
-                        <FormControlLabel control={<Switch checked={day} onChange={e => setDay(e.target.checked)} />} label={day ? "By Day" : "By Hour"} />
+                        <FormControlLabel
+                            control={<Switch checked={weekday} onChange={e => setWeekday(e.target.checked)} />}
+                            label={weekday ? "Weekday" : "Weekend"}
+                        />
+                        <FormControlLabel
+                            control={<Switch checked={day} onChange={e => setDay(e.target.checked)} />}
+                            label={day ? "By Day" : "By Hour"}
+                        />
                     </Stack>
                     {!day && (
                         <Stack direction="row" spacing={2} sx={{ p: 2, flexShrink: 0 }}>
-                            <Typography id="hour-slider" sx={{ whiteSpace: "nowrap" }}>{`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}</Typography>
-                            <Slider aria-labelledby="hour-slider" value={hour} max={23} marks valueLabelDisplay="auto" onChange={(_, value) => setHour(value as number)} />
+                            <Typography id="hour-slider" sx={{ whiteSpace: "nowrap" }}>
+                                {`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}
+                            </Typography>
+                            <Slider
+                                aria-labelledby="hour-slider"
+                                value={hour}
+                                max={23}
+                                marks
+                                valueLabelDisplay="auto"
+                                onChange={(_, value) => setHour(value as number)}
+                            />
                         </Stack>
                     )}
-                    <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Origin-Destination Volumes" sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+                    <TableContainer
+                        component={Paper}
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Origin-Destination Volumes"
+                        sx={{ flex: 1, minHeight: 0, overflow: "auto" }}
+                    >
                         <Table>
                             <TableBody>
                                 <TableRow>
-                                    <TableCell align="center" sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}>↱</TableCell>
+                                    <TableCell
+                                        align="center"
+                                        sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}
+                                    >
+                                        ↱
+                                    </TableCell>
                                     {route.map(destination => (
                                         <TableCell
                                             align="center"
                                             key={destination.StopSequence}
-                                            sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}
+                                            sx={{
+                                                backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2,
+                                            }}
                                         >
                                             <StopCaplet code={destination.BusStopCode} />
                                         </TableCell>
@@ -86,7 +114,10 @@ export default function BusVolume({ route }: { route: BusStopType[] }) {
                                 </TableRow>
                                 {volume?.[period] && route.map((origin, i) => (
                                     <TableRow key={origin.StopSequence}>
-                                        <TableCell align="right" sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}>
+                                        <TableCell
+                                            align="right"
+                                            sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}
+                                        >
                                             <Typography variant="caption" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
                                                 {origin.BusStopName}<StopCaplet code={origin.BusStopCode} />
                                             </Typography>

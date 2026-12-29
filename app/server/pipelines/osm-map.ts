@@ -32,7 +32,8 @@ export async function buildMap(bucket: Bucket, root: number, emit?: (message: st
     emit?.("Downloading (0/1)...");
     let items: OpenStreetMapType[] = [];
     for await (const { elements } of fetchOpenStreetMap([root])) items = elements;
-    const routes = new Set(items .filter((element): element is Extract<OpenStreetMapType, { type: "relation" }> => element.type === "relation" && element.id !== root)
+    const routes = new Set(items
+        .filter((element): element is Extract<OpenStreetMapType, { type: "relation" }> => element.type === "relation" && element.id !== root)
         .flatMap(relation => {
             if (relation.tags?.type === "route") return [relation.id];
             if (relation.tags?.type !== "route_master") return [];
@@ -71,7 +72,11 @@ export async function buildMap(bucket: Bucket, root: number, emit?: (message: st
             if (root === 3149676 && member.role?.startsWith("platform")) continue;
             const way = ways.get(member.ref);
             if (!way) throw new Error(`Missing OSM way ${member.ref} in relation ${id}.`);
-            const coordinates = way.map(ref => { const node = nodes.get(ref); if (!node) throw new Error(`Missing OSM node ${ref} in relation ${id}.`); return [node.lon, node.lat]; });
+            const coordinates = way.map(ref => {
+                const node = nodes.get(ref);
+                if (!node) throw new Error(`Missing OSM node ${ref} in relation ${id}.`);
+                return [node.lon, node.lat];
+            });
             features.push({
                 type: "Feature",
                 properties: root === 3149676

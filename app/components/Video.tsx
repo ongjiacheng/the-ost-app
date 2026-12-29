@@ -2,10 +2,14 @@ import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardMedia from "@mui/material/CardMedia";
 
-export type VideoProps = { id: string; iframe: React.RefObject<HTMLIFrameElement | null>; title?: string; published?: string; start?: number; autoplay?: boolean; };
+export type VideoProps = {
+    id: string; iframe: React.RefObject<HTMLIFrameElement | null>; title?: string; published?: string; start?: number; autoplay?: boolean;
+};
 
 export default function Video({ id, iframe, title, published, start = 0, autoplay = false }: VideoProps) {
-    const params = new URLSearchParams({ rel: "0", playsinline: "1", enablejsapi: "1", mute: "1", cc_load_policy: "0", start: String(start), autoplay: autoplay ? "1" : "0"});
+    const params = new URLSearchParams({
+        rel: "0", playsinline: "1", enablejsapi: "1", mute: "1", cc_load_policy: "0", start: String(start), autoplay: autoplay ? "1" : "0",
+    });
     return (
         <Card sx={{ flex: { md: 1 }, minWidth: 0, width: "100%" }}>
             <CardMedia

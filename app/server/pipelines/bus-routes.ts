@@ -23,7 +23,11 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
         if (!service.OriginCode && !service.DestinationCode &&
             !routes.some(route => route.ServiceNo === service.ServiceNo && route.Direction === service.Direction)) continue;
         const file = files.get(service.ServiceNo) ?? { services: [], stops: [] };
-        file.services.push({ ...service, OriginName: stopsByCode.get(service.OriginCode)!.Description, DestinationName: stopsByCode.get(service.DestinationCode)!.Description});
+        file.services.push({
+            ...service,
+            OriginName: stopsByCode.get(service.OriginCode)!.Description,
+            DestinationName: stopsByCode.get(service.DestinationCode)!.Description,
+        });
         files.set(service.ServiceNo, file);
     }
     const stationsByStop = new Map<string, (typeof nearbyStations)[number][]>();
@@ -72,8 +76,10 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
         alt.set(route.ServiceNo, [serviceNo, suffix]);
     }
 
-    const sortedAltRoutes = new Map([...altRoutes].map(([stopCode, map]) => [stopCode, [...map.values()].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))]));
-    for (const { name, stop: row } of [...busRoutes.values()].sort((a, b) => a.stop.Direction - b.stop.Direction || a.stop.StopSequence - b.stop.StopSequence)) {
+    const sortedAltRoutes = new Map([...altRoutes].map(([stopCode, map]) =>
+        [stopCode, [...map.values()].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))]));
+    for (const { name, stop: row } of [...busRoutes.values()]
+        .sort((a, b) => a.stop.Direction - b.stop.Direction || a.stop.StopSequence - b.stop.StopSequence)) {
         const alt = sortedAltRoutes.get(row.BusStopCode)!;
         row.AltSvcNo = alt.map(a => a[0]);
         row.AltSvcSuffix = alt.map(a => a[1]);
@@ -85,7 +91,10 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
         features: stops.map(stop => ({
             type: "Feature",
             id: stop.BusStopCode,
-            properties: { code: stop.BusStopCode, name: stop.Description, road: stop.RoadName, services: sortedAltRoutes.get(stop.BusStopCode)?.map(([no, suffix]) => `${no}${suffix}`) ?? []},
+            properties: {
+                code: stop.BusStopCode, name: stop.Description, road: stop.RoadName,
+                services: sortedAltRoutes.get(stop.BusStopCode)?.map(([no, suffix]) => `${no}${suffix}`) ?? [],
+            },
             geometry: { type: "Point", coordinates: [stop.Longitude, stop.Latitude] },
         })),
     };
@@ -157,7 +166,9 @@ export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) 
     const indexes = new Map<string, StopIndexType | StationIndexType>();
     for (const { properties, geometry } of stops.features) {
         const { code, services } = properties;
-        const index: Required<StopIndexType> = { ...properties, schedules: {}, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: []};
+        const index: Required<StopIndexType> = {
+            ...properties, schedules: {}, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: [],
+        };
         for (const row of nearby.get(code) ?? []) {
             const station = map.get(row.StnName);
             if (!station) continue;
@@ -177,7 +188,10 @@ export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) 
                 if (stop.BusStopCode !== code) return [];
                 const direction = route.services.find(item => item.Direction === stop.Direction);
                 const { WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus } = stop;
-                const timing = { origin: direction?.OriginCode, destination: direction?.DestinationCode, WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus};
+                const timing = {
+                    origin: direction?.OriginCode, destination: direction?.DestinationCode,
+                    WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus,
+                };
                 const streets = new Set<string>();
                 const leg = [];
                 for (let j = i + 1; j < route.stops.length; j++) {

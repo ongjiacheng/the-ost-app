@@ -32,7 +32,9 @@ export default function BusMap({ service, network: collection, route, timecodes,
     const highlight = useEffectEvent((map: maplibre.Map) => {
         if (!map.getLayer("current")) return;
         map.setFilter("current", ["in", ["id"], ["literal", [statuses.indexOf("current"), statuses.indexOf("next")]]]);
-        map.setPaintProperty("current", "circle-color", ["case", ["==", ["id"], statuses.indexOf("current")], palette.secondary.main, palette.primary.main]);
+        map.setPaintProperty("current", "circle-color", [
+            "case", ["==", ["id"], statuses.indexOf("current")], palette.secondary.main, palette.primary.main,
+        ]);
         const index = statuses.indexOf("next") >= 0 ? statuses.indexOf("next") : statuses.indexOf("current");
         if (route[index]) {
             const b = new maplibre.LngLatBounds([route[index].Longitude, route[index].Latitude], [route[index].Longitude, route[index].Latitude]);
@@ -52,7 +54,9 @@ export default function BusMap({ service, network: collection, route, timecodes,
             type: "Feature" as const,
             id: index,
             properties: {
-                start: timecodes[stop.Direction]?.find(s => s.code === stop.BusStopCode)?.time?.[route.slice(0, index + 1).filter(s => s.BusStopCode === stop.BusStopCode).length - 1] ?? 0,
+                start: timecodes[stop.Direction]?.find(s => s.code === stop.BusStopCode)?.time?.[
+                    route.slice(0, index + 1).filter(s => s.BusStopCode === stop.BusStopCode).length - 1
+                ] ?? 0,
                 code: stop.BusStopCode,
                 name: stop.BusStopName
             },
@@ -66,7 +70,9 @@ export default function BusMap({ service, network: collection, route, timecodes,
         map.addLayer({
             id: "stops", type: "circle", source: "stops",
             paint: {
-                "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], color],
+                "circle-color": [
+                    "case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], color,
+                ],
                 "circle-radius": ["interpolate", ["linear"], ["zoom"],
                     10, ["case", ["boolean", ["feature-state", "hover"], false], 7, 5],
                     16, ["case", ["boolean", ["feature-state", "hover"], false], 12, 8]
@@ -131,7 +137,10 @@ export default function BusMap({ service, network: collection, route, timecodes,
             }
             const { type, load, code, name, eta } = feature.properties;
             if (feature.layer.id === "buses") {
-                const info = [typeMap[type] && `${typeMap[type]}${type === "BD" ? "" : " Deck"}`, occupancyMap[load] && `${occupancyMap[load]} Load`].filter(Boolean).join(" | ");
+                const info = [
+                    typeMap[type] && `${typeMap[type]}${type === "BD" ? "" : " Deck"}`,
+                    occupancyMap[load] && `${occupancyMap[load]} Load`,
+                ].filter(Boolean).join(" | ");
                 detail.textContent = `Arrives ${formatArrival(eta, Date.now())}`;
                 content.replaceChildren(info ? `${info}\n` : "", "Next ", createStopCaplet(code), name, detail);
             } else if (stop !== undefined) {
@@ -169,7 +178,10 @@ export default function BusMap({ service, network: collection, route, timecodes,
             try {
                 const sampled = sampleBusStops(stops, service);
                 const arrivals = await Promise.allSettled(sampled.map(stop =>
-                    fetch(`/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`, { signal: controller.signal })
+                    fetch(
+                        `/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`,
+                        { signal: controller.signal }
+                    )
                         .then(response => {
                             if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
                             return response.json() as Promise<BusArrivalType>;
@@ -183,7 +195,9 @@ export default function BusMap({ service, network: collection, route, timecodes,
 
                 (map.getSource("buses") as maplibre.GeoJSONSource).setData({
                     type: "FeatureCollection",
-                    features: stitchBusArrivals(stops, sampled, arrivals.map(item => item.status === "fulfilled" ? item.value : undefined), service).map(bus => ({
+                    features: stitchBusArrivals(
+                        stops, sampled, arrivals.map(item => item.status === "fulfilled" ? item.value : undefined), service
+                    ).map(bus => ({
                         type: "Feature" as const,
                         properties: {
                             color: bus.load === "SEA" ? palette.success.main

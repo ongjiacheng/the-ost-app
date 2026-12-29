@@ -25,7 +25,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <head>
                 <meta charSet="UTF-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6041828430467042" crossOrigin="anonymous"></script>
+                <script async crossOrigin="anonymous"
+                    src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6041828430467042"></script>
                 <Meta />
                 <Links />
             </head>

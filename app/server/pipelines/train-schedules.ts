@@ -24,7 +24,9 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
     const buildSeconds = (time: string) => time.split(":").reduce((sum, val) => sum * 60 + Number(val), 0);
     function buildRows(file: string) {
         const data = files[file + ".txt"];
-        return Readable.from((function* () { for (let i = 0; i < data.length; i += 65536) yield Buffer.from(data.subarray(i, i + 65536)); })()).pipe(csv());
+        return Readable.from((function* () {
+            for (let i = 0; i < data.length; i += 65536) yield Buffer.from(data.subarray(i, i + 65536));
+        })()).pipe(csv());
     }
     const calendar: TrainScheduleType["calendar"] = {};
     for await (const row of buildRows("calendar")) {
@@ -59,7 +61,10 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
         schedules[line] ??= { calendar, patterns: [], runs: [], locations: {}, exits: {} };
         indexes[line] ??= new Map();
         blocks[line] ??= [];
-        trips.set(row.trip_id, { line, id: row.trip_id, service: row.service_id, destination: row.trip_headsign, block: row.block_id?.trim() || undefined, stops: []});
+        trips.set(row.trip_id, {
+            line, id: row.trip_id, service: row.service_id, destination: row.trip_headsign,
+            block: row.block_id?.trim() || undefined, stops: [],
+        });
     }
     for await (const row of buildRows("stop_times")) {
         const entry = trips.get(row.trip_id);
@@ -91,7 +96,11 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
         const services = [...new Set(schedule.runs.map(run => run[1]))];
         const end = services.map(id => calendar[id]?.end ?? "").sort().at(-1) ?? "";
         const active = { WD: new Set<string>(), SAT: new Set<string>(), SUN: new Set<string>() };
-        for (const date = new Date(Date.now() + 28_800_000); !active.WD.size || !active.SAT.size || !active.SUN.size; date.setUTCDate(date.getUTCDate() + 1)) {
+        for (
+            const date = new Date(Date.now() + 28_800_000);
+            !active.WD.size || !active.SAT.size || !active.SUN.size;
+            date.setUTCDate(date.getUTCDate() + 1)
+        ) {
             const day = date.toISOString().slice(0, 10).replaceAll("-", "");
             if (day > end) break;
             const weekday = date.getUTCDay();
@@ -109,7 +118,11 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
         const linked = links.some(v => v !== undefined);
         const group = getLineGroup(line);
         const types = ["WD", "SAT", "SUN"] as const;
-        const rows = new Map<string, { code: string; timing: NonNullable<TrainScheduleType["timings"]>[string][number]; ranges: Partial<Record<typeof types[number], [number, number]>>; }>();
+        const rows = new Map<string, {
+            code: string;
+            timing: NonNullable<TrainScheduleType["timings"]>[string][number];
+            ranges: Partial<Record<typeof types[number], [number, number]>>;
+        }>();
         for (let r = 0; r < schedule.runs.length; r++) {
             const [, service, index, base, next] = schedule.runs[r];
             const days = types.filter(type => active[type].has(service));
@@ -121,7 +134,9 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
                 const dest = getChainDestination(line, r, code, schedule.runs, schedule.patterns, group?.stations, linked);
                 const via = terminating ? undefined : getTrainVia(line, code, stops[i + 1][0], dest);
                 const key = JSON.stringify([code, platform, dest, via, terminating || undefined]);
-                if (!rows.has(key)) rows.set(key, { code, timing: { platform, destination: dest, via, ...(terminating && { terminating }) }, ranges: {} });
+                if (!rows.has(key)) rows.set(key, {
+                    code, timing: { platform, destination: dest, via, ...(terminating && { terminating }) }, ranges: {},
+                });
                 const { ranges } = rows.get(key)!;
                 const val = base + (terminating ? arrival : departure);
                 for (const type of days) {

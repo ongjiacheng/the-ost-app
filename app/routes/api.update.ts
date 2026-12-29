@@ -83,7 +83,8 @@ export async function action({ request }: Route.ActionArgs) {
         if (!(file instanceof File) || !/^\d+[A-Za-z]?_[12]\.json$/.test(file.name)) {
             return "Invalid timecode upload.";
         }
-        await bucket.file(`timecodes/${file.name}`).save(Buffer.from(await file.arrayBuffer()), { gzip: true, metadata: { cacheControl: "no-cache" }});
+        await bucket.file(`timecodes/${file.name}`)
+            .save(Buffer.from(await file.arrayBuffer()), { gzip: true, metadata: { cacheControl: "no-cache" } });
         await record(bucket, update);
         return `Uploaded ${file.name} to timecodes.`;
     }

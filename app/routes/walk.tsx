@@ -19,7 +19,10 @@ export async function loader() {
 export default function Walk({ loaderData: { videos } }: Route.ComponentProps) {
     return (
         <Container sx={{ pb: 2 }}>
-            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "Walk" }]} title="Walk" icon={<DirectionsWalkIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />} />
+            <Header
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Walk" }]} title="Walk"
+                icon={<DirectionsWalkIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
+            />
             <VideoTable title="Walking Transfers" ariaLabel="Walking transfers" videos={videos} />
         </Container>
     );

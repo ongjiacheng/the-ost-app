@@ -26,7 +26,9 @@ export function meta() {
 }
 
 export async function loader() {
-    return { stops: (await fetchJson<FeatureCollection<Point, { code: string; name: string }>>("bus.geojson", { error: "Failed to fetch bus stop map"}))!};
+    return {
+        stops: (await fetchJson<FeatureCollection<Point, { code: string; name: string }>>("bus.geojson", { error: "Failed to fetch bus stop map" }))!
+    };
 }
 
 const views = [{ value: "type", label: "Type / Number" }, { value: "package", label: "Package / Operator" }];
@@ -88,7 +90,9 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 type: "circle",
                 source: "stops",
                 paint: {
-                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], "#A1D242"],
+                    "circle-color": [
+                        "case", ["boolean", ["feature-state", "hover"], false], palette.common[colorMode === "dark" ? "white" : "black"], "#A1D242"
+                    ],
                     "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
                         10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
                         16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5],

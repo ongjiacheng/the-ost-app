@@ -33,7 +33,10 @@ export default function Train({ mode, mapData }: TrainProps) {
                     <Toggle
                         ariaLabel="Line"
                         value="all"
-                        options={[{ value: "all", label: "All" }, ...Object.keys(lines).filter(id => id.endsWith("LRT") === lrt).map(id => ({ value: id, label: id }))]}
+                        options={[
+                            { value: "all", label: "All" },
+                            ...Object.keys(lines).filter(id => id.endsWith("LRT") === lrt).map(id => ({ value: id, label: id })),
+                        ]}
                         onChange={id => { if (id !== "all") navigate(`/train/${id.toLowerCase()}`); }}
                     />
                 }

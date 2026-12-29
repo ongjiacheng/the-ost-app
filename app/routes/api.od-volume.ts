@@ -13,7 +13,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     const destination = searchParams.getAll("Destination");
     const period = searchParams.get("Period") as string;
 
-    return (await db.pipeline() .collection("pv_bus") .where(field("o").equalAny(origin)) .where(field("d").equalAny(destination)) .where(field("p").equal(period)) .execute()).results
+    return (await db.pipeline().collection("pv_bus")
+        .where(field("o").equalAny(origin))
+        .where(field("d").equalAny(destination))
+        .where(field("p").equal(period))
+        .execute()).results
         .map(doc => doc.data() as ODVolumeType)
         .reduce((acc: VolumeMapType, pair) => {
             acc[pair.o] = acc[pair.o] || {};

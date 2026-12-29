@@ -26,7 +26,11 @@ import type { Route } from "./+types/bus_.$bus";
 
 export function meta({ loaderData }: Route.MetaArgs) {
     return [
-        { title: [loaderData.pack?.operator, loaderData.category, `Bus Service ${loaderData.serviceNo} | One Stop Transport`].filter(Boolean).join(" ") },
+        {
+            title: [
+                loaderData.pack?.operator, loaderData.category, `Bus Service ${loaderData.serviceNo} | One Stop Transport`
+            ].filter(Boolean).join(" ")
+        },
         { name: "description", content: loaderData.description }
     ];
 }
@@ -34,7 +38,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export async function loader({ params }: Route.LoaderArgs) {
     const serviceNo = params.bus;
     const [bus, hyperlapses, maps, timecodes] = await Promise.all([
-        fetchJson<BusRouteType>(`bus/${serviceNo}.json`, { error: "Failed to fetch bus service.", optional: true}).then(data => data ?? { stops: [], services: [] }),
+        fetchJson<BusRouteType>(`bus/${serviceNo}.json`, { error: "Failed to fetch bus service.", optional: true })
+            .then(data => data ?? { stops: [], services: [] }),
         fetchJson<HyperlapseType[]>(`hyperlapse/${serviceNo}.json`, { optional: true }).then(data => data ?? []),
         fetchJson<FeatureCollection<LineString>>(`map/${serviceNo}.geojson`, { optional: true }).then(data => data as FeatureCollection<LineString>),
         Promise.all([1, 2].map(direction =>
@@ -58,11 +63,15 @@ export async function loader({ params }: Route.LoaderArgs) {
     return { serviceNo, pack, category, description, routes, services, hyperlapses, maps, timecodes };
 }
 
-export default function Bus({ loaderData: { serviceNo, pack, category, description, routes, services, hyperlapses, maps, timecodes } }: Route.ComponentProps) {
+export default function Bus({
+    loaderData: { serviceNo, pack, category, description, routes, services, hyperlapses, maps, timecodes }
+}: Route.ComponentProps) {
     const type = busType.find(item => item.services.flat().includes(serviceNo))?.name;
     const [searchParams] = useSearchParams();
     const target = routes.filter(stop => stop.BusStopCode === searchParams.get("stop"))[Math.max(0, Number(searchParams.get("visit") || 1) - 1)];
-    const [direction, setDirection] = useState(target?.Direction ?? services.find(service => service.Direction === Number(searchParams.get("direction")))?.Direction ?? 1);
+    const [direction, setDirection] = useState(
+        target?.Direction ?? services.find(service => service.Direction === Number(searchParams.get("direction")))?.Direction ?? 1
+    );
     const [journey, setJourney] = useState(false);
     const [volume, setVolume] = useState<string | null>(null);
     const route = useMemo(() => routes.filter(stop => stop.Direction === direction), [routes, direction]);
@@ -73,7 +82,9 @@ export default function Bus({ loaderData: { serviceNo, pack, category, descripti
             route.filter(stop => stop.BusStopCode === target.BusStopCode && stop.StopSequence <= target.StopSequence).length - 1
         ]
         : 0) ?? 0;
-    const map = useMemo(() => ({ ...maps, features: maps.features.filter(f => String(f.properties?.direction) === String(direction)) }), [maps, direction]);
+    const map = useMemo(
+        () => ({ ...maps, features: maps.features.filter(f => String(f.properties?.direction) === String(direction)) }), [maps, direction]
+    );
     const [stopStatuses, setStopStatuses] = useState<{ videoId: string; direction: number; statuses: StatusType[] } | null>(null);
     const statuses = stopStatuses?.videoId === hyperlapse?.videoId && stopStatuses?.direction === direction ? stopStatuses.statuses : [];
 
@@ -110,7 +121,9 @@ export default function Bus({ loaderData: { serviceNo, pack, category, descripti
                         <Toggle
                             ariaLabel="Direction"
                             value={direction}
-                            options={services.map(s => ({ value: s.Direction, label: s.Direction, ariaLabel: `Direction ${s.Direction} to ${s.DestinationName}`}))}
+                            options={services.map(s => ({
+                                value: s.Direction, label: s.Direction, ariaLabel: `Direction ${s.Direction} to ${s.DestinationName}`
+                            }))}
                             onChange={value => {
                                 setDirection(value);
                                 setJourney(false);

@@ -2,7 +2,10 @@ import { saveJson, type Bucket } from "../storage";
 
 import type { HyperlapseType, VideoType } from "../../types";
 
-type YouTubeType = { snippet: Pick<VideoType, "position" | "publishedAt" | "title"> & { videoOwnerChannelTitle?: string; resourceId: { videoId: string }; }; };
+type YouTubeType = {
+    snippet: Pick<VideoType, "position" | "publishedAt" | "title">
+        & { videoOwnerChannelTitle?: string; resourceId: { videoId: string } };
+};
 
 export async function fetchYouTube(playlistId: string) {
     const endpoint = process.env.YOUTUBE_PLAYLIST_URL;
@@ -44,7 +47,9 @@ export async function buildBusHyperlapse(bucket: Bucket, emit?: (message: string
     const files = new Map<string, HyperlapseType[]>();
 
     for (const video of videos) {
-        const service = video.title.match(/(?:Trunk|Feeder|Jurong Industrial|Limited-Stop|Express|City Direct|Bus|Route|Service)\s+(\d+[A-Za-z]?)/i)?.[1];
+        const service = video.title.match(
+            /(?:Trunk|Feeder|Jurong Industrial|Limited-Stop|Express|City Direct|Bus|Route|Service)\s+(\d+[A-Za-z]?)/i
+        )?.[1];
         if (!service) continue;
 
         const explicit = video.title.match(/Direction\s+(\d+)/i)?.[1];

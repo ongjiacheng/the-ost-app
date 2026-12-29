@@ -52,4 +52,9 @@ export const lineMap: Record<string, ThemeColorsType> = {
     PW: { light: "#5F6C5D", dark: "#9CAA9A" }
 };
 
-export const crowdMap = { l: { label: "Low", color: "#288447" }, m: { label: "Moderate", color: "#d78100" }, h: { label: "High", color: "#cf3535" }, NA: { label: "Unavailable", color: "#81878d" } };
+export const crowdMap = {
+    l: { label: "Low", color: "#288447" },
+    m: { label: "Moderate", color: "#d78100" },
+    h: { label: "High", color: "#cf3535" },
+    NA: { label: "Unavailable", color: "#81878d" },
+};

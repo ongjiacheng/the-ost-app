@@ -41,7 +41,9 @@ export async function loader({ params }: Route.LoaderArgs) {
     const names = stationsBySlug[params.station]?.[0];
     if (!names) throw new Response("Station not found", { status: 404 });
     const { chinese, malay, tamil } = names;
-    const { exits = [], stops, stations, ...station } = (await fetchJson<StationIndexType>(`station/${params.station}.json`, { error: "Failed to fetch station"}))!;
+    const { exits = [], stops, stations, ...station } = (await fetchJson<StationIndexType>(
+        `station/${params.station}.json`, { error: "Failed to fetch station" }
+    ))!;
     const network: FeatureCollection = {
         type: "FeatureCollection",
         features: exits.map(({ code, coordinates }) => ({ type: "Feature", geometry: { type: "Point", coordinates }, properties: { exit: code } })),
@@ -74,7 +76,8 @@ export async function loader({ params }: Route.LoaderArgs) {
                     ...row,
                     code,
                     via,
-                    to: via ?? group?.stations.find(s => s.english === destination.split(" Service ")[0])?.code.split(" ").find(id => id.startsWith(code.slice(0, 2))),
+                    to: via ?? group?.stations.find(s => s.english === destination.split(" Service ")[0])?.code.split(" ")
+                        .find(id => id.startsWith(code.slice(0, 2))),
                     destination: via ? destination.replace(/^(?:Choa Chu Kang|Sengkang|Punggol) /i, "") : destination,
                     regular: terminus[line]?.some(name => name.toLowerCase() === destination.toLowerCase()) ?? false,
                 });
@@ -123,7 +126,8 @@ export async function loader({ params }: Route.LoaderArgs) {
                             first: value,
                             last: value,
                             trains: [],
-                            to: via ?? group?.stations.find(s => s.english === dest.split(" Service ")[0])?.code.split(" ").find(id => id.startsWith(code.slice(0, 2))),
+                            to: via ?? group?.stations.find(s => s.english === dest.split(" Service ")[0])?.code.split(" ")
+                                .find(id => id.startsWith(code.slice(0, 2))),
                             destination: via ? dest.replace(/^(?:Choa Chu Kang|Sengkang|Punggol) /i, "") : dest,
                             regular: terminus[line]?.some(name => name.toLowerCase() === dest.toLowerCase()) ?? false,
                         };
@@ -161,7 +165,10 @@ export async function loader({ params }: Route.LoaderArgs) {
             network.features.push({
                 type: "Feature",
                 geometry: { type: "Point", coordinates },
-                properties: { station: code, slug, stationCodes: ids.join(" "), name: rows[0].english, lineCode, offset: [0, (shared.indexOf(code) - (shared.length - 1) / 2) * 24]},
+                properties: {
+                    station: code, slug, stationCodes: ids.join(" "), name: rows[0].english, lineCode,
+                    offset: [0, (shared.indexOf(code) - (shared.length - 1) / 2) * 24]
+                },
             });
         }
     }
@@ -188,7 +195,9 @@ export async function loader({ params }: Route.LoaderArgs) {
     }
     for (const row of timings.values()) row.trains.sort((a, b) => a.departure - b.departure);
     for (const stop of stops) {
-        network.features.push({ type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name }});
+        network.features.push({
+            type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name }
+        });
     }
     const grouped = new Map<string[], string[][]>();
     for (const row of [...stops, ...stations]) {
@@ -211,7 +220,8 @@ export async function loader({ params }: Route.LoaderArgs) {
             coordinates: station.codes.map(code => locations.get(code)?.coordinates).find(Boolean),
             platformGroups: [...platforms.values()].map(({ coordinates, letters }) => ({
                 coordinates,
-                labels: [...letters].flatMap(([lineCode, values]) => [...values].map(label => ({ lineCode, label }))) .sort((a, b) => a.label.localeCompare(b.label)),
+                labels: [...letters].flatMap(([lineCode, values]) => [...values].map(label => ({ lineCode, label })))
+                    .sort((a, b) => a.label.localeCompare(b.label)),
             })),
         },
         network,
@@ -233,16 +243,27 @@ export default function Station({ loaderData: { station, network, now, stops, st
     const lrt = station.lines.every(line => line.endsWith("LRT"));
     return (
         <Container sx={{ pb: 2 }}>
-            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: lrt ? "LRT" : "MRT", to: lrt ? "/lrt" : "/mrt" }, { label: station.name }]} title={station.name} variant="h3">
-                <StationCaplet code={station.codes.join(" ")} large to={code => { const line = getLineByPrefix(code.slice(0, 2)); return line ? `/train/${line.toLowerCase()}` : undefined; }} />
-                {[station.chinese, station.malay, station.tamil].map(name => name && (<Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />))}
+            <Header
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: lrt ? "LRT" : "MRT", to: lrt ? "/lrt" : "/mrt" }, { label: station.name }]}
+                title={station.name} variant="h3"
+            >
+                <StationCaplet
+                    code={station.codes.join(" ")} large
+                    to={code => { const line = getLineByPrefix(code.slice(0, 2)); return line ? `/train/${line.toLowerCase()}` : undefined; }}
+                />
+                {[station.chinese, station.malay, station.tamil].map(
+                    name => name && (<Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />)
+                )}
             </Header>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 <Stack sx={{ flex: { md: 1 }, minWidth: 0, gap: 1 }}>
                     <StationMap station={station} network={network} tracks={tracks} trips={trips} />
                     <StationTimings key={station.name} station={station} now={now} />
                 </Stack>
-                <Paper sx={{ flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" }, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                <Paper sx={{
+                    flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
+                    display: "flex", flexDirection: "column", overflow: "hidden"
+                }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
                         <Typography>Index to</Typography>
                         <Toggle
@@ -255,7 +276,9 @@ export default function Station({ loaderData: { station, network, now, stops, st
                     </Stack>
                     <Box key={String(show)} tabIndex={0} sx={{ px: 1, overflow: "auto" }}>
                         {show
-                            ? <ConnectionTable heading="Train Station" ariaLabel="Index To Stations" rows={stations} serviceHref={service => `/bus/${service}`} />
+                            ? <ConnectionTable
+                                heading="Train Station" ariaLabel="Index To Stations" rows={stations} serviceHref={service => `/bus/${service}`}
+                            />
                             : <StationStops stops={stops} />}
                     </Box>
                 </Paper>

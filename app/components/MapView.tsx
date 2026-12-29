@@ -11,7 +11,11 @@ export default function MapView({ containerRef, ariaLabel = "Map", sx }: MapView
             role="region"
             aria-label={ariaLabel}
             sx={[
-                { "& .maplibregl-user-location-dot::before": { content: "none" }, minWidth: 0, width: "100%", aspectRatio: "16 / 9", minHeight: 320, "& .maplibregl-popup-content": { padding: "5px" }},
+                {
+                    "& .maplibregl-user-location-dot::before": { content: "none" },
+                    minWidth: 0, width: "100%", aspectRatio: "16 / 9", minHeight: 320,
+                    "& .maplibregl-popup-content": { padding: "5px" },
+                },
                 ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
             ]}
         />

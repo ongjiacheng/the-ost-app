@@ -54,7 +54,10 @@ export function stitchBusArrivals(
             if (bus.OriginCode && service.OriginCode && bus.OriginCode !== service.OriginCode) return [];
             if (bus.DestinationCode && service.DestinationCode && bus.DestinationCode !== service.DestinationCode) return [];
             if (visits.length > 1 && bus.VisitNumber && Number(bus.VisitNumber) !== visits.indexOf(stop) + 1) return [];
-            return [{ eta, lng: parseFloat(bus.Longitude), lat: parseFloat(bus.Latitude), type: bus.Type, load: bus.Load, code: stop.BusStopCode, name: stop.BusStopName }];
+            return [{
+                eta, lng: parseFloat(bus.Longitude), lat: parseFloat(bus.Latitude),
+                type: bus.Type, load: bus.Load, code: stop.BusStopCode, name: stop.BusStopName,
+            }];
         }).sort((a, b) => a.eta - b.eta);
         return buses.length ? [{ stop, buses }] : [];
     });

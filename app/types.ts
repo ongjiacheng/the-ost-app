@@ -52,7 +52,10 @@ export type BusDatamallType = {
 
 export type BusStopType = Omit<BusDatamallType["stop"], "Description">
     & Omit<BusDatamallType["route"], "ServiceNo">
-    & { AltSvcNo: number[]; AltSvcSuffix: string[]; BusStopName: string; ServiceNo: number; ServiceSuffix: string; StnCode: string[]; StnExit: string[]; StnName: string[]; };
+    & {
+        AltSvcNo: number[]; AltSvcSuffix: string[]; BusStopName: string; ServiceNo: number;
+        ServiceSuffix: string; StnCode: string[]; StnExit: string[]; StnName: string[];
+    };
 
 export type BusServiceType = BusDatamallType["service"] & { OriginName: string; DestinationName: string; };
 
@@ -61,7 +64,8 @@ export type BusRouteType = { services: BusServiceType[]; stops: BusStopType[]; }
 export type BusGeoJsonType = FeatureCollection<Point, { code: string; name: string; road: string; services: string[]; }>;
 
 export type StopIndexType = {
-    schedules?: Record<string, (Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`> & { origin?: string; destination?: string; label?: string; hidden?: boolean })[]>;
+    schedules?: Record<string, (Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`>
+        & { origin?: string; destination?: string; label?: string; hidden?: boolean })[]>;
     code: string;
     name: string;
     road: string;
@@ -87,7 +91,10 @@ export type TrainStationType = { english: string; chinese: string; malay?: strin
 
 export type TrainCrowdType = { Station: string; StartTime: string; EndTime: string; CrowdLevel: "l" | "m" | "h" | "NA"; };
 
-export type TrainTripType = { id: string; destination: string; service: string; stops: [code: string, arrival: number, departure: number, platform: string][]; };
+export type TrainTripType = {
+    id: string; destination: string; service: string;
+    stops: [code: string, arrival: number, departure: number, platform: string][];
+};
 
 export type TrainTimingType = {
     code: string;
@@ -101,7 +108,10 @@ export type TrainTimingType = {
 };
 
 export type TrainScheduleType = {
-    timings?: Record<string, { platform: string; destination: string; via?: string; terminating?: boolean; WD?: [string, string]; SAT?: [string, string]; SUN?: [string, string]; }[]>;
+    timings?: Record<string, {
+        platform: string; destination: string; via?: string; terminating?: boolean;
+        WD?: [string, string]; SAT?: [string, string]; SUN?: [string, string];
+    }[]>;
     calendar: Record<string, { start: string; end: string; days: boolean[]; exceptions: Record<string, boolean> }>;
     locations: Record<string, Position>;
     exits?: Record<string, { code: string; coordinates: Position }[]>;

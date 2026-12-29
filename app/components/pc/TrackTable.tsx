@@ -20,7 +20,11 @@ import StationCaplet from "../StationCaplet";
 
 import type { PCTrackType, StatusType } from "../../types";
 
-export type TrackTableProps = { labels: { time: number; entries: PCTrackType["labels"] }[]; onPlay: (start: number) => void; statuses: StatusType[]; };
+export type TrackTableProps = {
+    labels: { time: number; entries: PCTrackType["labels"] }[];
+    onPlay: (start: number) => void;
+    statuses: StatusType[];
+};
 
 export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps) {
     const container = useRef<HTMLDivElement>(null);
@@ -37,27 +41,55 @@ export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps
     }, [index, labels]);
 
     return (
-        <TableContainer component={Paper} ref={container} tabIndex={0} role="region" sx={{ maxHeight: "80vh", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
+        <TableContainer
+            component={Paper}
+            ref={container}
+            tabIndex={0}
+            role="region"
+            sx={{ maxHeight: "80vh", scrollBehavior: "smooth", bgcolor: "action.hover" }}
+        >
             <Table>
-                <TableHead><TableRow><TableCell></TableCell><TableCell align="center">Time</TableCell><TableCell align="left">Connections</TableCell></TableRow></TableHead>
+                <TableHead>
+                    <TableRow>
+                        <TableCell></TableCell>
+                        <TableCell align="center">Time</TableCell>
+                        <TableCell align="left">Connections</TableCell>
+                    </TableRow>
+                </TableHead>
                 <TableBody>
                     {labels.map((row, i) => (
                         <TableRow
                             key={row.time}
                             ref={i === index ? active : undefined}
                             sx={theme => ({
-                                backgroundColor: { current: "secondary.light", next: "primary.light", previous: undefined, later: undefined }[statuses[i] ?? "later"],
-                                ...theme.applyStyles("dark", { backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[statuses[i] ?? "later"]}),
+                                backgroundColor: {
+                                    current: "secondary.light",
+                                    next: "primary.light",
+                                    previous: undefined,
+                                    later: undefined,
+                                }[statuses[i] ?? "later"],
+                                ...theme.applyStyles("dark", {
+                                    backgroundColor: {
+                                        current: "secondary.dark",
+                                        next: "primary.dark",
+                                        previous: undefined,
+                                        later: undefined,
+                                    }[statuses[i] ?? "later"],
+                                }),
                             })}
                         >
                             <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
                                 <IconButton aria-label="Play video" size="small" onClick={() =>onPlay(row.time)}><PlayCircleIcon /></IconButton>
                             </TableCell>
-                            <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>{`${Math.floor(row.time / 60)}:${String(Math.floor(row.time) % 60).padStart(2, "0")}`}</TableCell>
+                            <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
+                                {`${Math.floor(row.time / 60)}:${String(Math.floor(row.time) % 60).padStart(2, "0")}`}
+                            </TableCell>
                             <TableCell align="left">
                                 {row.entries.map(entry => ({
                                     ...entry,
-                                    station: stations.flatMap(line => line.stations).find(station => station.code.split(/\s+/).some(code => entry.text.split(/\W+/).includes(code))),
+                                    station: stations.flatMap(line => line.stations).find(station =>
+                                        station.code.split(/\s+/).some(code => entry.text.split(/\W+/).includes(code))
+                                    ),
                                 })).map(entry => (
                                     <Box key={entry.text}>
                                         {entry.station ? (
@@ -67,7 +99,12 @@ export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps
                                                 )}
                                             </Link>
                                         ) : entry.link ? (
-                                            <Link component={RouterLink} to={`/pc/${encodeURIComponent(entry.link.id)}`} state={{ time: entry.link.time, autoplay: true }} underline="hover">
+                                            <Link
+                                                component={RouterLink}
+                                                to={`/pc/${encodeURIComponent(entry.link.id)}`}
+                                                state={{ time: entry.link.time, autoplay: true }}
+                                                underline="hover"
+                                            >
                                                 {entry.text}
                                             </Link>
                                         ) : entry.text}

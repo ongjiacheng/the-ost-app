@@ -43,7 +43,10 @@ export async function loader() {
 export default function Cycle({ loaderData: { network, videos } }: Route.ComponentProps) {
     return (
         <Container sx={{ pb: 2 }}>
-            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "Cycle" }]} title="Cycle" icon={<DirectionsBikeIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />} />
+            <Header
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Cycle" }]} title="Cycle"
+                icon={<DirectionsBikeIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
+            />
             <ParkConnectors network={network} />
             <VideoTable title="Cycling Towns" ariaLabel="Cycling towns" videos={videos} sx={{ mt: 3 }} />
         </Container>
@@ -82,7 +85,10 @@ function CycleMap() {
             map.addImage("network-arrow", {
                 width: 7,
                 height: 7,
-                data: new Uint8Array([...["...#...", "....#..", ".....#.", "#######", ".....#.", "....#..", "...#..."].join("")].flatMap(pixel => [255, 255, 255, pixel === "#" ? 255 : 0])),
+                data: new Uint8Array(
+                    [...["...#...", "....#..", ".....#.", "#######", ".....#.", "....#..", "...#..."].join("")]
+                        .flatMap(pixel => [255, 255, 255, pixel === "#" ? 255 : 0])
+                ),
             });
             map.addLayer({
                 id: "network-arrows",
@@ -92,7 +98,10 @@ function CycleMap() {
                     "symbol-placement": "line",
                     "symbol-spacing": 160,
                     "icon-image": "network-arrow",
-                    "icon-offset": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, ["literal", [0, 0]], 12, ["literal", [0, -1]], 18, ["literal", [0, -8]]],
+                    "icon-offset": [
+                        "interpolate", ["exponential", Math.SQRT2], ["zoom"],
+                        10, ["literal", [0, 0]], 12, ["literal", [0, -1]], 18, ["literal", [0, -8]]
+                    ],
                     "icon-keep-upright": false,
                     "icon-ignore-placement": true,
                 },
@@ -107,11 +116,17 @@ function CycleMap() {
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
                 map.getCanvas().style.cursor = "pointer";
             });
-            map.on("mouseleave", "network-hit-area", () => { map.setFilter("network-hover", ["==", ["get", "id"], ""]); popup.remove(); map.getCanvas().style.cursor = ""; });
+            map.on("mouseleave", "network-hit-area", () => {
+                map.setFilter("network-hover", ["==", ["get", "id"], ""]);
+                popup.remove();
+                map.getCanvas().style.cursor = "";
+            });
             map.on("click", "network-hit-area", (event: maplibre.MapLayerMouseEvent) => {
                 const properties = event.features?.[0]?.properties;
                 if (typeof properties?.id !== "string") return;
-                navigate(`/pc/${encodeURIComponent(properties.id)}`, { state: { position: [event.lngLat.lng, event.lngLat.lat], bound: properties.bound, autoplay: true}});
+                navigate(`/pc/${encodeURIComponent(properties.id)}`, {
+                    state: { position: [event.lngLat.lng, event.lngLat.lat], bound: properties.bound, autoplay: true }
+                });
             });
 
             return () => popup.remove();
@@ -132,13 +147,19 @@ function ParkConnectors({ network }: { network: FeatureCollection }) {
         <Stack component="section" sx={{ textAlign: "left" }}>
             <CycleMap />
             <Typography component="h2" variant="h5" sx={{ mt: 3, mb: 1, textAlign: "center" }}>Park Connectors</Typography>
-            <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Park connectors" sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", bgcolor: "action.hover" }}>
+            <TableContainer
+                component={Paper} tabIndex={0} role="region" aria-label="Park connectors"
+                sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", bgcolor: "action.hover" }}
+            >
                 <Table aria-label="PCs">
                     <TableBody>
                         {pcns.map(({ name, slug }) => (
                             <TableRow key={slug} hover>
                                 <TableCell sx={{ p: 0 }}>
-                                    <Link component={RouterLink} to={`/pc/${slug}`} underline="none" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}>
+                                    <Link
+                                        component={RouterLink} to={`/pc/${slug}`} underline="none"
+                                        sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1 }}
+                                    >
                                         {name}
                                         <ArrowForwardIcon fontSize="small" aria-hidden="true" />
                                     </Link>

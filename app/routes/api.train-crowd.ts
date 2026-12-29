@@ -19,7 +19,9 @@ export async function loader({ request }: Route.LoaderArgs) {
         const delay = Math.max(0, next - now);
         next = now + delay + 250;
         const readings = new Promise(resolve => setTimeout(resolve, delay))
-            .then(() => fetchDatamall(`https://datamall2.mytransport.sg/ltaodataservice/PCDRealTime?TrainLine=${line}`, { signal: AbortSignal.timeout(6000)}))
+            .then(() => fetchDatamall(
+                `https://datamall2.mytransport.sg/ltaodataservice/PCDRealTime?TrainLine=${line}`, { signal: AbortSignal.timeout(6000) }
+            ))
             .then(async response => {
                 if (!response.ok) {
                     live.delete(line);

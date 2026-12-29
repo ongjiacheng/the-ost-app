@@ -57,5 +57,8 @@ export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) =>
     let saved = 0;
     emit?.("Uploading (0/2)...");
     const upload = <T,>(promise: Promise<T>) => promise.then(result => { emit?.(`Uploading (${++saved}/2)...`); return result; });
-    await Promise.all([upload(saveJson(bucket, "index.json", index, { contentType: "application/json" })), upload(saveText(bucket, "sitemap.txt", sitemap, "text/plain"))]);
+    await Promise.all([
+        upload(saveJson(bucket, "index.json", index, { contentType: "application/json" })),
+        upload(saveText(bucket, "sitemap.txt", sitemap, "text/plain")),
+    ]);
 }

@@ -38,14 +38,24 @@ const pcMap: Record<string, ThemeColorsType> = {
 };
 
 export function meta({ loaderData }: Route.MetaArgs) {
-    return [{ title: `${loaderData.track.title.replace(/\bPC\b/g, "Park Connector")} | One Stop Transport` }, { name: "description", content: loaderData.description }];
+    return [
+        { title: `${loaderData.track.title.replace(/\bPC\b/g, "Park Connector")} | One Stop Transport` },
+        { name: "description", content: loaderData.description }
+    ];
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
-    const track = (await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(params.pcn)}.json`, { notFound: "Park connector not found", error: "Failed to fetch park connector"}))!;
-    const ids = [...new Set([...track.labels.map(l => l.link?.id), ...track.direction.map(d => d.next?.id)].filter((id): id is string => Boolean(id)))];
+    const track = (await fetchJson<PCTrackType>(
+        `bikethrough/${encodeURIComponent(params.pcn)}.json`, { notFound: "Park connector not found", error: "Failed to fetch park connector" }
+    ))!;
+    const ids = [...new Set(
+        [...track.labels.map(l => l.link?.id), ...track.direction.map(d => d.next?.id)].filter((id): id is string => Boolean(id))
+    )];
     const [fetched, network] = await Promise.all([
-        Promise.all(ids.map(async id => { const pc = await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(id)}.json`, { optional: true }); return pc ? [id, pc] as const : null; })),
+        Promise.all(ids.map(async id => {
+            const pc = await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(id)}.json`, { optional: true });
+            return pc ? [id, pc] as const : null;
+        })),
         fetchJson<FeatureCollection>("bikethrough.geojson", { error: "Failed to fetch park connector map" }),
     ]);
     const linked = Object.fromEntries(
@@ -83,7 +93,8 @@ export default function ParkConnector({ loaderData: { track, linked, description
         if (state?.position && bound.tracks.length) {
             const clicked = new maplibre.LngLat(...state.position);
             return Math.min(Math.max(bound.tracks.reduce((best, point) =>
-                clicked.distanceTo(new maplibre.LngLat(...point.coordinate)) < clicked.distanceTo(new maplibre.LngLat(...best.coordinate)) ? point : best
+                clicked.distanceTo(new maplibre.LngLat(...point.coordinate))
+                    < clicked.distanceTo(new maplibre.LngLat(...best.coordinate)) ? point : best
             ).time, bound.start.time), bound.end.time);
         }
         return bound.start.time;
@@ -93,8 +104,11 @@ export default function ParkConnector({ loaderData: { track, linked, description
     const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
 
     const labels = useMemo(() => {
-        const visible = track.labels .filter(l => bound.start.time <= l.time && l.time <= bound.end.time) .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
-        return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b).map(t => ({ time: t, entries: visible.filter(l => l.time === t).sort((a, b) => a.text.localeCompare(b.text))}));
+        const visible = track.labels
+            .filter(l => bound.start.time <= l.time && l.time <= bound.end.time)
+            .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
+        return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b)
+            .map(t => ({ time: t, entries: visible.filter(l => l.time === t).sort((a, b) => a.text.localeCompare(b.text)) }));
     }, [track.labels, bound]);
 
     const adjacent = useMemo(() => {
@@ -128,7 +142,9 @@ export default function ParkConnector({ loaderData: { track, linked, description
             post("pauseVideo");
             if (!ended.current && bound.next) {
                 ended.current = true;
-                navigate(`/pc/${encodeURIComponent(bound.next.id)}`, { preventScrollReset: true, state: { bound: bound.next.bound, time: bound.next.time, autoplay: true }});
+                navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
+                    preventScrollReset: true, state: { bound: bound.next.bound, time: bound.next.time, autoplay: true }
+                });
             }
         }
     });
@@ -170,7 +186,9 @@ export default function ParkConnector({ loaderData: { track, linked, description
                             fontSize: "1rem",
                             bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
                             color: theme.palette.common.black,
-                            ...theme.applyStyles("dark", { bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main, color: theme.palette.common.white}),
+                            ...theme.applyStyles("dark", {
+                                bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main, color: theme.palette.common.white
+                            }),
                         })}
                     />
                 ))}
@@ -178,7 +196,10 @@ export default function ParkConnector({ loaderData: { track, linked, description
             <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>{description}</Typography>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 {bound.tracks.length > 0 && (
-                    <TrackMap id={track.id} network={network} tracks={bound.tracks} linked={adjacent} onPlay={play} current={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), 0)} />
+                    <TrackMap
+                        id={track.id} network={network} tracks={bound.tracks} linked={adjacent} onPlay={play}
+                        current={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), 0)}
+                    />
                 )}
                 <Video
                     key={`${track.id}-${bound.bound}`}

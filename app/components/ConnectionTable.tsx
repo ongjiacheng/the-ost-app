@@ -40,9 +40,16 @@ export default function ConnectionTable({ heading, ariaLabel, rows, serviceHref 
                             </TableCell>
                             <TableCell>
                                 {row.services.map(group => (
-                                    <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
+                                    <Typography
+                                        component="span"
+                                        variant="inherit"
+                                        key={group[0]}
+                                        sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}
+                                    >
                                         {group.map((service, i) => (
-                                            <Link key={service} component={RouterLink} to={serviceHref(service)} underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
+                                            <Link key={service} component={RouterLink} to={serviceHref(service)} underline="hover">
+                                                {i ? service.replace(/^\d+/, "/") : service}
+                                            </Link>
                                         ))}
                                     </Typography>
                                 ))}

@@ -55,7 +55,10 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                     if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
                 if (!bounds.isEmpty()) instance.fitBounds(bounds, { padding: 32, duration: 0 });
             }
-            const color: maplibre.ExpressionSpecification = ["to-color", ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(lineMap).map(([code, c]) => [code, c[mode]]))]]];
+            const color: maplibre.ExpressionSpecification = [
+                "to-color",
+                ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(lineMap).map(([code, c]) => [code, c[mode]]))]],
+            ];
             const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
             const content = document.createElement("div");
             const identifier = document.createElement("strong");
@@ -92,7 +95,12 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                         "h", palette.error[mode],
                         palette.grey[mode === "dark" ? 700 : 400],
                     ],
-                    "circle-color": ["case", ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"], color],
+                    "circle-color": [
+                        "case",
+                        ["boolean", ["feature-state", "hover"], false],
+                        palette.common[mode === "dark" ? "white" : "black"],
+                        color,
+                    ],
                     "circle-radius": ["interpolate", ["linear"], ["zoom"],
                         10, ["case", ["boolean", ["feature-state", "hover"], false], 7, 5],
                         16, ["case", ["boolean", ["feature-state", "hover"], false], 12, 8],
@@ -129,7 +137,9 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
 
             let hovered: string | number | undefined;
             function hover(event: maplibre.MapMouseEvent) {
-                const feature = event.type === "mouseout" ? undefined : instance.queryRenderedFeatures(event.point, { layers: ["trains", "stations"]})[0];
+                const feature = event.type === "mouseout"
+                    ? undefined
+                    : instance.queryRenderedFeatures(event.point, { layers: ["trains", "stations"] })[0];
                 const station = feature?.layer.id === "stations" ? feature.id : undefined;
                 if (station !== hovered) {
                     if (hovered !== undefined) instance.removeFeatureState({ source: "network", id: hovered }, "hover");
@@ -145,7 +155,8 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                 if (feature.layer.id === "trains") {
                     const now = Date.now() / 1000;
                     const seconds = Math.max(0, Math.ceil((now < departure ? departure : arrival) - now));
-                    detail.textContent = `${now < departure ? "Departs" : "Arrives"} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+                    detail.textContent = `${now < departure ? "Departs" : "Arrives"} ` +
+                        `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
                     identifier.textContent = String(run);
                     const match = /^([A-Z]{2}(?:\d+|[A-Z]))\s+(.+)$/.exec(name);
                     content.replaceChildren(identifier, "\nto ", ...(match ? [...createStationCaplet(match[1]), match[2]] : [name]), detail);
@@ -159,7 +170,10 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
             instance.on("mousemove", event => hover(pointer = event));
             instance.on("mouseout", event => { pointer = undefined; hover(event); });
             const timer = setInterval(() => { if (pointer && popup.isOpen()) hover(pointer); }, 1000);
-            instance.on("click", "stations", event => { const slug = event.features?.[0]?.properties?.slug; if (slug) navigate(`/station/${slug}`); });
+            instance.on("click", "stations", event => {
+                const slug = event.features?.[0]?.properties?.slug;
+                if (slug) navigate(`/station/${slug}`);
+            });
 
             return () => {
                 clearInterval(timer);
