@@ -119,7 +119,9 @@ export type TrainScheduleType = {
     runs: [id: string, service: string, pattern: number, start: number, next?: number][];
 };
 
-export type VolumeMapType = Record<string, Record<string, { wd: number[]; we: number[] }>>;
+export type VolumeModeType = "bus" | "train";
+export type VolumePeriodsType = Record<VolumeModeType, string[]>;
+export type VolumeMapType = Record<string, Record<string, [number[], number[]]>>;
 
 export type PCTrackType = {
     id: string;

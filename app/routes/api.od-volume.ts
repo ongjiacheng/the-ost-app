@@ -1,27 +1,64 @@
-import { field } from "@google-cloud/firestore/pipelines";
+import { fetchJson } from "../server/storage";
 
-import { db } from "../server/firestore";
-
-import type { VolumeMapType } from "../types";
+import type { VolumeMapType, VolumeModeType, VolumePeriodsType } from "../types";
 import type { Route } from "./+types/api.od-volume";
 
-type ODVolumeType = { p: string; o: string; d: string; wd: number[]; we: number[]; };
+const cache = new Map<string, Promise<VolumeMapType | null>>();
+
+function loadVolume(path: string): Promise<VolumeMapType | null> {
+    const cached = cache.get(path);
+    if (cached) {
+        cache.delete(path);
+        cache.set(path, cached);
+        return cached;
+    }
+    const promise = fetchJson<VolumeMapType>(path, { optional: true }).then(
+        data => { if (!data) cache.delete(path); return data; },
+        error => { cache.delete(path); throw error; }
+    );
+    if (cache.size >= 120) cache.delete(cache.keys().next().value!);
+    cache.set(path, promise);
+    return promise;
+}
 
 export async function loader({ request }: Route.LoaderArgs) {
-    const { searchParams } = new URL(request.url);
-    const origin = searchParams.getAll("Origin");
-    const destination = searchParams.getAll("Destination");
-    const period = searchParams.get("Period") as string;
+    const params = new URL(request.url).searchParams;
+    const mode: VolumeModeType = params.get("Mode") === "train" ? "train" : "bus";
+    const periods = (await fetchJson<VolumePeriodsType>("pv/periods.json", { optional: true, cache: "no-store" }))?.[mode] ?? [];
+    const requested = (params.get("Period") ?? "").trim();
+    const period = /^\d{6}$/.test(requested) ? requested : (periods.at(-1) ?? "");
+    const data: VolumeMapType = {};
+    if (!period) return { periods, period, data };
 
-    return (await db.pipeline().collection("pv_bus")
-        .where(field("o").equalAny(origin))
-        .where(field("d").equalAny(destination))
-        .where(field("p").equal(period))
-        .execute()).results
-        .map(doc => doc.data() as ODVolumeType)
-        .reduce((acc: VolumeMapType, pair) => {
-            acc[pair.o] = acc[pair.o] || {};
-            acc[pair.o][pair.d] = { wd: pair.wd, we: pair.we};
-            return acc;
-        }, {});
+    const origins = [...new Set(params.getAll("Origin").map(code => code.trim()).filter(Boolean))];
+    const dests = new Set(params.getAll("Destination").map(code => code.trim()).filter(Boolean));
+
+    if (mode === "bus") {
+        const valid = origins.filter(code => /^\d{5}$/.test(code));
+        const prefixes = [...new Set(valid.map(code => code.slice(0, 2)))];
+        const shards = new Map(await Promise.all(prefixes.map(async prefix => [prefix, await loadVolume(`pv/bus/${period}/${prefix}.json`)] as const)));
+        for (const origin of valid) {
+            const entries = shards.get(origin.slice(0, 2))?.[origin];
+            if (!entries) continue;
+            for (const [dest, pair] of Object.entries(entries)) {
+                if (dests.has(dest)) (data[origin] ??= {})[dest] = pair;
+            }
+        }
+    } else {
+        const all = await loadVolume(`pv/train/${period}.json`);
+        if (all) {
+            const wanted = new Set(origins);
+            const resolve = (key: string, set: Set<string>) =>
+                !set.size ? key : set.has(key) ? key : key.split(/[-/]/).find(code => set.has(code));
+            for (const [origin, entries] of Object.entries(all)) {
+                const from = resolve(origin, wanted);
+                if (!from) continue;
+                for (const [dest, pair] of Object.entries(entries)) {
+                    const to = resolve(dest, dests);
+                    if (to) (data[from] ??= {})[to] = pair;
+                }
+            }
+        }
+    }
+    return { periods, period, data };
 }

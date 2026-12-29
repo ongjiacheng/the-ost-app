@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate, type LoaderFunctionArgs } from "react-router";
 
 import Box from "@mui/material/Box";
@@ -5,6 +6,7 @@ import Container from "@mui/material/Container";
 
 import Header from "../components/Header";
 import TrainTable from "../components/train/TrainTable";
+import TrainVolume from "../components/train/TrainVolume";
 import Toggle from "../components/Toggle";
 import TrainMap from "../components/train/TrainMap";
 import { lines } from "../constants";
@@ -116,6 +118,8 @@ export default function Line({ loaderData }: Route.ComponentProps) {
     const line = loaderData.line!;
     const lrt = line.endsWith("LRT");
     const group = getLineGroup(line)!;
+    const [journey, setJourney] = useState(false);
+    const [volume, setVolume] = useState<string | null>(null);
     return (
         <Container sx={{ pb: 2 }}>
             <Header
@@ -130,14 +134,29 @@ export default function Line({ loaderData }: Route.ComponentProps) {
                             { value: "all", label: "All" },
                             ...Object.keys(lines).filter(code => code.endsWith("LRT") === lrt).map(code => ({ value: code, label: code }))
                         ]}
-                        onChange={code => navigate(
-                            code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code.toLowerCase()}`, { preventScrollReset: true }
-                        )}
+                        onChange={code => {
+                            setJourney(false);
+                            navigate(code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code.toLowerCase()}`, { preventScrollReset: true });
+                        }}
                     />
                 }
             />
             <TrainMap key={line} {...loaderData} />
-            <Box sx={{ mt: 3 }}><TrainTable table={group.stations} lrt={lrt} /></Box>
+            <Box sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
+                <Toggle
+                    ariaLabel="Line view"
+                    value={journey}
+                    options={[{ value: false, label: "Stations" }, { value: true, label: "Passenger Volumes" }]}
+                    onChange={value => {
+                        setJourney(value);
+                        if (value) setVolume(line);
+                    }}
+                />
+            </Box>
+            <Box sx={{ mt: 2 }}>
+                {!journey && <TrainTable table={group.stations} lrt={lrt} />}
+                <Box hidden={!journey}>{volume === line && <TrainVolume key={line} stations={group.stations} />}</Box>
+            </Box>
         </Container>
     );
 }

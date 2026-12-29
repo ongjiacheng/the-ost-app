@@ -31,12 +31,12 @@ export async function saveJson(
     bucket: Bucket,
     path: string,
     data: unknown,
-    options?: { resumable?: boolean; contentType?: string }
+    options?: { resumable?: boolean; contentType?: string; cacheControl?: string }
 ) {
     return bucket.file(path).save(JSON.stringify(data), {
         gzip: true,
         ...(options?.resumable !== undefined ? { resumable: options.resumable } : {}),
-        metadata: { ...(options?.contentType ? { contentType: options.contentType } : {}), cacheControl: "no-cache"},
+        metadata: { ...(options?.contentType ? { contentType: options.contentType } : {}), cacheControl: options?.cacheControl ?? "no-cache" },
     });
 }
 
