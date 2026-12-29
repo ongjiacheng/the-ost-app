@@ -11,7 +11,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import ConnectionTable from "../components/ConnectionTable";
-import StationCode from "../components/StationCode";
+import StationCaplet from "../components/StationCaplet";
 import Toggle from "../components/Toggle";
 import StationMap from "../components/station/StationMap";
 import StationStops from "../components/station/StationStops";
@@ -260,10 +260,14 @@ export default function Station({ loaderData: { station, network, now, stops, st
             <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
                 <Typography component="h1" variant="h3">{station.name}</Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    {station.codes.map(code => {
-                        const line = getLineByPrefix(code.slice(0, 2));
-                        return <StationCode key={code} code={code} large to={line ? `/train/${line.toLowerCase()}` : undefined} />;
-                    })}
+                    <StationCaplet
+                        code={station.codes.join(" ")}
+                        large
+                        to={code => {
+                            const line = getLineByPrefix(code.slice(0, 2));
+                            return line ? `/train/${line.toLowerCase()}` : undefined;
+                        }}
+                    />
                     {[station.chinese, station.malay, station.tamil].map(name => name && (
                         <Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />
                     ))}

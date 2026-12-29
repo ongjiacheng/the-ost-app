@@ -9,7 +9,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
-import StationCode from "../StationCode";
+import StationCaplet from "../StationCaplet";
 import { slugifyStation } from "../../lib/format";
 
 import type { TrainStationType } from "../../types";
@@ -32,10 +32,8 @@ export default function TrainTable({ table, lrt }: { table: TrainStationType[]; 
                         return (
                             <TableRow key={station.code}>
                                 <TableCell>
-                                    <Typography variant="body2" sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 0.5 }}>
-                                        {station.code.split(/\s+/).map((text, index) => (
-                                            <StationCode key={index} code={text} to={to} />
-                                        ))}
+                                    <Typography variant="body2" sx={{ display: "inline-flex", alignItems: "center" }}>
+                                        <StationCaplet code={station.code} to={to} />
                                     </Typography>
                                 </TableCell>
                                 <TableCell>

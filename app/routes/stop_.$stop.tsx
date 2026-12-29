@@ -11,8 +11,8 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import ConnectionTable from "../components/ConnectionTable";
-import StationCode from "../components/StationCode";
-import StopCode from "../components/StopCode";
+import StationCaplet from "../components/StationCaplet";
+import StopCaplet from "../components/StopCaplet";
 import Toggle from "../components/Toggle";
 import StopMap from "../components/stop/StopMap";
 import StopTimings from "../components/stop/StopTimings";
@@ -139,7 +139,7 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
             <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
                 <Typography component="h1" variant="h3">{stop.name}</Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    <StopCode code={stop.code} large />
+                    <StopCaplet code={stop.code} large />
                     {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
                     {nearby.flatMap(row => row.exits.map(exit => (
                         <Chip
@@ -149,11 +149,17 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                             to={`/station/${slugifyStation(row.name)}`}
                             label={
                                 <>
-                                    {row.code.split(/\s+/).map((text, index) => <StationCode key={index} code={text} />)}
+                                    <StationCaplet code={row.code} />
                                     {row.name} Exit {exit}
                                 </>
                             }
-                            sx={{ borderRadius: 1, fontSize: "1rem", height: "auto", minHeight: 32, "& > .MuiChip-label": { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" } }}
+                            sx={{
+                                borderRadius: 1,
+                                fontSize: "1rem",
+                                height: "auto",
+                                minHeight: 32,
+                                "& > .MuiChip-label": { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" },
+                            }}
                         />
                     )))}
                 </Stack>

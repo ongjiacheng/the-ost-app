@@ -10,7 +10,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
-import StopCode from "../StopCode";
+import StopCaplet from "../StopCaplet";
 
 export type StationStopsProps = {
     stops: { code: string; name: string; exits: string[]; services: string[][] }[];
@@ -34,7 +34,7 @@ export default function StationStops({ stops }: StationStopsProps) {
                                 <TableCell component="th" scope="row">
                                     <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover">
                                         <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
-                                            <StopCode code={stop.code} />
+                                            <StopCaplet code={stop.code} />
                                         </Stack>
                                         {stop.name}
                                     </Link>

@@ -17,7 +17,7 @@ import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
-import StopCode from "../StopCode";
+import StopCaplet from "../StopCaplet";
 
 import type { BusStopType, VolumeMapType } from "../../types";
 
@@ -85,8 +85,12 @@ export default function BusVolume({ route }: { route: BusStopType[] }) {
                                 <TableRow>
                                     <TableCell align="center" sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}>↱</TableCell>
                                     {route.map(destination => (
-                                        <TableCell align="center" key={destination.StopSequence} sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}>
-                                            <StopCode code={destination.BusStopCode} />
+                                        <TableCell
+                                            align="center"
+                                            key={destination.StopSequence}
+                                            sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}
+                                        >
+                                            <StopCaplet code={destination.BusStopCode} />
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -94,7 +98,7 @@ export default function BusVolume({ route }: { route: BusStopType[] }) {
                                     <TableRow key={origin.StopSequence}>
                                         <TableCell align="right" sx={{ backgroundColor: "background.paper", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 }}>
                                             <Typography variant="caption" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
-                                                {origin.BusStopName}<StopCode code={origin.BusStopCode} />
+                                                {origin.BusStopName}<StopCaplet code={origin.BusStopCode} />
                                             </Typography>
                                         </TableCell>
                                         {route.map((destination, j) => {

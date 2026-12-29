@@ -5,6 +5,7 @@ import * as maplibre from "maplibre-gl";
 import MapView from "../MapView";
 import { operatorMap } from "../../constants";
 import { useMapLibre } from "../../hooks/useMapLibre";
+import { createStopCaplet } from "../../lib/map";
 
 import type { FeatureCollection, LineString } from "geojson";
 import type { BusArrivalType, BusServiceType, BusStopType, StatusType, TimecodeType } from "../../types";
@@ -121,10 +122,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
             map.setFeatureState({ source: "stops", id: hovered }, { hover: true });
             const content = document.createElement("div");
             content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
-            const code = document.createElement("strong");
-            code.style.cssText = "font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222";
-            code.textContent = stop.properties.code;
-            content.replaceChildren(code, stop.properties.name);
+            content.replaceChildren(createStopCaplet(stop.properties.code), stop.properties.name);
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
             map.getCanvas().style.cursor = "pointer";
         };

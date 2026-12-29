@@ -11,8 +11,8 @@ import FacebookIcon from "@mui/icons-material/Facebook";
 import InstagramIcon from "@mui/icons-material/Instagram";
 import LinkedInIcon from "@mui/icons-material/LinkedIn";
 import YouTubeIcon from "@mui/icons-material/YouTube";
-import StationCode from "../components/StationCode";
-import StopCode from "../components/StopCode";
+import StationCaplet from "../components/StationCaplet";
+import StopCaplet from "../components/StopCaplet";
 
 export function meta() {
     return [{ title: "About | One Stop Transport" }];
@@ -39,7 +39,7 @@ export default function Home() {
                 getOptionLabel={option => option[0]}
                 getOptionKey={option => option[1]}
                 renderOption={({ key, ...props }, [label, to]) => {
-                    const Code = /^\/(station|train)\//.test(to) ? StationCode : StopCode;
+                    const Code = /^\/(station|train)\//.test(to) ? StationCaplet : StopCaplet;
                     const codes = to.startsWith("/pc/")
                         ? []
                         : to.startsWith("/station/")

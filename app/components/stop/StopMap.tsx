@@ -8,6 +8,7 @@ import * as maplibre from "maplibre-gl";
 import MapView from "../MapView";
 import { lineMap } from "../../constants";
 import { useMapLibre } from "../../hooks/useMapLibre";
+import { createStationCaplet, createStopCaplet } from "../../lib/map";
 import { slugifyStation } from "../../lib/format";
 
 import type { FeatureCollection, Position } from "geojson";
@@ -32,9 +33,6 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
         onLoad: map => {
             const text = document.createElement("span");
             text.style.color = "#222";
-            const badge = document.createElement("strong");
-            const label = document.createTextNode("");
-            text.append(badge, label);
             const popup = new maplibre.Popup({ closeButton: false }).setDOMContent(text);
             let disposed = false;
 
@@ -125,12 +123,10 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
                     const data = event.features?.[0]?.properties;
                     if (!data) return;
                     map.getCanvas().style.cursor = data.stop ? "" : "pointer";
-                    const code = data.stop ?? data.station;
-                    badge.style.cssText = data.station
-                        ? `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;white-space:nowrap;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:0.375em / 50%;line-height:1.5;margin-right:4px;background:${lineMap[data.lineCode].light};color:${["CC", "CR", "CP"].includes(data.lineCode) ? "#222" : "#FFF"}`
-                        : data.stop ? "font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222" : "";
-                    badge.textContent = String(code ?? "").replace(/^([A-Z]{2})(?=\d)/, "$1 ");
-                    label.data = data.service ?? data.name ?? "";
+                    text.replaceChildren(
+                        ...(data.station ? createStationCaplet(String(data.station)) : data.stop ? [createStopCaplet(String(data.stop))] : []),
+                        data.service ?? data.name ?? ""
+                    );
                     popup.setOffset(10).setLngLat(event.lngLat).addTo(map);
                 });
                 map.on("mouseleave", layers, () => {

@@ -66,7 +66,12 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
         : [];
 
     return (
-        <Paper ref={ref} component="section" aria-label="Bus schedules" sx={{ border: 1, borderColor: "transparent", maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}>
+        <Paper
+            ref={ref}
+            component="section"
+            aria-label="Bus schedules"
+            sx={{ border: 1, borderColor: "transparent", maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}
+        >
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
                 <Toggle
                     ariaLabel="Bus schedules"
@@ -98,7 +103,14 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                             {schedules.map(([service, rows]) => rows.map((row, index) => (
                                 <TableRow key={`${service}-${index}`}>
                                     <TableCell component="th" scope="row">
-                                        <Link component={RouterLink} to={`/bus/${service}?stop=${code}&visit=${stop.schedules![service].indexOf(row) + 1}`} variant="h6" underline="hover">{service}</Link>
+                                        <Link
+                                            component={RouterLink}
+                                            to={`/bus/${service}?stop=${code}&visit=${stop.schedules![service].indexOf(row) + 1}`}
+                                            variant="h6"
+                                            underline="hover"
+                                        >
+                                            {service}
+                                        </Link>
                                         {row.label && <Typography component="div" variant="caption">{row.label}</Typography>}
                                     </TableCell>
                                     <TableCell><Box>First</Box><Box>Last</Box></TableCell>

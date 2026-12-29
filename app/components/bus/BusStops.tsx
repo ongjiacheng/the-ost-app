@@ -24,8 +24,8 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import SyncIcon from "@mui/icons-material/Sync";
 
-import StationCode from "../StationCode";
-import StopCode from "../StopCode";
+import StationCaplet from "../StationCaplet";
+import StopCaplet from "../StopCaplet";
 import { occupancyMap, typeMap } from "../../constants";
 import { formatArrival, getBusDayType } from "../../lib/bus";
 
@@ -90,7 +90,15 @@ export default function BusStops({ route, timecodes, handlePlay, statuses, targe
     );
 }
 
-function BusSequence({ currentStop, previousStop, status, activeRef, play }: { currentStop: BusStopType; previousStop: BusStopType; status: StatusType; activeRef?: React.Ref<HTMLTableRowElement>; play: () => void }) {
+function BusSequence({
+    currentStop, previousStop, status, activeRef, play,
+}: {
+    currentStop: BusStopType;
+    previousStop: BusStopType;
+    status: StatusType;
+    activeRef?: React.Ref<HTMLTableRowElement>;
+    play: () => void;
+}) {
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
     const [arrival, setArrival] = useState<BusArrivalType | null>(null);
@@ -161,16 +169,20 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: { c
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
             <TableCell align="center">
-                <StopCode code={currentStop.BusStopCode} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} />
+                <StopCaplet code={currentStop.BusStopCode} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} />
             </TableCell>
             <TableCell align="left" colSpan={2}>{currentStop.BusStopName}</TableCell>
             <TableCell align="left">
                 {currentStop.StnCode?.map((codes, i, a) => (
                     <Box key={i}>
-                        <Link component={RouterLink} to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover" sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 0.5 }}>
-                            {codes.split(/\s+/).map((text, index) => (
-                                <StationCode key={index} code={text} />
-                            ))}
+                        <Link
+                            component={RouterLink}
+                            to={`/station/${currentStop.StnName[i].toLowerCase().replaceAll(" ", "-")}`}
+                            variant="body2"
+                            underline="hover"
+                            sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 0.5 }}
+                        >
+                            <StationCaplet code={codes} />
                         </Link>
                         {i < a.length - 1 && "\n"}
                     </Box>
@@ -218,10 +230,14 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                 <Typography sx={{ mb: 1 }}>Nearby Stations</Typography>
                 {stop.StnCode.map((codes, i, a) => (
                     <Box key={i}>
-                        <Link component={RouterLink} to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`} variant="body2" underline="hover" sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 0.5 }}>
-                            {codes.split(/\s+/).map((text, index) => (
-                                <StationCode key={index} code={text} />
-                            ))}
+                        <Link
+                            component={RouterLink}
+                            to={`/station/${stop.StnName[i].toLowerCase().replaceAll(" ", "-")}`}
+                            variant="body2"
+                            underline="hover"
+                            sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}
+                        >
+                            <StationCaplet code={codes} />
                             {`${stop.StnName[i]} Exit ${stop.StnExit[i]}`}
                         </Link>
                         {i < a.length - 1 && "\n"}

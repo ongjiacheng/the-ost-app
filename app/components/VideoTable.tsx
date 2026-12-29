@@ -8,7 +8,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
 
-import StationCode from "./StationCode";
+import StationCaplet from "./StationCaplet";
 import { lineMap } from "../constants";
 
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -41,7 +41,7 @@ export default function VideoTable({ title, ariaLabel, videos, sx }: VideoTableP
                                         <Typography component="span" variant="inherit">
                                             {video.title.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, index) =>
                                                 index % 2 && lineMap[text.slice(0, 2)]
-                                                    ? <StationCode key={index} code={text} />
+                                                    ? <StationCaplet key={index} code={text} />
                                                     : text
                                             )}
                                         </Typography>

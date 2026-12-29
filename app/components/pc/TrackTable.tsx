@@ -16,7 +16,7 @@ import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import stations from "../../assets/stations.json";
 import { lineMap } from "../../constants";
 import { slugifyStation } from "../../lib/format";
-import StationCode from "../StationCode";
+import StationCaplet from "../StationCaplet";
 
 import type { PCTrackType, StatusType } from "../../types";
 
@@ -77,7 +77,7 @@ export default function TrackTable({ labels, onPlay, statuses }: TrackTableProps
                                         {entry.station ? (
                                             <Link component={RouterLink} to={`/station/${slugifyStation(entry.station.english)}`} underline="hover">
                                                 {entry.text.split(/\b([A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/g).map((text, j) =>
-                                                    j % 2 && lineMap[text.slice(0, 2)] ? <StationCode key={j} code={text} /> : text
+                                                    j % 2 && lineMap[text.slice(0, 2)] ? <StationCaplet key={j} code={text} /> : text
                                                 )}
                                             </Link>
                                         ) : entry.link ? (

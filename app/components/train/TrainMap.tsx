@@ -6,6 +6,7 @@ import * as maplibre from "maplibre-gl";
 import MapView from "../MapView";
 import { crowdMap, lineMap, lines } from "../../constants";
 import { useMapLibre } from "../../hooks/useMapLibre";
+import { createStationCaplet } from "../../lib/map";
 import { interpolateTrain } from "../../lib/rail";
 
 import type { FeatureCollection, Position } from "geojson";
@@ -164,16 +165,8 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                     content.replaceChildren(identifier, ` to ${name}`, detail);
                 } else if (station !== undefined) {
                     const level: TrainCrowdType["CrowdLevel"] = instance.getFeatureState({ source: "network", id: station }).crowd ?? "NA";
-                    content.replaceChildren();
-                    for (const id of (stationCodes ?? "").split(/\s+/)) {
-                        const label = document.createElement("strong");
-                        label.textContent = id.replace(/^([A-Z]{2})(?=\d)/, "$1 ");
-                        const prefix = id.slice(0, 2);
-                        if (lineMap[prefix]) label.style.cssText = `font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;white-space:nowrap;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:0.375em / 50%;line-height:1.5;margin-right:4px;background:${lineMap[prefix].light};color:${["CC", "CR", "CP"].includes(prefix) ? "#222" : "#FFF"}`;
-                        content.append(label);
-                    }
                     detail.textContent = level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`;
-                    content.append(name, detail);
+                    content.replaceChildren(...createStationCaplet(stationCodes ?? ""), name, detail);
                 }
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(instance);
             }

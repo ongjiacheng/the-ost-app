@@ -10,7 +10,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
 import { slugifyStation } from "../lib/format";
-import StationCode from "./StationCode";
+import StationCaplet from "./StationCaplet";
 
 export type ConnectionRow = {
     name: string;
@@ -47,9 +47,7 @@ export default function ConnectionTable({ heading, ariaLabel, rows, serviceHref 
                                         underline="hover"
                                         sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em", whiteSpace: "nowrap" }}
                                     >
-                                        <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
-                                            {row.code.split(/\s+/).map(code => <StationCode key={code} code={code} />)}
-                                        </Stack>
+                                        <StationCaplet code={row.code} />
                                         {row.name}
                                     </Link>
                                 ) : row.name}

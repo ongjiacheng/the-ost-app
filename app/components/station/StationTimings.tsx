@@ -19,7 +19,7 @@ import groups from "../../assets/stations.json";
 import { crowdMap, holidays, lineMap } from "../../constants";
 import { compareNumeric, slugifyStation } from "../../lib/format";
 import { formatSgtTime, getSgtMidnight } from "../../lib/time";
-import StationCode from "../StationCode";
+import StationCaplet from "../StationCaplet";
 import Toggle from "../Toggle";
 
 import type { TrainCrowdType, TrainScheduleType, TrainTimingType } from "../../types";
@@ -117,7 +117,12 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                     const current = holidays.includes(date.toISOString().slice(0, 10)) || !date.getUTCDay() ? "SUN" : date.getUTCDay() === 6 ? "SAT" : "WD";
                     if (weekly) {
                         for (const row of station.weekly.filter(item => item.code === code)) {
-                            const match = entries.find(item => item.platform === row.platform && item.destination === row.destination && item.via === row.via && Boolean(item.terminating) === Boolean(row.terminating));
+                            const match = entries.find(item =>
+                                item.platform === row.platform &&
+                                item.destination === row.destination &&
+                                item.via === row.via &&
+                                Boolean(item.terminating) === Boolean(row.terminating)
+                            );
                             if (match) match.week = row;
                             else entries.push({ ...row, day, first: 0, last: 0, trains: [], times: [], week: row });
                         }
@@ -167,7 +172,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                             >
                                                 {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
                                                 <Stack component="span" sx={{ alignItems: side === "next" ? "flex-end" : "flex-start" }}>
-                                                    <StationCode code={id} />
+                                                    <StationCaplet code={id} />
                                                     {graph.get(id)!.name}
                                                 </Stack>
                                             </Link>
@@ -175,7 +180,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                     </Stack>
                                 ))}
                                 <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: "center", maxWidth: "40%", columnGap: 1, rowGap: 0.75 }}>
-                                    <StationCode code={code} />
+                                    <StationCaplet code={code} />
                                     <Chip
                                         size="small"
                                         sx={{ height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 } }}
@@ -232,8 +237,13 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                 <TableCell component="th" scope="row">
                                                     {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
                                                     {to ? (
-                                                        <Link component={RouterLink} to={`/station/${slugifyStation(graph.get(to)!.name)}`} underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
-                                                            <StationCode code={to} />
+                                                        <Link
+                                                            component={RouterLink}
+                                                            to={`/station/${slugifyStation(graph.get(to)!.name)}`}
+                                                            underline="hover"
+                                                            sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}
+                                                        >
+                                                            <StationCaplet code={to} />
                                                             {via ? graph.get(via)!.name : destination}
                                                         </Link>
                                                     ) : destination}
@@ -256,7 +266,9 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                 </> : [0, 1, 2].map(i => {
                                                     const train = times[i];
                                                     if (!train) return <TableCell key={i}>—</TableCell>;
-                                                    const status = !terminating && (train.arrival === train.departure || train.departure <= time || train.arrival + 6000 <= time) ? "Departs" : "Arrives";
+                                                    const status = !terminating && (
+                                                        train.arrival === train.departure || train.departure <= time || train.arrival + 6000 <= time
+                                                    ) ? "Departs" : "Arrives";
                                                     const seconds = Math.ceil(((status === "Departs" ? train.departure : train.arrival) - time) / 1000);
                                                     return (
                                                         <TableCell

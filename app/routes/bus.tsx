@@ -15,6 +15,7 @@ import Header from "../components/Header";
 import MapView from "../components/MapView";
 import Toggle from "../components/Toggle";
 import { useMapLibre } from "../hooks/useMapLibre";
+import { createStopCaplet } from "../lib/map";
 import { fetchJson } from "../server/storage";
 
 import type { FeatureCollection, Point } from "geojson";
@@ -130,10 +131,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 if (hovered !== undefined) map.setFeatureState({ source: "stops", id: hovered }, { hover: false });
                 hovered = stop.id;
                 map.setFeatureState({ source: "stops", id: hovered }, { hover: true });
-                const badge = document.createElement("strong");
-                badge.style.cssText = "font-family:Inter,sans-serif;font-weight:700;display:inline-block;width:3.75em;padding:0 0.2em;box-sizing:border-box;text-align:center;border-radius:4px;line-height:1.5;margin-right:4px;background:#A1D242;color:#222";
-                badge.textContent = stop.properties.code;
-                content.replaceChildren(badge, stop.properties.name);
+                content.replaceChildren(createStopCaplet(stop.properties.code), stop.properties.name);
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
                 map.getCanvas().style.cursor = "pointer";
             });
