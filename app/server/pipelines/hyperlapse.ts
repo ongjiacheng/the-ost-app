@@ -3,7 +3,7 @@ import { saveJson, type Bucket } from "../storage";
 import type { HyperlapseType, VideoType } from "../../types";
 
 type YouTubeType = {
-    snippet: Pick<VideoType, "position" | "publishedAt" | "title">
+    snippet: Pick<VideoType, "position" | "publishedAt" | "title" | "description">
         & { videoOwnerChannelTitle?: string; resourceId: { videoId: string } };
 };
 
@@ -35,6 +35,7 @@ export async function fetchYouTube(playlistId: string) {
         publishedAt: snippet.publishedAt,
         title: snippet.title,
         videoId: snippet.resourceId.videoId,
+        description: snippet.description ?? "",
     }));
 }
 

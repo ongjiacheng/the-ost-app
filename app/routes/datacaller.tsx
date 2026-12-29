@@ -67,6 +67,15 @@ const sources: Source[] = [
         accept: ".json,application/json",
         pattern: /^\d+[A-Za-z]?_[12]\.json$/,
     },
+    {
+        key: "upload-bikethrough",
+        name: "Park connectors",
+        label: "Upload Bikethrough",
+        title: "Upload park connectors",
+        prompt: "Choose bikethrough.geojson and/or connector JSON files.",
+        accept: ".json,.geojson,application/json,application/geo+json",
+        pattern: /^(?:bikethrough\.geojson|(?!bikethrough\.json$)[a-z0-9'-]+\.json)$/,
+    },
     { key: "playlists", name: "YouTube playlists", label: "Refresh Playlists" },
     { key: "sitemap", name: "Sitemap", label: "Refresh Sitemap" },
 ];

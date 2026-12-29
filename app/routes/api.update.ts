@@ -144,6 +144,28 @@ export async function action({ request }: Route.ActionArgs) {
             return files.length === 1 ? `Uploaded ${files[0].name} to timecodes.` : `Uploaded ${files.length} timecode files.`;
         });
     }
+    if (update === "upload-bikethrough") {
+        const files = form.getAll("file").filter((item): item is File => item instanceof File);
+        if (!files.length || !files.every(file => /^(?:bikethrough\.geojson|(?!bikethrough\.json$)[a-z0-9'-]+\.json)$/.test(file.name))) {
+            return new Response("Invalid bikethrough upload.", { status: 400 });
+        }
+        return streamJob(bucket, update, async emit => {
+            let done = 0;
+            emit(`Uploading (0/${files.length})...`);
+            for (let i = 0; i < files.length; i += 50) {
+                await Promise.all(files.slice(i, i + 50).map(async file => {
+                    const geo = file.name === "bikethrough.geojson";
+                    await bucket.file(geo ? file.name : `bikethrough/${file.name}`).save(Buffer.from(await file.arrayBuffer()), {
+                        gzip: true,
+                        resumable: false,
+                        metadata: { contentType: geo ? "application/geo+json" : "application/json", cacheControl: "no-cache" },
+                    });
+                    emit(`Uploading (${++done}/${files.length})...`);
+                }));
+            }
+            return files.length === 1 ? `Uploaded ${files[0].name}.` : `Uploaded ${files.length} bikethrough files.`;
+        });
+    }
     if (update === "upload-pv") {
         const files = form.getAll("file").filter((item): item is File => item instanceof File);
         if (!files.length || !files.every(file => /^origin_destination_(bus|train)_\d{6}\.csv$/i.test(file.name))) {
