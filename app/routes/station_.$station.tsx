@@ -118,31 +118,19 @@ export async function loader({ params }: Route.LoaderArgs) {
                     const via = terminating ? undefined : getTrainVia(line, code, stops[i + 1][0], dest);
                     const key = JSON.stringify([start, code, platform, dest, via, terminating || undefined]);
                     const value = (start + base + (terminating ? arrival : departure)) * 1000;
-                    let row = timings.get(key);
-                    if (!row) {
-                        row = {
-                            code,
-                            day: start * 1000,
-                            platform,
-                            via,
-                            ...(terminating && { terminating }),
-                            first: value,
-                            last: value,
-                            trains: [],
-                            to: via ?? group?.stations.find(s => s.english === dest.split(" Service ")[0])?.code.split(" ")
-                                .find(id => id.startsWith(code.slice(0, 2))),
-                            destination: via ? dest.replace(/^(?:Choa Chu Kang|Sengkang|Punggol) /i, "") : dest,
-                            regular: terminus[line]?.some(name => name.toLowerCase() === dest.toLowerCase()) ?? false,
-                        };
-                        timings.set(key, row);
-                    }
+                    const row = timings.get(key) ?? timings.set(key, {
+                        code, day: start * 1000, platform, via, ...(terminating && { terminating }),
+                        first: value, last: value, trains: [],
+                        to: via ?? group?.stations.find(s => s.english === dest.split(" Service ")[0])?.code.split(" ")
+                            .find(id => id.startsWith(code.slice(0, 2))),
+                        destination: via ? dest.replace(/^(?:Choa Chu Kang|Sengkang|Punggol) /i, "") : dest,
+                        regular: terminus[line]?.some(name => name.toLowerCase() === dest.toLowerCase()) ?? false,
+                    }).get(key)!;
                     row.first = Math.min(row.first, value);
                     row.last = Math.max(row.last, value);
                     if (value + 6000 > now) {
                         row.trains.push({
-                            arrival: i === 0
-                                ? (arrivals.has(r) ? (start + arrivals.get(r)!) * 1000 : value)
-                                : (start + base + arrival) * 1000,
+                            arrival: (start + (i === 0 ? (arrivals.get(r) ?? base + departure) : base + arrival)) * 1000,
                             departure: value,
                         });
                     }
@@ -150,15 +138,12 @@ export async function loader({ params }: Route.LoaderArgs) {
                 if (start + base + stops.at(-1)![1] < now / 1000) continue;
                 const dest = getChainDestination(line, r, stops[0][0], schedule.runs, schedule.patterns, group?.stations, linked);
                 const key = `${line}:${index}:${dest}`;
-                if (!patterns.has(key)) {
-                    patterns.set(key, {
-                        lineCode,
-                        name: formatTrainDestination(dest, stops.at(-1)![0], group?.stations),
-                        stops: stops.map(([code, a, d]): [string, number, number] => [code, a, d]),
-                        runs: [],
-                    });
-                }
-                patterns.get(key)!.runs.push([start + base, Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2))]);
+                (patterns.get(key) ?? patterns.set(key, {
+                    lineCode,
+                    name: formatTrainDestination(dest, stops.at(-1)![0], group?.stations),
+                    stops: stops.map(([code, a, d]): [string, number, number] => [code, a, d]),
+                    runs: [],
+                }).get(key)!).runs.push([start + base, Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2))]);
             }
         }
     }));
