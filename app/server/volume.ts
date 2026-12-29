@@ -14,7 +14,7 @@ const ROLLOVER = 3;
 const XFER = { fast: 120, normal: 240, separate: 360 };
 const FAST = new Set(["EW13", "NS25", "EW14", "NS26", "EW24", "NS1", "EW4", "CG", "CE1", "DT16"]);
 const TRAINCAP: Record<string, number> = {
-    EWL: 1800, NSL: 1800, NEL: 1800, TEL: 1200, CCL: 900, DTL: 900, BPLRT: 200, SKLRT: 200, PGLRT: 200,
+    EWL: 1500, NSL: 1500, NEL: 1500, TEL: 1000, CCL: 750, DTL: 750, BPLRT: 175, SKLRT: 175, PGLRT: 175,
 };
 
 type Edge = { from: number; to: number; cost: number; ride: boolean };
@@ -59,19 +59,20 @@ function trimHours(hours: number[]) {
 }
 
 function lineCapacity(line: string, schedule: TrainScheduleType) {
-    const cap = TRAINCAP[line] ?? 1200, now = Date.now() / 1000;
+    const cap = TRAINCAP[line] ?? 1000, now = Date.now() / 1000;
+    const end = Object.values(schedule.calendar).map(c => c.end).filter(Boolean).sort().at(-1);
+    const anchor = end ? Date.UTC(+end.slice(0, 4), +end.slice(4, 6) - 1, +end.slice(6, 8)) / 1000 - 28800 : now;
     const pick = (weekend: boolean) => {
-        for (let offset = 0; offset < 14; offset++) {
-            const midnight = getSgtMidnight(now, offset);
-            const dow = new Date((midnight + 28800) * 1000).getUTCDay();
-            if ((dow === 0 || dow === 6) !== weekend) continue;
-            const active = getActiveServices(schedule.calendar, midnight);
-            if (active.size) return active;
+        for (const base of [now, anchor]) {
+            for (let offset = 0; offset < 14; offset++) {
+                const midnight = getSgtMidnight(base, base === now ? offset : -offset);
+                const dow = new Date((midnight + 28800) * 1000).getUTCDay();
+                if ((dow === 0 || dow === 6) !== weekend) continue;
+                const active = getActiveServices(schedule.calendar, midnight);
+                if (active.size) return active;
+            }
         }
-        return new Set(Object.keys(schedule.calendar).filter(id => {
-            const days = schedule.calendar[id]?.days ?? [];
-            return weekend ? (days[0] || days[6]) : days.slice(1, 6).some(Boolean);
-        }));
+        return new Set<string>();
     };
     const sets = [pick(false), pick(true)];
     const raw: Record<string, [number[], number[]]> = {};
