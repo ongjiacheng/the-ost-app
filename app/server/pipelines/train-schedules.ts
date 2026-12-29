@@ -11,13 +11,16 @@ import { saveJson, type Bucket } from "../storage";
 import type { Position } from "geojson";
 import type { TrainScheduleType, TrainTripType } from "../../types";
 
-export async function buildTrainSchedules(bucket: Bucket) {
+export async function buildTrainSchedules(bucket: Bucket, emit?: (message: string) => void) {
+    emit?.("Downloading (0/2)...");
     const response = await fetchDatamall(process.env.DATAMALL_SCHEDULE_TRAIN_URL!);
-    if (!response.ok) throw new Error("Failed to fetch GTFS schedule link");
+    if (!response.ok) throw new Error("Failed to download GTFS schedule link.");
     const { value } = await response.json();
+    emit?.("Downloading (1/2)...");
     const zip = await fetch(value[0].link);
-    if (!zip.ok) throw new Error("Failed to download GTFS schedule");
+    if (!zip.ok) throw new Error("Failed to download GTFS schedule.");
     const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    emit?.("Downloading (2/2)...");
     const buildSeconds = (time: string) => time.split(":").reduce((sum, val) => sum * 60 + Number(val), 0);
     function buildRows(file: string) {
         const data = files[file + ".txt"];
@@ -92,7 +95,7 @@ export async function buildTrainSchedules(bucket: Bucket) {
         blocks[line].push(block);
     }
     for (const line of Object.keys(lines))
-        if (!schedules[line]?.runs.length) throw new Error(`Missing ${line} schedule`);
+        if (!schedules[line]?.runs.length) throw new Error(`Missing ${line} schedule.`);
     const uploads = [];
     for (const [line, schedule] of Object.entries(schedules)) {
         const services = [...new Set(schedule.runs.map(run => run[1]))];
@@ -150,7 +153,12 @@ export async function buildTrainSchedules(bucket: Bucket) {
             }
             (schedule.timings[code] ??= []).push(timing);
         }
-        uploads.push(saveJson(bucket, `train/${line}.json`, schedule, { resumable: false }));
+        uploads.push([line, schedule] as const);
     }
-    await Promise.all(uploads);
+    let saved = 0;
+    emit?.(`Uploading (0/${uploads.length})...`);
+    await Promise.all(uploads.map(async ([line, schedule]) => {
+        await saveJson(bucket, `train/${line}.json`, schedule, { resumable: false });
+        emit?.(`Uploading (${++saved}/${uploads.length})...`);
+    }));
 }

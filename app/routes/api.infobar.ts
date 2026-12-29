@@ -13,7 +13,7 @@ const formatters: Record<string, (stop: InfobarStop, index: number) => string> =
         );
         return `${line1}\n${line2}\n${i.AltSvc}\n\n`;
     },
-    "AT": (i, j) => {
+    AT: (i, j) => {
         const line1 = `#${j + 1}: ${i.Distance.toFixed(1)} km - ${i.BusStopName} (${i.BusStopCode})`;
         const line2 = i.RoadName.concat(
             i.StnCode.length !== 0
@@ -22,25 +22,28 @@ const formatters: Record<string, (stop: InfobarStop, index: number) => string> =
         );
         return `${line1}\n${line2}\n${i.AltSvc}\n\n`;
     },
-    "TE": (i, j) => {
+    TE: (i, j) => {
         const line1 = `#${j + 1} ${i.Distance.toFixed(1)} km ${i.BusStopCode} ${i.BusStopName}`;
         const line2 = i.RoadName.concat(
             i.StnCode.map((s, k) => ` | ${s} ${i.StnName[k]} Exit ${i.StnExit[k]}`).join("")
         );
         return `${line1}\n${line2}\n${i.AltSvc}\n\n`;
     },
-    "TMT": (i, j) => {
+    TMT: (i, j) => {
         const line1 = `#${j + 1} ${i.Distance.toFixed(1)} km ${i.BusStopCode} ${i.BusStopName}`;
         const line2 = i.StnCode.map((s, k) => `${s} ${i.StnName[k]} Exit ${i.StnExit[k]} | `).join("").concat(i.RoadName);
         return `${line1}\n${line2}\n${i.AltSvc}\n\n`;
     },
 };
 
-export async function loader({ request }: Route.LoaderArgs) {
-    const { searchParams } = new URL(request.url);
-    const service = searchParams.get("ServiceNo");
-    const direction = Number(searchParams.get("Direction"));
-    const channel = searchParams.get("Channel");
+export async function action({ request }: Route.ActionArgs) {
+    if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+    const form = await request.formData();
+    if (form.get("secret") !== process.env.DATACALLER_SECRET) return "Invalid password.";
+
+    const service = String(form.get("ServiceNo") ?? "");
+    const direction = Number(form.get("Direction"));
+    const channel = String(form.get("Channel") ?? "");
 
     if (!service || !channel || !Object.hasOwn(formatters, channel)) return "";
 

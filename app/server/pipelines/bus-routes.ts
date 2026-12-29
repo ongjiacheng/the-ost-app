@@ -7,11 +7,17 @@ import { saveJson, type Bucket } from "../storage";
 
 import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, StationIndexType, StopIndexType, TrainScheduleType } from "../../types";
 
-export async function buildBusRoutes(bucket: Bucket) {
+export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) => void) {
+    let loaded = 0;
+    emit?.("Downloading (0/3)...");
+    const track = <T,>(promise: Promise<T>) => promise.then(result => {
+        emit?.(`Downloading (${++loaded}/3)...`);
+        return result;
+    });
     const [routes, stops, services] = await Promise.all([
-        fetchDatamallPaginated<BusDatamallType["route"]>(process.env.DATAMALL_BUS_ROUTES_URL!),
-        fetchDatamallPaginated<BusDatamallType["stop"]>(process.env.DATAMALL_BUS_STOPS_URL!),
-        fetchDatamallPaginated<BusDatamallType["service"]>(process.env.DATAMALL_BUS_SERVICES_URL!),
+        track(fetchDatamallPaginated<BusDatamallType["route"]>(process.env.DATAMALL_BUS_ROUTES_URL!)),
+        track(fetchDatamallPaginated<BusDatamallType["stop"]>(process.env.DATAMALL_BUS_STOPS_URL!)),
+        track(fetchDatamallPaginated<BusDatamallType["service"]>(process.env.DATAMALL_BUS_SERVICES_URL!)),
     ]);
     const stopsByCode = new Map(stops.map(stop => [stop.BusStopCode, stop]));
     const files = new Map<string, BusRouteType>();
@@ -99,10 +105,48 @@ export async function buildBusRoutes(bucket: Bucket) {
             geometry: { type: "Point", coordinates: [stop.Longitude, stop.Latitude] },
         })),
     };
-    const stationIndexes = new Map<string, StationIndexType>();
-    const stationPoints = new Map<string, StopIndexType["nearby"][number]["points"]>();
+    const uploads = [...files.entries()].map(([name, data]) => [`bus/${name}.json`, data] as const);
+    const total = uploads.length + 2;
+    emit?.(`Uploading (0/${total})...`);
+    await Promise.all([
+        saveJson(bucket, "bus.geojson", busStops, { resumable: false }),
+        saveJson(bucket, "bus/services.json", Object.fromEntries([...files].map(([name, { services: list }]) => [name, list])), { resumable: false }),
+    ]);
+    emit?.(`Uploading (2/${total})...`);
+    for (let i = 0; i < uploads.length; i += 50) {
+        await Promise.all(uploads.slice(i, i + 50).map(([name, data]) =>
+            saveJson(bucket, name, data, { resumable: false })));
+        emit?.(`Uploading (${Math.min(i + 50, uploads.length) + 2}/${total})...`);
+    }
+}
+
+export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) => void) {
+    emit?.("Downloading (0/1)...");
+    const [[data], [list]] = await Promise.all([
+        bucket.file("bus.geojson").download(),
+        bucket.getFiles({ prefix: "bus/" }),
+    ]);
+    const stops: BusGeoJsonType = JSON.parse(data.toString());
+    const targets = list.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name));
+    const total = targets.length + Object.keys(lines).length;
+    let loaded = 0;
+    emit?.(`Downloading (0/${total})...`);
+    const files = new Map<string, BusRouteType>(await Promise.all(targets.map(async file => {
+        const [raw] = await file.download();
+        emit?.(`Downloading (${++loaded}/${total})...`);
+        return [file.name.slice(4, -5), JSON.parse(raw.toString()) as BusRouteType] as const;
+    })));
+    const nearby = new Map<string, (typeof nearbyStations)[number][]>();
+    for (const station of nearbyStations) {
+        const group = nearby.get(station.BusStopCode) ?? [];
+        group.push(station);
+        nearby.set(station.BusStopCode, group);
+    }
+    const map = new Map<string, StationIndexType>();
+    const points = new Map<string, StopIndexType["nearby"][number]["points"]>();
     const rail = await Promise.all(Object.keys(lines).map(async line => {
         const [timetable] = await bucket.file(`train/${line}.json`).download();
+        emit?.(`Downloading (${++loaded}/${total})...`);
         const schedule: TrainScheduleType = JSON.parse(timetable.toString());
         return { line, locations: schedule.locations, exits: schedule.exits ?? {} };
     }));
@@ -111,46 +155,46 @@ export async function buildBusRoutes(bucket: Bucket) {
             const codes = code.split(" ");
             if (!lines[line].prefixes.includes(codes[0].slice(0, 2))) continue;
             const coordinates = codes.map(id => locations[id]).find(Boolean);
-            if (!stationIndexes.has(name)) {
-                stationIndexes.set(name, { name, codes: [], lines: [], coordinates, exits: [], stops: [], stations: [] });
-                stationPoints.set(name, []);
+            if (!map.has(name)) {
+                map.set(name, { name, codes: [], lines: [], coordinates, exits: [], stops: [], stations: [] });
+                points.set(name, []);
             }
-            const station = stationIndexes.get(name)!;
+            const station = map.get(name)!;
             station.codes.push(...codes);
             if (!station.lines.includes(line)) station.lines.push(line);
-            for (const stationCode of codes) {
-                for (const exit of exits[stationCode] ?? []) {
+            for (const id of codes) {
+                for (const exit of exits[id] ?? []) {
                     if (!station.exits.some(item => item.code === exit.code)) station.exits.push(exit);
                 }
             }
             if (coordinates) {
                 station.coordinates ??= coordinates;
-                stationPoints.get(name)!.push({ code: codes[0], coordinates });
+                points.get(name)!.push({ code: codes[0], coordinates });
             }
         }
     }
 
     const indexes = new Map<string, StopIndexType | StationIndexType>();
-    for (const { properties, geometry } of busStops.features) {
-        const { code, services: stopServices } = properties;
+    for (const { properties, geometry } of stops.features) {
+        const { code, services } = properties;
         const index: Required<StopIndexType> = {
             ...properties, schedules: {}, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: [],
         };
-        for (const row of stationsByStop.get(code) ?? []) {
-            const station = stationIndexes.get(row.StnName);
+        for (const row of nearby.get(code) ?? []) {
+            const station = map.get(row.StnName);
             if (!station) continue;
             const entry = index.nearby.find(item => item.name === station.name && item.code === row.StnCode);
             if (!entry) index.nearby.push({
-                code: row.StnCode, name: station.name, exits: [row.StnExit], points: stationPoints.get(station.name)!,
+                code: row.StnCode, name: station.name, exits: [row.StnExit], points: points.get(station.name)!,
             });
             else if (!entry.exits.includes(row.StnExit)) entry.exits.push(row.StnExit);
-            const nearby = station.stops.find(item => item.code === code);
-            if (!nearby) station.stops.push({ code, name: index.name, coordinates: index.coordinates, exits: [row.StnExit], services: stopServices });
-            else if (!nearby.exits.includes(row.StnExit)) nearby.exits.push(row.StnExit);
+            const match = station.stops.find(item => item.code === code);
+            if (!match) station.stops.push({ code, name: index.name, coordinates: index.coordinates, exits: [row.StnExit], services });
+            else if (!match.exits.includes(row.StnExit)) match.exits.push(row.StnExit);
         }
         const roads = new Map<string, Set<string>>();
         const destinations = new Map<string, Set<string>>();
-        for (const service of stopServices) {
+        for (const service of services) {
             const route = files.get(service)!;
             const seen = new Set<string>();
             const visits = route.stops.flatMap((stop, i) => {
@@ -161,28 +205,28 @@ export async function buildBusRoutes(bucket: Bucket) {
                     origin: direction?.OriginCode, destination: direction?.DestinationCode,
                     WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus,
                 };
-                const visitRoads = new Set<string>();
+                const streets = new Set<string>();
                 const leg = [];
                 for (let j = i + 1; j < route.stops.length; j++) {
                     const next = route.stops[j];
                     if (next.Direction !== stop.Direction) break;
                     leg.push(next.BusStopCode);
                     if (next.BusStopCode === code) break;
-                    visitRoads.add(next.RoadName);
+                    streets.add(next.RoadName);
                     if (next.BusStopCode === timing.destination) break;
                 }
                 const key = JSON.stringify([timing, leg]);
                 const hidden = !leg.length || seen.has(key);
                 seen.add(key);
-                return [{ timing, destination: direction?.DestinationName, roads: visitRoads, hidden }];
+                return [{ timing, destination: direction?.DestinationName, roads: streets, hidden }];
             });
             const boarding = visits.filter(visit => !visit.hidden);
-            index.schedules[service] = visits.map(({ timing, destination, roads: visitRoads, hidden }) => {
+            index.schedules[service] = visits.map(({ timing, destination, roads: streets, hidden }) => {
                 if (hidden) return { ...timing, hidden };
                 if (boarding.length < 2) return timing;
-                if (destination && boarding.every(other => other.roads === visitRoads || other.destination !== destination))
+                if (destination && boarding.every(other => other.roads === streets || other.destination !== destination))
                     return { ...timing, label: `to ${destination}` };
-                const road = [...visitRoads].find(name => boarding.every(other => other.roads === visitRoads || !other.roads.has(name)));
+                const road = [...streets].find(name => boarding.every(other => other.roads === streets || !other.roads.has(name)));
                 return { ...timing, label: road && `via ${road}` };
             });
             for (const direction of new Set(route.stops.map(row => row.Direction))) {
@@ -204,14 +248,14 @@ export async function buildBusRoutes(bucket: Bucket) {
             }
         }
         index.roads = [...roads].sort(([a], [b]) => a.localeCompare(b))
-            .map(([name, routeSet]) => ({ name, services: [...routeSet] }));
-        for (const [name, routeSet] of [...destinations].sort(([a], [b]) => a.localeCompare(b))) {
-            const station = stationIndexes.get(name);
-            if (station) index.stations.push({ name, code: station.codes.join(" "), services: [...routeSet], points: stationPoints.get(name) });
+            .map(([name, set]) => ({ name, services: [...set] }));
+        for (const [name, set] of [...destinations].sort(([a], [b]) => a.localeCompare(b))) {
+            const station = map.get(name);
+            if (station) index.stations.push({ name, code: station.codes.join(" "), services: [...set], points: points.get(name) });
         }
         indexes.set(`stop/${code}.json`, index);
     }
-    for (const station of stationIndexes.values()) {
+    for (const station of map.values()) {
         const destinations = new Map<string, Set<string>>();
         for (const { code } of station.stops) {
             for (const destination of indexes.get(`stop/${code}.json`)!.stations) {
@@ -220,18 +264,17 @@ export async function buildBusRoutes(bucket: Bucket) {
                 for (const service of destination.services) destinations.get(destination.name)!.add(service);
             }
         }
-        for (const [name, routeSet] of [...destinations].sort(([a], [b]) => a.localeCompare(b))) {
-            const sortedServices = [...routeSet].sort(compareNumeric);
-            station.stations.push({ name, code: stationIndexes.get(name)!.codes.join(" "), services: sortedServices });
+        for (const [name, set] of [...destinations].sort(([a], [b]) => a.localeCompare(b))) {
+            station.stations.push({ name, code: map.get(name)!.codes.join(" "), services: [...set].sort(compareNumeric) });
         }
         indexes.set(`station/${slugifyStation(station.name)}.json`, station);
     }
 
-    await saveJson(bucket, "bus.geojson", busStops, { resumable: false });
-    const uploads = [...files.entries()].map(([name, data]) => [`bus/${name}.json`, data] as const);
-    const outputs = [...uploads, ...indexes];
-    for (let i = 0; i < outputs.length; i += 10) {
-        await Promise.all(outputs.slice(i, i + 10).map(([name, data]) =>
-            saveJson(bucket, name, data, { resumable: false })));
+    const outputs = [...indexes];
+    emit?.(`Uploading (0/${outputs.length})...`);
+    for (let i = 0; i < outputs.length; i += 50) {
+        await Promise.all(outputs.slice(i, i + 50).map(([name, item]) =>
+            saveJson(bucket, name, item, { resumable: false })));
+        emit?.(`Uploading (${Math.min(i + 50, outputs.length)}/${outputs.length})...`);
     }
 }

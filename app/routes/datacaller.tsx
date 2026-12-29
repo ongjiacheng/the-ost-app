@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData, useRevalidator } from "react-router";
 
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -38,45 +38,110 @@ const channels = [
 ] as const;
 
 const actions = [
-    { key: "bus", label: "Refresh Datamall" },
-    { key: "train", label: "Refresh GTFS" },
-    { key: "map", label: "Refresh OpenStreetMap" },
-    { key: "hyperlapse", label: "Refresh YouTube" },
-    { key: "sitemap", label: "Refresh Sitemap" },
+    { key: "bus", name: "Bus routes", label: "Refresh Bus Routes" },
+    { key: "index", name: "Stop & station indexes", label: "Refresh Indexes" },
+    { key: "train", name: "Rail schedule", label: "Refresh Rail Schedule" },
+    { key: "map-bus", name: "Bus map", label: "Refresh Bus Map" },
+    { key: "map-rail", name: "Rail map", label: "Refresh Rail Map" },
+    { key: "hyperlapse", name: "Bus hyperlapses", label: "Refresh Hyperlapses" },
+    { key: "playlists", name: "YouTube playlists", label: "Refresh Playlists" },
+    { key: "sitemap", name: "Sitemap", label: "Refresh Sitemap" },
 ] as const;
+
+function ActionButton({ action, label, secret }: { action: string; label: string; secret: string }) {
+    const revalidator = useRevalidator();
+    const [running, setRunning] = useState(false);
+    const [status, setStatus] = useState("");
+    const [failed, setFailed] = useState(false);
+
+    async function trigger() {
+        setRunning(true);
+        setFailed(false);
+        setStatus("Starting...");
+        try {
+            const body = new FormData();
+            body.set("secret", secret);
+            body.set("update", action);
+            const response = await fetch("/api/update", { method: "POST", body });
+            if (!response.ok || !response.body) {
+                setFailed(true);
+                setStatus(await response.text());
+                return;
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const parts = buffer.split("\n\n");
+                buffer = parts.pop() ?? "";
+                for (const part of parts) {
+                    if (!part.startsWith("data: ")) continue;
+                    const event: { status?: string; done?: boolean; error?: string } = JSON.parse(part.slice(6));
+                    if (event.error) {
+                        setFailed(true);
+                        setStatus(event.error);
+                    } else if (event.status) {
+                        setStatus(event.status);
+                    }
+                    if (event.done) revalidator.revalidate();
+                }
+            }
+        } catch (error) {
+            setFailed(true);
+            setStatus(error instanceof Error ? error.message : String(error));
+        } finally {
+            setRunning(false);
+        }
+    }
+
+    return (
+        <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
+            <Button
+                variant="contained"
+                size="small"
+                onClick={trigger}
+                disabled={!secret || running}
+                sx={{ whiteSpace: "nowrap" }}
+            >
+                {running ? "Loading..." : label}
+            </Button>
+            {status && (
+                <Typography variant="caption" color={failed ? "error" : "text.secondary"}>
+                    {status}
+                </Typography>
+            )}
+        </Stack>
+    );
+}
 
 export function meta() {
     return [{ title: "DataCaller | One Stop Transport" }];
 }
 
 export async function loader() {
-    const [bus, train, map, youtube] = await Promise.all(
-        ["bus/updated.json", "train/updated.json", "map/updated.json", "hyperlapse/updated.json"].map(path =>
-            fetchJson<string>(path, { optional: true, cache: "no-store" })
-        )
-    );
-    return { bus, train, map, youtube };
+    return (await fetchJson<Record<string, string>>("updated.json", { optional: true, cache: "no-store" })) ?? {};
 }
 
 export default function Infobar() {
-    const { bus, train, map, youtube } = useLoaderData<typeof loader>();
+    const updated = useLoaderData<typeof loader>();
     const fetcher = useFetcher<string>();
     const [service, setService] = useState("");
     const [direction, setDirection] = useState("1");
     const [channel, setChannel] = useState("TE");
 
-    const updater = useFetcher<string>();
+    const uploader = useFetcher<string>({ key: "upload-timecodes" });
     const [secret, setSecret] = useState("");
     const [open, setOpen] = useState(false);
     const [file, setFile] = useState<File | null>(null);
 
     function load() {
-        const params = new URLSearchParams({
-            ServiceNo: service,
-            Direction: direction,
-            Channel: channel,
-        });
-        fetcher.load(`/api/infobar?${params.toString()}`);
+        fetcher.submit(
+            { secret, ServiceNo: service, Direction: direction, Channel: channel },
+            { method: "post", action: "/api/infobar" }
+        );
     }
 
     function copy() {
@@ -87,32 +152,11 @@ export default function Infobar() {
         <Container>
             <Header
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: "DataCaller" }]}
-                title="DataCaller 6.2.1"
+                title="DataCaller 6.3"
             />
-            <Typography sx={{ mb: 2 }}>27 Oct 2026: Add functionality to update data online.</Typography>
-            <TableContainer sx={{ mb: 2, maxWidth: "100%", overflowX: "auto" }}>
-                <Table size="small" sx={{ width: "fit-content", mx: "auto" }}>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell align="center">Data source</TableCell>
-                            <TableCell align="center">Bus routes</TableCell>
-                            <TableCell align="center">Train schedules</TableCell>
-                            <TableCell align="center">Map geometries</TableCell>
-                            <TableCell align="center">Video details</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        <TableRow>
-                            <TableCell align="center" component="th" scope="row">Last updated</TableCell>
-                            <TableCell align="center">{bus ? new Date(bus).toLocaleString() : "Unknown"}</TableCell>
-                            <TableCell align="center">{train ? new Date(train).toLocaleString() : "Unknown"}</TableCell>
-                            <TableCell align="center">{map ? new Date(map).toLocaleString() : "Unknown"}</TableCell>
-                            <TableCell align="center">{youtube ? new Date(youtube).toLocaleString() : "Unknown"}</TableCell>
-                        </TableRow>
-                    </TableBody>
-                </Table>
-            </TableContainer>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: "stretch", mt: 4 }}>
+            <Typography sx={{ mb: 2 }}>29 Dec 2026: Revised implementation. Introduce access control to infobar generation.</Typography>
+            <TextField label="Password" type="password" size="small" value={secret} onChange={event => setSecret(event.target.value)} fullWidth sx={{ mt: 2 }} />
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: "stretch", mt: 2 }}>
                 <TextField label="Service" size="small" value={service} onChange={event => setService(event.target.value.toUpperCase().replace(/E/g, "e"))} required fullWidth />
                 <FormControl fullWidth size="small">
                     <InputLabel id="direction">Direction</InputLabel>
@@ -129,13 +173,16 @@ export default function Infobar() {
                 </FormControl>
             </Stack>
 
-            <Button variant="contained" onClick={load} disabled={fetcher.state !== "idle"} sx={{ mt: 2 }}>
+            <Button variant="contained" onClick={load} disabled={!secret || fetcher.state !== "idle"} sx={{ mt: 2 }}>
                 {fetcher.state === "idle" ? "Generate infobar" : "Loading..."}
             </Button>
             {(fetcher.state === "idle" && fetcher.data === "") &&
-                <Typography sx={{ pt: 2 }}>Enter a valid service!</Typography>
+                <Typography color="error" sx={{ pt: 2 }}>Invalid service.</Typography>
             }
-            {fetcher.data && (
+            {fetcher.data === "Invalid password." && (
+                <Typography color="error" sx={{ pt: 2 }}>{fetcher.data}</Typography>
+            )}
+            {fetcher.data && fetcher.data !== "Invalid password." && (
                 <Paper variant="outlined" sx={{ mt: 3, p: 2 }}>
                     <Button startIcon={<ContentCopyIcon />} onClick={copy} sx={{ m: 1 }}>
                         Copy
@@ -156,25 +203,55 @@ export default function Infobar() {
             )}
 
             <Stack spacing={2} sx={{ mt: 4 }}>
-                <TextField label="Password" type="password" size="small" value={secret} onChange={event => setSecret(event.target.value)} fullWidth />
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: "center", flexWrap: { sm: "wrap" }, justifyContent: "center" }}>
-                    {actions.map(({ key, label }) => (
-                        <Button
-                            key={key}
-                            variant="contained"
-                            onClick={() => updater.submit({ secret, update: key }, { method: "post", action: "/api/update" })}
-                            disabled={updater.state !== "idle"}
-                            sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
-                        >
-                            {updater.formData?.get("update") === key && updater.state !== "idle" ? "Loading..." : label}
-                        </Button>
-                    ))}
-                    <Button variant="contained" onClick={() => setOpen(true)} disabled={updater.state !== "idle"} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
-                        Upload timecodes
-                    </Button>
-                </Stack>
+                <TableContainer sx={{ maxWidth: "100%", overflowX: "auto" }}>
+                    <Table size="small">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Data source</TableCell>
+                                <TableCell>Last updated</TableCell>
+                                <TableCell>Actions</TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {actions.map(({ key, name, label }) => (
+                                <TableRow key={key}>
+                                    <TableCell component="th" scope="row" sx={{ whiteSpace: "nowrap" }}>{name}</TableCell>
+                                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                        {updated[key] ? new Date(updated[key]).toLocaleString() : "Unknown"}
+                                    </TableCell>
+                                    <TableCell>
+                                        <ActionButton action={key} label={label} secret={secret} />
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                            <TableRow>
+                                <TableCell component="th" scope="row" sx={{ whiteSpace: "nowrap" }}>Stop timecodes</TableCell>
+                                <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                    {updated["upload-timecodes"] ? new Date(updated["upload-timecodes"]).toLocaleString() : "Unknown"}
+                                </TableCell>
+                                <TableCell>
+                                    <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
+                                        <Button
+                                            variant="contained"
+                                            size="small"
+                                            onClick={() => setOpen(true)}
+                                            disabled={!secret || uploader.state !== "idle"}
+                                            sx={{ whiteSpace: "nowrap" }}
+                                        >
+                                            {uploader.state === "idle" ? "Upload timecodes" : "Uploading..."}
+                                        </Button>
+                                        {uploader.data && (
+                                            <Typography variant="caption" color={uploader.data.startsWith("Invalid") ? "error" : "text.secondary"}>
+                                                {uploader.data}
+                                            </Typography>
+                                        )}
+                                    </Stack>
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                </TableContainer>
             </Stack>
-            <Typography sx={{ pt: 2 }}>{updater.data}</Typography>
 
             <Dialog open={open} onClose={() => setOpen(false)}>
                 <DialogTitle>Upload stop timecodes</DialogTitle>
@@ -195,16 +272,16 @@ export default function Infobar() {
                     <Button onClick={() => setOpen(false)}>Cancel</Button>
                     <Button
                         variant="contained"
-                        disabled={!file || !/^\d+[A-Za-z]?_[12]\.json$/.test(file.name) || updater.state !== "idle"}
+                        disabled={!secret || !file || !/^\d+[A-Za-z]?_[12]\.json$/.test(file.name) || uploader.state !== "idle"}
                         onClick={() => {
                             if (!file) return;
                             const form = new FormData();
                             Object.entries({ secret, update: "upload-timecodes", file }).forEach(([key, value]) => form.set(key, value));
-                            updater.submit(form, { method: "post", action: "/api/update", encType: "multipart/form-data" });
+                            uploader.submit(form, { method: "post", action: "/api/update", encType: "multipart/form-data" });
                             setOpen(false);
                         }}
                     >
-                        {updater.state === "idle" ? "Upload" : "Uploading..."}
+                        {uploader.state === "idle" ? "Upload" : "Uploading..."}
                     </Button>
                 </DialogActions>
             </Dialog>

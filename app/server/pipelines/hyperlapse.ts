@@ -28,7 +28,7 @@ export async function fetchYouTube(playlistId: string) {
             console.error("Failed to fetch YouTube playlist", error);
             throw error;
         });
-        if (!response.ok) throw new Error(`Failed to fetch YouTube playlist: ${response.status}`);
+        if (!response.ok) throw new Error(`Failed to download YouTube playlist: ${response.status}.`);
         const data: { items?: YouTubeType[]; nextPageToken?: string } = await response.json();
         items.push(...(data.items ?? []));
         token = data.nextPageToken;
@@ -43,10 +43,12 @@ export async function fetchYouTube(playlistId: string) {
     }));
 }
 
-export async function buildBusHyperlapse(bucket: Bucket) {
+export async function buildBusHyperlapse(bucket: Bucket, emit?: (message: string) => void) {
     const playlist = process.env.HYPERLAPSE_PLAYLIST_ID;
     if (!playlist) throw new Error("Missing HYPERLAPSE_PLAYLIST_ID.");
+    emit?.("Downloading (0/1)...");
     const videos = await fetchYouTube(playlist);
+    emit?.("Downloading (1/1)...");
     const files = new Map<string, HyperlapseType[]>();
 
     for (const video of videos) {
@@ -68,24 +70,35 @@ export async function buildBusHyperlapse(bucket: Bucket) {
         files.set(service, group);
     }
 
-    await Promise.all([...files].map(([service, data]) =>
-        saveJson(bucket, `hyperlapse/${service}.json`, data)));
+    let saved = 0;
+    emit?.(`Uploading (0/${files.size})...`);
+    await Promise.all([...files].map(async ([service, data]) => {
+        await saveJson(bucket, `hyperlapse/${service}.json`, data);
+        emit?.(`Uploading (${++saved}/${files.size})...`);
+    }));
 }
 
-export async function buildYouTubePlaylists(bucket: Bucket) {
-    await Promise.all(([
+export async function buildYouTubePlaylists(bucket: Bucket, emit?: (message: string) => void) {
+    const lists = [
         ["bikethrough", process.env.BIKETHROUGH_PLAYLIST_ID, 3],
         ["cycling_tours", process.env.CYCLING_TOURS_PLAYLIST_ID, 6],
         ["walking_tours", process.env.WALKING_TOURS_PLAYLIST_ID, 7],
-    ] as const).map(async ([name, playlist, trim]) => {
+    ] as const;
+    let loaded = 0;
+    let saved = 0;
+    emit?.(`Downloading (0/${lists.length})...`);
+    const results = await Promise.all(lists.map(async ([name, playlist, trim]) => {
         if (!playlist) throw new Error(`Missing playlist ID for ${name}.`);
-        return saveJson(
-            bucket,
-            `${name}.json`,
-            (await fetchYouTube(playlist)).map(video => ({
-                ...video,
-                title: video.title.split(" ").slice(0, -trim).join(" "),
-            }))
-        );
+        const videos = (await fetchYouTube(playlist)).map(video => ({
+            ...video,
+            title: video.title.split(" ").slice(0, -trim).join(" "),
+        }));
+        emit?.(`Downloading (${++loaded}/${lists.length})...`);
+        return [name, videos] as const;
+    }));
+    emit?.(`Uploading (0/${results.length})...`);
+    await Promise.all(results.map(async ([name, videos]) => {
+        await saveJson(bucket, `${name}.json`, videos);
+        emit?.(`Uploading (${++saved}/${results.length})...`);
     }));
 }

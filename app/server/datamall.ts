@@ -20,9 +20,9 @@ export async function fetchDatamallPaginated<T>(endpoint: string): Promise<T[]> 
             console.error(`Failed to fetch DataMall ${url.pathname}`, error);
             throw error;
         });
-        if (!response.ok) throw new Error(`Failed to fetch DataMall ${url.pathname}: ${response.status}`);
+        if (!response.ok) throw new Error(`Failed to download DataMall ${url.pathname}: ${response.status}.`);
         const data: { value?: T[] } = await response.json();
-        if (!Array.isArray(data.value)) throw new Error(`Invalid DataMall response from ${url.pathname}`);
+        if (!Array.isArray(data.value)) throw new Error(`Failed to parse DataMall ${url.pathname}.`);
         const { value } = data;
         if (!value.length) return items;
         items.push(...value);

@@ -7,14 +7,21 @@ import { saveJson, saveText, type Bucket } from "../storage";
 import type { Feature } from "geojson";
 import type { BusGeoJsonType, BusRouteType } from "../../types";
 
-export async function buildSiteIndex(bucket: Bucket) {
-    const [[busData], [pcData], [files]] = await Promise.all([
-        bucket.file("bus.geojson").download(),
-        bucket.file("bikethrough.geojson").download(),
-        bucket.getFiles({ prefix: "bus/" }),
+export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) => void) {
+    let loaded = 0;
+    emit?.("Downloading (0/3)...");
+    const track = <T,>(promise: Promise<T>) => promise.then(result => {
+        emit?.(`Downloading (${++loaded}/3)...`);
+        return result;
+    });
+    const [[bus], [pc], [summary]] = await Promise.all([
+        track(bucket.file("bus.geojson").download()),
+        track(bucket.file("bikethrough.geojson").download()),
+        track(bucket.file("bus/services.json").download()),
     ]);
-    const buses: BusGeoJsonType = JSON.parse(busData.toString());
-    const connectors: { features: Feature[] } = JSON.parse(pcData.toString());
+    const buses: BusGeoJsonType = JSON.parse(bus.toString());
+    const connectors: { features: Feature[] } = JSON.parse(pc.toString());
+    const services: Record<string, BusRouteType["services"]> = JSON.parse(summary.toString());
     const pages = new Map<string, string>();
     for (const line of Object.keys(lines)) {
         const group = getLineGroup(line);
@@ -30,18 +37,14 @@ export async function buildSiteIndex(bucket: Bucket) {
     for (const [name, codes] of names) {
         pages.set(`/station/${slugifyStation(name)}`, `${[...codes].join(" ")} ${name}`);
     }
-    for (const [to, label] of (await Promise.all(files
-        .filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name))
-        .sort((a, b) => compareNumeric(a.name, b.name))
-        .map(async file => {
-            const number = file.name.slice(4, -5);
-            const [data] = await file.download();
-            const { services }: BusRouteType = JSON.parse(data.toString());
-            return services.sort((a, b) => a.Direction - b.Direction).map(route => [
+    for (const [number, routes] of Object.entries(services).sort(([a], [b]) => compareNumeric(a, b))) {
+        for (const route of routes.sort((a, b) => a.Direction - b.Direction)) {
+            pages.set(
                 `/bus/${number}?direction=${route.Direction}`,
-                `${number} ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}`,
-            ] as const);
-        }))).flat()) pages.set(to, label);
+                `${number} ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}`
+            );
+        }
+    }
     for (const { properties: stop } of buses.features) {
         pages.set(`/stop/${stop.code}`, `${stop.code} ${stop.name}`);
     }
@@ -54,8 +57,14 @@ export async function buildSiteIndex(bucket: Bucket) {
     const sitemap = [...new Set(["/", "/walk", "/cycle", "/mrt", "/bus", "/lrt", ...pages.keys()]
         .map(path => `https://onestoptransport.sg${path === "/" ? "" : path.split("?")[0]}`))].join("\n") + "\n";
 
+    let saved = 0;
+    emit?.("Uploading (0/2)...");
+    const upload = <T,>(promise: Promise<T>) => promise.then(result => {
+        emit?.(`Uploading (${++saved}/2)...`);
+        return result;
+    });
     await Promise.all([
-        saveJson(bucket, "index.json", index, { contentType: "application/json" }),
-        saveText(bucket, "sitemap.txt", sitemap, "text/plain"),
+        upload(saveJson(bucket, "index.json", index, { contentType: "application/json" })),
+        upload(saveText(bucket, "sitemap.txt", sitemap, "text/plain")),
     ]);
 }
