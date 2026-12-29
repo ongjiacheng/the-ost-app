@@ -15,7 +15,7 @@ import StationMap from "../components/station/StationMap";
 import StationStops from "../components/station/StationStops";
 import StationTimings from "../components/station/StationTimings";
 import { lines } from "../constants";
-import { buildRailTracks, formatTrainDestination, getChainDestination, getLineByPrefix, getPrevRuns, getTrainVia } from "../lib/rail";
+import { buildRailTracks, formatTrainDestination, getChainDestination, getLineByPrefix, getTrainVia } from "../lib/rail";
 import { getLineGroup, stationsBySlug } from "../lib/stations";
 import { getActiveServices, getSgtMidnight } from "../lib/time";
 import { fetchJson } from "../server/storage";
@@ -96,18 +96,21 @@ export async function loader({ params }: Route.LoaderArgs) {
                 for (const letter of platform.split("/")) letters.get(lineCode)!.add(letter.trim());
             }
         }
-        const previous = getPrevRuns(schedule.runs);
         const linked = schedule.runs.some(run => run[4] !== undefined);
+        const arrivals = new Map<number, number>();
+        for (const [, , index, base, next] of schedule.runs) {
+            if (next === undefined) continue;
+            const [last, arrival, , target = ""] = schedule.patterns[index][1].at(-1)!;
+            const [first, , , origin = ""] = schedule.patterns[schedule.runs[next][2]][1][0];
+            if (last === first && target === origin) arrivals.set(next, base + arrival);
+        }
         for (const start of [midnight - 86400, midnight, midnight + 86400]) {
             const active = getActiveServices(schedule.calendar, start);
             for (let r = 0; r < schedule.runs.length; r++) {
                 const [id, service, index, base, next] = schedule.runs[r];
                 if (!active.has(service)) continue;
                 const [, stops] = schedule.patterns[index];
-                const offset = previous[r] !== undefined
-                    ? schedule.runs[previous[r]!][3] + schedule.patterns[schedule.runs[previous[r]!][2]][1].at(-1)![1]
-                    : undefined;
-                for (let i = 0; i < (linked && next === undefined ? stops.length : stops.length - 1); i++) {
+                for (let i = 0; i < (next !== undefined && arrivals.has(next) ? stops.length - 1 : stops.length); i++) {
                     const [code, arrival, departure, platform = ""] = stops[i];
                     if (!station.codes.includes(code)) continue;
                     const terminating = i === stops.length - 1;
@@ -136,7 +139,12 @@ export async function loader({ params }: Route.LoaderArgs) {
                     row.first = Math.min(row.first, value);
                     row.last = Math.max(row.last, value);
                     if (value + 6000 > now) {
-                        row.trains.push({ arrival: (start + (i === 0 && offset !== undefined ? offset : base + arrival)) * 1000, departure: value});
+                        row.trains.push({
+                            arrival: i === 0
+                                ? (arrivals.has(r) ? (start + arrivals.get(r)!) * 1000 : value)
+                                : (start + base + arrival) * 1000,
+                            departure: value,
+                        });
                     }
                 }
                 if (start + base + stops.at(-1)![1] < now / 1000) continue;

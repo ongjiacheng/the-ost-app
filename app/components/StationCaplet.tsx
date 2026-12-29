@@ -5,9 +5,11 @@ import Caplet from "./Caplet";
 
 const separate = new Set(["BP6", "DT1", "EW2", "DT32", "NS21", "DT11"]);
 
-export default function StationCaplet({ code, large, to }: { code: string; large?: boolean; to?: string | ((code: string) => string | undefined) }) {
+export default function StationCaplet({ code, large, to, vertical }: {
+    code: string; large?: boolean; to?: string | ((code: string) => string | undefined); vertical?: boolean;
+}) {
     const codes = code.trim().split(/\s+/);
-    const joined = codes.length > 1 && !codes.every(id => separate.has(id));
+    const joined = !vertical && codes.length > 1 && !codes.every(id => separate.has(id));
     const radius = large ? "0.5em" : "0.375em";
     const render = (item: string, index: number) => {
         const prefix = lines[item]?.prefixes[0] ?? item.slice(0, 2);
@@ -28,7 +30,13 @@ export default function StationCaplet({ code, large, to }: { code: string; large
     };
     if (codes.length === 1) return render(codes[0], 0);
     return (
-        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: joined ? "1px" : 0.5, verticalAlign: "middle" }}>
+        <Box
+            component="span"
+            sx={{
+                display: "inline-flex", flexDirection: vertical ? "column" : "row",
+                alignItems: "center", gap: vertical ? "2px" : joined ? "1px" : 0.5, verticalAlign: "middle",
+            }}
+        >
             {codes.map(render)}
         </Box>
     );

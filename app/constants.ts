@@ -1,11 +1,5 @@
 import type { ThemeColorsType } from "./types";
 
-export const holidays = [
-    "2026-12-25",
-    "2027-01-01", "2027-02-06", "2027-02-07", "2027-02-08", "2027-03-10", "2027-03-26",
-    "2027-05-01", "2027-05-17", "2027-05-20", "2027-08-09", "2027-10-28", "2027-12-25"
-]
-
 export const occupancyMap: Record<string, string> = { "SEA": "Low", "SDA": "Medium", "LSD": "High" };
 
 export const operatorMap: Record<string, ThemeColorsType & { name: string }> = {

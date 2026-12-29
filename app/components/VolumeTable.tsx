@@ -17,6 +17,8 @@ import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
+import { getPeriodDays } from "../lib/time";
+
 import type { VolumeMapType, VolumeModeType } from "../types";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -24,9 +26,9 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 type Row = { key: string | number; code: string; name: string; caplet: ReactNode };
 
 export default function VolumeTable({
-    mode, origins, dests = origins, directed,
+    mode, origins, dests = origins, directed, controls,
 }: {
-    mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean;
+    mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; controls?: ReactNode;
 }) {
     const [periods, setPeriods] = useState<string[]>([]);
     const [period, setPeriod] = useState("");
@@ -35,10 +37,14 @@ export default function VolumeTable({
     const [weekday, setWeekday] = useState(![0, 6].includes(new Date().getDay()));
     const [ready, setReady] = useState(false);
     const [volume, setVolume] = useState<Record<string, VolumeMapType>>({});
-    const loading = !ready || Boolean(period && !volume[period]);
+    const suffix = dests.map(row => row.code).join(",");
+    const key = period ? `${period}|${suffix}` : "";
+    const loading = !ready || Boolean(key && !volume[key]);
+    const days = period ? getPeriodDays(period)[weekday ? 0 : 1] : 1;
+    const scale = (mode === "train" ? 10 : 1) * (day ? 10 : 1);
 
     useEffect(() => {
-        if (period && volume[period]) return;
+        if (key && volume[key]) return;
         const controller = new AbortController();
         const params = new URLSearchParams({ Mode: mode, ...(period ? { Period: period } : {}) });
         origins.forEach(row => params.append("Origin", row.code));
@@ -49,23 +55,23 @@ export default function VolumeTable({
                 setPeriods(list);
                 if (current) {
                     setPeriod(current);
-                    setVolume(prev => ({ ...prev, [current]: data }));
+                    setVolume(prev => ({ ...prev, [`${current}|${suffix}`]: data }));
                 }
             })
             .catch(error => {
                 if (error?.name === "AbortError") return;
                 console.error(error);
-                if (period) setVolume(prev => ({ ...prev, [period]: {} }));
+                if (key) setVolume(prev => ({ ...prev, [key]: {} }));
             })
             .finally(() => { if (!controller.signal.aborted) setReady(true); });
         return () => controller.abort();
-    }, [dests, mode, origins, period, volume]);
+    }, [dests, key, mode, origins, period, suffix, volume]);
 
     return (
         <Container sx={{ maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             {loading ? "Loading" : !periods.length ? "No passenger volume data available." : (
                 <>
-                    <Stack direction="row" spacing={2} sx={{ justifyContent: "center", flexShrink: 0 }}>
+                    <Stack direction="row" spacing={2} sx={{ justifyContent: "center", flexWrap: "wrap", rowGap: 1, flexShrink: 0 }}>
                         <FormControl size="small">
                             <InputLabel>Period</InputLabel>
                             <Select value={period} label="Period" onChange={e => setPeriod(e.target.value)}>
@@ -74,6 +80,7 @@ export default function VolumeTable({
                                 ))}
                             </Select>
                         </FormControl>
+                        {controls}
                         <FormControlLabel
                             control={<Switch checked={weekday} onChange={e => setWeekday(e.target.checked)} />}
                             label={weekday ? "Weekday" : "Weekend"}
@@ -120,11 +127,16 @@ export default function VolumeTable({
                                             key={dest.key}
                                             sx={{ backgroundColor: "background.paper", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 }}
                                         >
-                                            {dest.caplet}
+                                            <Stack sx={{ alignItems: "center", gap: 0.5 }}>
+                                                <Typography variant="caption" sx={{ writingMode: "vertical-rl", whiteSpace: "nowrap", lineHeight: 1.1 }}>
+                                                    {dest.name}
+                                                </Typography>
+                                                {dest.caplet}
+                                            </Stack>
                                         </TableCell>
                                     ))}
                                 </TableRow>
-                                {volume[period] && origins.map((origin, i) => (
+                                {volume[key] && origins.map((origin, i) => (
                                     <TableRow key={origin.key}>
                                         <TableCell
                                             align="right"
@@ -135,24 +147,24 @@ export default function VolumeTable({
                                             </Typography>
                                         </TableCell>
                                         {dests.map((dest, j) => {
-                                            const counts = volume[period]?.[origin.code]?.[dest.code]?.[weekday ? 0 : 1];
-                                            const commuters = (directed ? i <= j : i !== j)
-                                                ? counts?.length
+                                            const counts = volume[key]?.[origin.code]?.[dest.code]?.[weekday ? 0 : 1];
+                                            const commuters = (directed ? i <= j : origin.code !== dest.code)
+                                                ? Math.round((counts?.length
                                                     ? day
                                                         ? counts.slice(1).reduce((acc, val) => acc + val, 0)
                                                         : (hour >= counts[0] ? counts[hour - counts[0] + 1] ?? 0 : 0)
-                                                    : 0
+                                                    : 0) / days)
                                                 : null;
                                             return (
                                                 <TableCell align="right" key={dest.key}>
                                                     <Typography variant="body2" sx={{
                                                         color: (commuters === null || commuters === 0)
                                                             ? "text.disabled"
-                                                            : commuters <= 100
+                                                            : commuters <= 2 * scale
                                                                 ? "info.main"
-                                                                : commuters <= 400
+                                                                : commuters <= 10 * scale
                                                                     ? "success.main"
-                                                                    : commuters <= 1600
+                                                                    : commuters <= 50 * scale
                                                                         ? "warning.main"
                                                                         : "error.main"
                                                     }}>

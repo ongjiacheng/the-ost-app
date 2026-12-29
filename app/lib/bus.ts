@@ -1,4 +1,4 @@
-import { holidays } from "../constants";
+import holidays from "../assets/holidays.json";
 
 import type { BusArrivalType, BusServiceType, BusStopType } from "../types";
 

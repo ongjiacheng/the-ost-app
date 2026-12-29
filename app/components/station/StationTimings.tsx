@@ -15,8 +15,9 @@ import Typography from "@mui/material/Typography";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
+import holidays from "../../assets/holidays.json";
 import groups from "../../assets/stations.json";
-import { crowdMap, holidays, lineMap } from "../../constants";
+import { crowdMap, lineMap } from "../../constants";
 import { compareNumeric, slugifyStation } from "../../lib/format";
 import { formatSgtTime, getSgtMidnight } from "../../lib/time";
 import StationCaplet from "../StationCaplet";
@@ -215,19 +216,16 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                         <TableRow>
                                             <TableCell>Platform</TableCell>
                                             <TableCell>To</TableCell>
-                                            {weekly ? <>
-                                                <TableCell />
-                                                {columns.map(key => (
-                                                    <TableCell
-                                                        key={key}
-                                                        sx={{ whiteSpace: "nowrap", bgcolor: key === current ? "action.selected" : undefined }}
-                                                    >
-                                                        {key === current && departures.some(pair => pair.some(item => item?.color))
-                                                            ? date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
-                                                            : { WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
-                                                    </TableCell>
-                                                ))}
-                                            </> : <TableCell colSpan={3}>Next</TableCell>}
+                                            {weekly ? columns.map(key => (
+                                                <TableCell
+                                                    key={key}
+                                                    sx={{ whiteSpace: "nowrap", bgcolor: key === current ? "action.selected" : undefined }}
+                                                >
+                                                    {key === current && departures.some(pair => pair.some(item => item?.color))
+                                                        ? date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+                                                        : { WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
+                                                </TableCell>
+                                            )) : <TableCell colSpan={3}>Next</TableCell>}
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
@@ -271,13 +269,11 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                         </Link>
                                                     ) : destination}
                                                 </TableCell>
-                                                {weekly ? <>
-                                                    <TableCell><Box>First</Box><Box>Last</Box></TableCell>
-                                                    {columns.map(key => (
-                                                        <TableCell
-                                                            key={key}
-                                                            sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}
-                                                        >
+                                                {weekly ? columns.map(key => (
+                                                    <TableCell
+                                                        key={key}
+                                                        sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}
+                                                    >
                                                             {departures[index].map((item, i) => {
                                                                 if (key !== current) {
                                                                     return (
@@ -298,8 +294,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                                 );
                                                             })}
                                                         </TableCell>
-                                                    ))}
-                                                </> : [0, 1, 2].map(i => {
+                                                )) : [0, 1, 2].map(i => {
                                                     const train = times[i];
                                                     if (!train) return <TableCell key={i}>—</TableCell>;
                                                     const status = !terminating && (

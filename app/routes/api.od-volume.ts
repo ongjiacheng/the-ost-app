@@ -5,6 +5,17 @@ import type { Route } from "./+types/api.od-volume";
 
 const cache = new Map<string, Promise<VolumeMapType | null>>();
 
+function merge(a: number[] | undefined, b: number[]) {
+    if (!b.length) return a ?? [];
+    if (!a?.length) return b;
+    const start = Math.min(a[0], b[0]);
+    const end = Math.max(a[0] + a.length - 1, b[0] + b.length - 1);
+    const out = Array(end - start).fill(0);
+    for (let i = 1; i < a.length; i++) out[a[0] - start + i - 1] += a[i];
+    for (let i = 1; i < b.length; i++) out[b[0] - start + i - 1] += b[i];
+    return [start, ...out];
+}
+
 function loadVolume(path: string): Promise<VolumeMapType | null> {
     const cached = cache.get(path);
     if (cached) {
@@ -55,7 +66,9 @@ export async function loader({ request }: Route.LoaderArgs) {
                 if (!from) continue;
                 for (const [dest, pair] of Object.entries(entries)) {
                     const to = resolve(dest, dests);
-                    if (to) (data[from] ??= {})[to] = pair;
+                    if (!to) continue;
+                    const cur = data[from]?.[to];
+                    (data[from] ??= {})[to] = cur ? [merge(cur[0], pair[0]), merge(cur[1], pair[1])] : pair;
                 }
             }
         }

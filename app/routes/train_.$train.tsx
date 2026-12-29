@@ -155,7 +155,7 @@ export default function Line({ loaderData }: Route.ComponentProps) {
             </Box>
             <Box sx={{ mt: 2 }}>
                 {!journey && <TrainTable table={group.stations} lrt={lrt} />}
-                <Box hidden={!journey}>{volume === line && <TrainVolume key={line} stations={group.stations} />}</Box>
+                <Box hidden={!journey}>{volume === line && <TrainVolume key={line} line={line} stations={group.stations} />}</Box>
             </Box>
         </Container>
     );

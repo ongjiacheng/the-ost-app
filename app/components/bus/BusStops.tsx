@@ -124,9 +124,6 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: {
                 .then(arrival => {
                     if (!active) return;
                     setArrival(arrival);
-                    if (ref.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                        ref.current.animate([{ borderColor: palette.secondary.light, offset: 0 }], { duration: 1000 });
-                    }
                 })
                 .catch(error => { if (active) console.error("Failed to fetch bus arrivals", error); })
                 .finally(() => {
@@ -140,7 +137,12 @@ function BusSequence({ currentStop, previousStop, status, activeRef, play }: {
             active = false;
             clearTimeout(timer);
         };
-    }, [open, currentStop, palette]);
+    }, [open, currentStop]);
+
+    useEffect(() => {
+        if (!arrival || loading || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        ref.current?.animate([{ borderColor: palette.secondary.light }, { borderColor: palette.primary.main }], 1000);
+    }, [arrival, loading, palette.secondary.light, palette.primary.main]);
 
     function handleDropdown() {
         if (!open) setLoading(true);

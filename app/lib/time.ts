@@ -1,4 +1,4 @@
-import { holidays } from "../constants";
+import holidays from "../assets/holidays.json";
 
 import type { TrainScheduleType } from "../types";
 
@@ -29,4 +29,16 @@ export function getActiveServices(
         }
     }
     return active;
+}
+
+export function getPeriodDays(period: string): [number, number] {
+    const year = Number(period.slice(0, 4));
+    const month = Number(period.slice(4));
+    const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    let off = 0;
+    for (let day = 1; day <= total; day++) {
+        const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+        if (!dow || dow === 6 || holidays.includes(`${period.slice(0, 4)}-${period.slice(4)}-${String(day).padStart(2, "0")}`)) off++;
+    }
+    return [total - off, off];
 }

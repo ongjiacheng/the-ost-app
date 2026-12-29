@@ -100,7 +100,6 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                         <TableHead>
                             <TableRow>
                                 <TableCell>Service</TableCell>
-                                <TableCell />
                                 {columns.map(key => (
                                     <TableCell key={key} sx={{ bgcolor: key === current ? "action.selected" : undefined }}>
                                         {{ WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
@@ -122,7 +121,6 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                         </Link>
                                         {row.label && <Typography component="div" variant="caption">{row.label}</Typography>}
                                     </TableCell>
-                                    <TableCell><Box>First</Box><Box>Last</Box></TableCell>
                                     {columns.map(key => (
                                         <TableCell
                                             key={key}

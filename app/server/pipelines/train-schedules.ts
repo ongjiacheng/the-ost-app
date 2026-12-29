@@ -52,18 +52,15 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
         }
         stops.set(row.stop_id, { code: row.stop_code, platform: row.platform_code, point: [+row.stop_lon, +row.stop_lat] });
     }
-    const trips = new Map<string, TrainTripType & { line: string; block?: string }>();
+    const trips = new Map<string, TrainTripType & { line: string }>();
     const indexes: Record<string, Map<string, number>> = {};
-    const blocks: Record<string, (string | undefined)[]> = {};
     for await (const row of buildRows("trips")) {
         const line = row.trip_id.split("_")[0];
         if (!Object.hasOwn(lines, line)) continue;
         schedules[line] ??= { calendar, patterns: [], runs: [], locations: {}, exits: {} };
         indexes[line] ??= new Map();
-        blocks[line] ??= [];
         trips.set(row.trip_id, {
-            line, id: row.trip_id, service: row.service_id, destination: row.trip_headsign,
-            block: row.block_id?.trim() || undefined, stops: [],
+            line, id: row.trip_id, service: row.service_id, destination: row.trip_headsign, stops: [],
         });
     }
     for await (const row of buildRows("stop_times")) {
@@ -75,7 +72,7 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
         if (exits.has(stop.code)) schedule.exits![stop.code] = exits.get(stop.code)!;
         entry.stops[+row.stop_sequence] = [stop.code, buildSeconds(row.arrival_time), buildSeconds(row.departure_time), stop.platform];
     }
-    for (const { line, id, service, destination, block, stops: tripStops } of trips.values()) {
+    for (const { line, id, service, destination, stops: tripStops } of trips.values()) {
         const offsets = tripStops.filter(Boolean);
         if (offsets.length < 2) continue;
         const start = offsets[0][1];
@@ -87,7 +84,6 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
         const { patterns, runs } = schedules[line];
         if (!indexes[line].has(key)) indexes[line].set(key, patterns.push([destination, offsets]) - 1);
         runs.push([id, service, indexes[line].get(key)!, start]);
-        blocks[line].push(block);
     }
     for (const line of Object.keys(lines))
         if (!schedules[line]?.runs.length) throw new Error(`Missing ${line} schedule.`);
@@ -111,7 +107,7 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
                 if (entry?.days[weekday] && entry.start !== entry.end && entry.start <= day && day <= entry.end) ids.add(id);
             }
         }
-        const links = chainTrainRuns(schedule.runs, schedule.patterns, blocks[line] ?? []);
+        const links = chainTrainRuns(schedule.runs, schedule.patterns);
         for (let i = 0; i < schedule.runs.length; i++) {
             if (links[i] !== undefined) schedule.runs[i].push(links[i]!);
         }

@@ -15,6 +15,8 @@ const headsigns = {
     PGLRT: ["PTC", "PE", "PW"],
 };
 
+const loops = new Set(["Clockwise", "Anticlockwise"]);
+
 export function buildRailTracks(features: Feature[], stations: TrainStationType[]) {
     const codes = new Map<string, string>();
     const routes = new Map<number, Position[][]>();
@@ -80,83 +82,56 @@ export function buildRailTracks(features: Feature[], stations: TrainStationType[
 export function chainTrainRuns(
     runs: TrainScheduleType["runs"],
     patterns: TrainScheduleType["patterns"],
-    blocks: (string | undefined)[],
-    turnaround = 900
+    turnaround = 600,
+    dwell = 120
 ): (number | undefined)[] {
+    type Visit = { run: number; arr: number; dep: number; headsign: string; platform: string };
+    type Group = { arrs: Visit[]; deps: Visit[] };
     const next: (number | undefined)[] = new Array(runs.length);
-    const prev: (number | undefined)[] = new Array(runs.length);
-    const meta = runs.map(([, service, pattern, base]) => {
-        const [, offsets] = patterns[pattern];
-        const [first, start, , origin = ""] = offsets[0];
-        const [last, end, , target = ""] = offsets.at(-1)!;
-        return { service, first, origin, last, target, start: base + start, end: base + end};
-    });
+    const used = new Set<number>();
+    const platforms = new Map<string, Group>();
+    const stations = new Map<string, Group>();
+    const bucket = (map: Map<string, Group>, key: string) => map.get(key) ?? map.set(key, { arrs: [], deps: [] }).get(key)!;
 
-    const grouped = new Map<string, number[]>();
-    for (let i = 0; i < runs.length; i++) {
-        if (!blocks[i]) continue;
-        const key = `${meta[i].service}\0${blocks[i]}`;
-        const list = grouped.get(key) ?? [];
-        list.push(i);
-        grouped.set(key, list);
-    }
-    for (const list of grouped.values()) {
-        list.sort((a, b) => meta[a].start - meta[b].start || meta[a].end - meta[b].end);
-        for (let i = 1; i < list.length; i++) {
-            const [a, b] = [list[i - 1], list[i]];
-            if (meta[a].last === meta[b].first && meta[b].start >= meta[a].end) {
-                next[a] = b;
-                prev[b] = a;
-            }
+    for (let r = 0; r < runs.length; r++) {
+        const [, service, pattern, base] = runs[r];
+        const [headsign, stops] = patterns[pattern];
+        for (let i = 0; i < stops.length; i++) {
+            const [code, arr, dep, platform = ""] = stops[i];
+            const key = `${service}\0${code}\0${platform || (loops.has(headsign) ? `\0${headsign}` : "")}`;
+            const visit = { run: i === 0 || i === stops.length - 1 ? r : -1, arr: base + arr, dep: base + dep, headsign, platform };
+            if (i === 0) { bucket(platforms, key).deps.push(visit); bucket(stations, `${service}\0${code}`).deps.push(visit); }
+            else if (i === stops.length - 1) { bucket(platforms, key).arrs.push(visit); bucket(stations, `${service}\0${code}`).arrs.push(visit); }
+            else if (platform || loops.has(headsign)) bucket(platforms, key).arrs.push(visit);
         }
     }
 
-    const match = (by: (m: typeof meta[number], end: boolean) => string) => {
-        const arrivals = new Map<string, number[]>();
-        const departures = new Map<string, number[]>();
-        for (let i = 0; i < runs.length; i++) {
-            if (next[i] === undefined) {
-                const key = by(meta[i], true);
-                const list = arrivals.get(key) ?? [];
-                list.push(i);
-                arrivals.set(key, list);
+    const match = (arrs: Visit[], deps: Visit[], bounded: boolean, cross: boolean) => {
+        if (!arrs.length || !deps.length) return;
+        arrs.sort((a, b) => a.arr - b.arr || a.dep - b.dep);
+        deps.sort((a, b) => a.dep - b.dep || a.arr - b.arr);
+        let cursor = 0;
+        for (let i = 0; i < arrs.length; i++) {
+            const a = arrs[i];
+            if (a.run < 0 || next[a.run] !== undefined) continue;
+            const ceiling = bounded && i + 1 < arrs.length ? arrs[i + 1].arr : Infinity;
+            while (cursor < deps.length && deps[cursor].dep < a.arr) cursor++;
+            let best: Visit | undefined;
+            for (let j = cursor; j < deps.length && deps[j].dep < ceiling; j++) {
+                const d = deps[j];
+                if (used.has(d.run) || d.run === a.run || d.arr < a.arr) continue;
+                if (cross && a.platform && d.platform && a.platform === d.platform) continue;
+                const same = loops.has(a.headsign) && a.headsign === d.headsign;
+                if (same) { if (!cross && d.dep - a.arr <= dwell) { best = d; break; } continue; }
+                if (!best && d.dep > a.arr && d.dep - a.arr <= turnaround) { best = d; if (cross) break; }
             }
-            if (prev[i] === undefined) {
-                const key = by(meta[i], false);
-                const list = departures.get(key) ?? [];
-                list.push(i);
-                departures.set(key, list);
-            }
-        }
-        for (const [key, arrs] of arrivals) {
-            const deps = departures.get(key);
-            if (!deps) continue;
-            arrs.sort((a, b) => meta[a].end - meta[b].end);
-            deps.sort((a, b) => meta[a].start - meta[b].start);
-            let d = 0;
-            for (const a of arrs) {
-                while (d < deps.length && (prev[deps[d]] !== undefined || deps[d] === a || meta[deps[d]].start < meta[a].end)) d++;
-                if (d < deps.length && meta[deps[d]].start - meta[a].end <= turnaround) {
-                    next[a] = deps[d];
-                    prev[deps[d]] = a;
-                    d++;
-                }
-            }
+            if (best) { next[a.run] = best.run; used.add(best.run); }
         }
     };
 
-    match((m, end) => `${m.service}\0${end ? m.last : m.first}\0${end ? m.target : m.origin}`);
-    match((m, end) => `${m.service}\0${end ? m.last : m.first}`);
-
+    for (const [key, { arrs, deps }] of platforms) match(arrs, deps, !key.endsWith("\0"), false);
+    for (const { arrs, deps } of stations.values()) match(arrs, deps, false, true);
     return next;
-}
-
-export function getPrevRuns(runs: TrainScheduleType["runs"]): (number | undefined)[] {
-    const prev: (number | undefined)[] = [];
-    for (let i = 0; i < runs.length; i++) {
-        if (runs[i][4] !== undefined) prev[runs[i][4]!] = i;
-    }
-    return prev;
 }
 
 export function getChainDestination(
