@@ -42,7 +42,7 @@ export default function VolumeTable({
         if (selected === id && flow === next) setSelected(null);
         else { setSelected(id); setFlow(next); }
     };
-    const cell = { width: "4.5rem", minWidth: "4.5rem", maxWidth: "4.5rem", px: 1, boxSizing: "border-box" as const };
+    const cell = { width: "3.5rem", minWidth: "3.5rem", maxWidth: "4.5rem", px: 1, boxSizing: "border-box" as const };
     const tint = (on: boolean) => (theme: Theme) => ({
         backgroundColor: "background.paper",
         ...(on && { backgroundImage: `linear-gradient(${theme.palette.action.selected}, ${theme.palette.action.selected})` }),
@@ -102,8 +102,8 @@ export default function VolumeTable({
                             <TableHead sx={{ position: "sticky", top: 0, zIndex: 3, backgroundColor: "background.paper" }}>
                                 <TableRow>
                                     <TableCell
-                                        align="center"
-                                        sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", zIndex: 4 }}
+                                        align={mode === "train" ? "left" : "center"}
+                                        sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", verticalAlign: "bottom", zIndex: 1 }}
                                     >
                                         ↱
                                     </TableCell>
@@ -122,9 +122,9 @@ export default function VolumeTable({
                                                     <Typography
                                                         variant="caption"
                                                         sx={{
-                                                            position: "absolute", bottom: 0, right: "50%", display: "inline-flex",
+                                                            position: "absolute", bottom: 0, right: "50%", zIndex: 2, display: "inline-flex",
                                                             alignItems: "center", gap: "0.5em", whiteSpace: "nowrap",
-                                                            transform: "rotate(45deg)", transformOrigin: "100% 100%",
+                                                            transform: "rotate(30deg)", transformOrigin: "100% 100%",
                                                         }}
                                                     >
                                                         {dest.name}{dest.caplet}
