@@ -6,7 +6,7 @@ import { fetchJson } from "./storage";
 
 import type { BusRouteType, BusServiceType, BusStopType, TrainScheduleType, VolumeMapType } from "../types";
 
-const GAP = 300;
+const GAP = 600;
 const FALLBACK = 15;
 const BUSCAP = 100;
 const WAIT = 30;
