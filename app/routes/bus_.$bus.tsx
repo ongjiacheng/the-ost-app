@@ -18,6 +18,7 @@ import BusStops from "../components/bus/BusStops";
 import BusVolume from "../components/bus/BusVolume";
 import { useVolumeData } from "../hooks/useVolumeData";
 import { useYouTube } from "../hooks/useYouTube";
+import { estimateBusDuration } from "../lib/bus";
 import { computeBusVolumes, sliceBusSegments } from "../lib/volume";
 import { fetchJson } from "../server/storage";
 
@@ -50,7 +51,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     const service = services.find(item => item.Direction === 1) ?? services[0];
     const route = routes.filter(stop => stop.Direction === (service?.Direction ?? 1)).sort((a, b) => a.StopSequence - b.StopSequence);
     const distance = route.length ? Number((route.at(-1)!.Distance - route[0].Distance).toFixed(1)) : 0;
-    const duration = route.length ? Math.max(5, Math.round((route.length + 2 * distance - 0.008 * distance ** 2) / 5) * 5) : 0;
+    const duration = route.length ? Math.max(5, Math.round(estimateBusDuration(route.length, distance) / 5) * 5) : 0;
     const description = [pack?.operator, category, "Bus Service", code].filter(Boolean).join(" ")
         + (service?.OriginName && (service.LoopDesc || service.DestinationName)
             ? ` connects ${service.OriginName} with ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
@@ -82,11 +83,15 @@ export default function Bus({
     const paths = useMemo(() => sliceBusSegments(map, route), [map, route]);
     const origins = useMemo(() => route.slice(0, -1).map(stop => ({ code: stop.BusStopCode })), [route]);
     const dests = useMemo(() => route.slice(1).map(stop => ({ code: stop.BusStopCode })), [route]);
-    const volume = useVolumeData({ active: journey, mode: "bus", origins, dests });
+    const volume = useVolumeData({ active: journey, mode: "bus", origins, dests, service: code, direction });
     const overlay = useMemo(() => journey && volume.data ? computeBusVolumes(
         route, paths, volume.data, { weekday: volume.weekday, day: volume.day, hour: volume.hour, days: volume.days },
-        typeof volume.selected === "number" ? volume.selected : null, volume.flow
-    ) : null, [journey, paths, route, volume.data, volume.day, volume.days, volume.flow, volume.hour, volume.selected, volume.weekday]);
+        typeof volume.selected === "number" ? volume.selected : null, volume.flow,
+        volume.estimated && Array.isArray(volume.capacity) ? volume.capacity : undefined
+    ) : null, [
+        journey, paths, route, volume.capacity, volume.data, volume.day, volume.days,
+        volume.estimated, volume.flow, volume.hour, volume.selected, volume.weekday,
+    ]);
 
     const [state, setState] = useState<{ videoId: string; direction: number; statuses: StatusType[] } | null>(null);
     const statuses = state?.videoId === hyperlapse?.videoId && state?.direction === direction ? state.statuses : [];

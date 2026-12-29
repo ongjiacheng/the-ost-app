@@ -9,7 +9,7 @@ import { useMapLibre } from "../../hooks/useMapLibre";
 import { addTrainShape, createStationCaplet, interpolateTrainLocation, popupStyle } from "../../lib/map";
 import { formatClock } from "../../lib/time";
 import { trainCrowdMap, trainLineMap, trainLines } from "../../lib/train";
-import { volumeColorExpr, type VolumeMapDataType } from "../../lib/volume";
+import { percentColorExpr, volumeColorExpr, type VolumeMapDataType } from "../../lib/volume";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { TrainCrowdType, TrainTripType } from "../../types";
@@ -215,6 +215,7 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                 properties: {
                     from: seg.from, to: seg.to, fromName: seg.fromName, toName: seg.toName,
                     forward: seg.forward, backward: seg.backward, value: seg.value, ratio: seg.value / volume.maxSegment,
+                    pct: seg.pct ?? 0, fpct: seg.fpct ?? 0, bpct: seg.bpct ?? 0,
                 },
             })),
         });
@@ -241,7 +242,7 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                 },
             })),
         });
-        map.setPaintProperty("vol-segments", "line-color", ramp);
+        map.setPaintProperty("vol-segments", "line-color", volume.percent ? percentColorExpr(colors) : ramp);
         map.setPaintProperty("vol-arcs", "line-color", ramp);
         map.setPaintProperty("vol-nodes", "circle-color", [
             "case", ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"],
@@ -318,11 +319,25 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                         content.replaceChildren(...createStationCaplet(props.codes ?? props.code), props.name, detail);
                     }
                 } else if (feature.layer.id === "vol-segments") {
-                    const fwd = Number(props.forward).toLocaleString(), bwd = Number(props.backward).toLocaleString();
-                    detail.textContent = volume.selected !== null
-                        ? `Load: ${Number(props.value).toLocaleString()}`
-                        : `${props.from}→${props.to}: ${fwd} | ${props.to}→${props.from}: ${bwd}`;
-                    content.replaceChildren(...createStationCaplet(props.from), "↔ ", ...createStationCaplet(props.to), detail);
+                    if (volume.selected !== null) {
+                        const [a, b] = props.backward > props.forward ? [props.to, props.from] : [props.from, props.to];
+                        detail.textContent = `Load: ${Number(props.value).toLocaleString()}`;
+                        content.replaceChildren(...createStationCaplet(a), "→ ", ...createStationCaplet(b), detail);
+                    } else {
+                        const fpct = volume.percent && props.fpct > 0 ? ` (${props.fpct}%)` : "";
+                        const bpct = volume.percent && props.bpct > 0 ? ` (${props.bpct}%)` : "";
+                        const top = document.createElement("div"), bot = document.createElement("div");
+                        top.style.marginBottom = "4px";
+                        top.replaceChildren(
+                            ...createStationCaplet(props.from), "→ ", ...createStationCaplet(props.to),
+                            `${Number(props.forward).toLocaleString()}${fpct}`,
+                        );
+                        bot.replaceChildren(
+                            ...createStationCaplet(props.to), "→ ", ...createStationCaplet(props.from),
+                            `${Number(props.backward).toLocaleString()}${bpct}`,
+                        );
+                        content.replaceChildren(top, bot);
+                    }
                 } else {
                     detail.textContent = `${Number(props.value).toLocaleString()} commuters`;
                     content.replaceChildren(...createStationCaplet(props.from), "→ ", ...createStationCaplet(props.to), detail);

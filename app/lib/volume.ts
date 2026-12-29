@@ -26,6 +26,9 @@ export type VolumeSegmentType = {
     forward: number;
     backward: number;
     value: number;
+    pct?: number;
+    fpct?: number;
+    bpct?: number;
 };
 
 export type VolumeArcType = {
@@ -43,6 +46,7 @@ export type VolumeMapDataType = {
     mode: VolumeModeType;
     day: boolean;
     scale: number;
+    percent?: boolean;
     selected: string | number | null;
     selectedNode?: VolumeNodeType;
     flow: "from" | "to";
@@ -74,14 +78,27 @@ export function getVolumeCount(counts: number[] | undefined, { day, hour, days }
         ? day ? counts.slice(1).reduce((a, b) => a + b, 0) : (hour >= counts[0] ? counts[hour - counts[0] + 1] ?? 0 : 0) : 0) / days);
 }
 
+export function getCapacity(hours: number[] | undefined, { day, hour }: Pick<VolumeFilterType, "day" | "hour">) {
+    return hours?.length
+        ? (day ? hours.slice(1).reduce((a, b) => a + b, 0) : (hour >= hours[0] ? hours[hour - hours[0] + 1] ?? 0 : 0)) : 0;
+}
+
 export function getVolumeScale(mode: VolumeModeType, day: boolean, aggregate = false) {
     return (mode === "train" ? 10 : 1) * (day ? 10 : 1) * (aggregate ? 5 : 1);
 }
 
 export function volumeColorExpr(scale: number, colors: VolumeColorsType): maplibre.ExpressionSpecification {
     return [
-        "step", ["get", "value"], colors.disabled,
-        1, colors.info, 2 * scale + 1, colors.success, 10 * scale + 1, colors.warning, 50 * scale + 1, colors.error,
+        "case", ["<=", ["get", "value"], 0], colors.disabled,
+        ["interpolate", ["linear"], ["get", "value"],
+            0, colors.info, 2 * scale, colors.success, 10 * scale, colors.warning, 50 * scale, colors.error],
+    ];
+}
+
+export function percentColorExpr(colors: VolumeColorsType): maplibre.ExpressionSpecification {
+    return [
+        "case", ["<=", ["get", "pct"], 0], colors.disabled,
+        ["interpolate", ["linear"], ["get", "pct"], 0, colors.info, 33, colors.success, 67, colors.warning, 100, colors.error],
     ];
 }
 
@@ -136,7 +153,7 @@ export function sliceBusSegments(network: FeatureCollection<LineString>, route: 
 
 export function computeBusVolumes(
     route: BusStopType[], paths: Position[][], data: VolumeMapType | undefined, filter: VolumeFilterType,
-    selected: number | null, flow: "from" | "to"
+    selected: number | null, flow: "from" | "to", capacity?: [number[], number[]]
 ): VolumeMapDataType {
     const day = filter.weekday ? 0 : 1, focused = selected !== null && selected >= 0 && selected < route.length;
     const nodes: VolumeNodeType[] = route.map((stop, i) => ({
@@ -183,17 +200,19 @@ export function computeBusVolumes(
             if (total) for (let i = 0; i < selected; i++) nodes[i].share = nodes[i].value / total;
         }
     }
+    const cap = !focused && capacity ? getCapacity(capacity[day], filter) : 0;
     const segments: VolumeSegmentType[] = route.slice(0, -1).map((stop, i) => ({
         from: stop.BusStopCode, to: route[i + 1].BusStopCode, fromName: stop.BusStopName, toName: route[i + 1].BusStopName,
         coordinates: paths[i] ?? [[stop.Longitude, stop.Latitude], [route[i + 1].Longitude, route[i + 1].Latitude]],
         forward: loads[i], backward: 0, value: loads[i],
+        ...(cap > 0 ? { pct: loads[i] > 0 ? Math.max(1, Math.round(loads[i] / cap * 100)) : 0 } : {}),
     }));
     const max = {
         node: Math.max(1, ...nodes.filter((_, i) => !focused || i !== selected).map(n => n.value)),
         segment: Math.max(1, ...segments.map(s => s.value)),
     };
     return {
-        mode: "bus", day: filter.day, scale: getVolumeScale("bus", filter.day, !focused),
+        mode: "bus", day: filter.day, scale: getVolumeScale("bus", filter.day, !focused), percent: cap > 0,
         selected: focused ? selected : null, selectedNode: focused ? nodes[selected] : undefined,
         flow, nodes, segments, arcs: [], maxNode: max.node, maxSegment: max.segment, maxArc: 1,
     };
@@ -201,7 +220,8 @@ export function computeBusVolumes(
 
 export function computeTrainVolumes(
     origins: TrainNodeInputType[], dests: TrainNodeInputType[], same: boolean, tracks: Record<string, Position[]>,
-    data: VolumeMapType | undefined, filter: VolumeFilterType, selected: string | null, flow: "from" | "to"
+    data: VolumeMapType | undefined, filter: VolumeFilterType, selected: string | null, flow: "from" | "to",
+    routed?: Record<string, [number[], number[]]>, capacity?: Record<string, [number[], number[]]>
 ): VolumeMapDataType {
     const day = filter.weekday ? 0 : 1;
     const omap = new Map(origins.map(item => [item.code, item]));
@@ -260,7 +280,13 @@ export function computeTrainVolumes(
                         if (!count) continue;
                         nodes.get(o.code)!.boardings += count;
                         nodes.get(d.code)!.alightings += count;
-                        accumulate(o.code, d.code, count);
+                        if (!routed) accumulate(o.code, d.code, count);
+                    }
+                }
+                if (routed) {
+                    for (const edge of edges.values()) {
+                        edge.forward = getVolumeCount(routed[`${edge.a}-${edge.b}`]?.[day], filter);
+                        edge.backward = getVolumeCount(routed[`${edge.b}-${edge.a}`]?.[day], filter);
                     }
                 }
                 for (const node of nodes.values()) node.value = node.boardings + node.alightings;
@@ -291,13 +317,20 @@ export function computeTrainVolumes(
                 if (total) for (const o of origins) if (o.code !== selected) nodes.get(o.code)!.share = nodes.get(o.code)!.value / total;
             }
         }
-        const list = [...nodes.values()];
-        const segments: VolumeSegmentType[] = [...edges.values()].map(edge => ({
-            from: edge.a, to: edge.b, fromName: omap.get(edge.a)!.name, toName: omap.get(edge.b)!.name,
-            coordinates: edge.coordinates, forward: edge.forward, backward: edge.backward, value: edge.forward + edge.backward,
-        }));
+        const list = [...nodes.values()], percent = Boolean(!focused && capacity);
+        const segments: VolumeSegmentType[] = [...edges.values()].map(edge => {
+            const fcap = percent ? getCapacity(capacity![`${edge.a}-${edge.b}`]?.[day], filter) : 0;
+            const bcap = percent ? getCapacity(capacity![`${edge.b}-${edge.a}`]?.[day], filter) : 0;
+            const fpct = fcap > 0 && edge.forward > 0 ? Math.max(1, Math.round(edge.forward / fcap * 100)) : 0;
+            const bpct = bcap > 0 && edge.backward > 0 ? Math.max(1, Math.round(edge.backward / bcap * 100)) : 0;
+            return {
+                from: edge.a, to: edge.b, fromName: omap.get(edge.a)!.name, toName: omap.get(edge.b)!.name,
+                coordinates: edge.coordinates, forward: edge.forward, backward: edge.backward, value: edge.forward + edge.backward,
+                ...(percent ? { pct: Math.max(fpct, bpct), fpct, bpct } : {}),
+            };
+        });
         return {
-            mode: "train", day: filter.day, scale: getVolumeScale("train", filter.day, !focused),
+            mode: "train", day: filter.day, scale: getVolumeScale("train", filter.day, !focused), percent,
             selected: focused ? selected : null, selectedNode: focused ? nodes.get(selected!) : undefined,
             flow, nodes: list, segments, arcs: [],
             maxNode: Math.max(1, ...list.filter(n => !focused || n.id !== selected).map(n => n.value)),

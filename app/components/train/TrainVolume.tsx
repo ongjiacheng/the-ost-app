@@ -33,7 +33,7 @@ export default function TrainVolume({
         const id = station.code.split(" ")[0];
         return {
             key: station.code, id, code: id, name: station.english,
-            caplet: <StationCaplet code={station.code} to={`/station/${encodeURIComponent(slugifyStation(station.english))}`} vertical />,
+            caplet: <StationCaplet code={station.code} to={`/station/${encodeURIComponent(slugifyStation(station.english))}`} />,
         };
     }), [line, stations, target]);
     const controls = (

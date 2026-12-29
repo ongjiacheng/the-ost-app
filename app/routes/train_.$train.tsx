@@ -61,16 +61,18 @@ export default function TrainLine({ loaderData }: Route.ComponentProps) {
         () => (dest === line ? group.stations : getTrainLine(dest)?.stations ?? []).map(s => ({ code: s.code.split(" ")[0] })),
         [dest, group, line]
     );
-    const volume = useVolumeData({ active: journey, mode: "train", origins, dests });
+    const volume = useVolumeData({ active: journey, mode: "train", origins, dests, line });
     const from = useMemo(() => toTrainNodes(loaderData.lines[line]), [loaderData.lines, line]);
     const to = useMemo(() => toTrainNodes(loaderData.lines[dest]), [loaderData.lines, dest]);
     const overlay = useMemo(() => journey && volume.data ? computeTrainVolumes(
         from, to, dest === line, loaderData.tracks, volume.data,
         { weekday: volume.weekday, day: volume.day, hour: volume.hour, days: volume.days },
-        typeof volume.selected === "string" ? volume.selected : null, volume.flow
+        typeof volume.selected === "string" ? volume.selected : null, volume.flow,
+        volume.estimated ? volume.segments : undefined,
+        volume.estimated && volume.capacity && !Array.isArray(volume.capacity) ? volume.capacity : undefined
     ) : null, [
-        dest, from, journey, line, loaderData.tracks, to,
-        volume.data, volume.day, volume.days, volume.flow, volume.hour, volume.selected, volume.weekday,
+        dest, from, journey, line, loaderData.tracks, to, volume.capacity, volume.data, volume.day, volume.days,
+        volume.estimated, volume.flow, volume.hour, volume.segments, volume.selected, volume.weekday,
     ]);
     const lock = dest !== line && volume.selected !== null && !(
         from.some(n => n.code === volume.selected) && to.some(n => n.code === volume.selected)

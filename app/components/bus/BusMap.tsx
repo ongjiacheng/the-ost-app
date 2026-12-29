@@ -7,7 +7,7 @@ import VolumeOverlay from "../VolumeOverlay";
 import { useMapLibre } from "../../hooks/useMapLibre";
 import { busOccupancyMap, busOperatorMap, formatBusArrival, formatBusMeta, sampleBusStops, stitchBusArrivals } from "../../lib/bus";
 import { addBusShape, createStopCaplet, popupStyle } from "../../lib/map";
-import { volumeColorExpr, type VolumeMapDataType } from "../../lib/volume";
+import { percentColorExpr, volumeColorExpr, type VolumeMapDataType } from "../../lib/volume";
 
 import type { FeatureCollection, LineString } from "geojson";
 import type { BusArrivalType, BusServiceType, BusStopType, StatusType, TimecodeType } from "../../types";
@@ -157,7 +157,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
                 type: "Feature", id: i, geometry: { type: "LineString", coordinates: seg.coordinates },
                 properties: {
                     from: seg.from, to: seg.to, fromName: seg.fromName, toName: seg.toName,
-                    value: seg.value, ratio: seg.value / volume.maxSegment,
+                    value: seg.value, ratio: seg.value / volume.maxSegment, pct: seg.pct ?? 0,
                 },
             })),
         });
@@ -172,7 +172,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
                 },
             })),
         });
-        map.setPaintProperty("vol-segments", "line-color", ramp);
+        map.setPaintProperty("vol-segments", "line-color", volume.percent ? percentColorExpr(colors) : ramp);
         map.setPaintProperty("vol-nodes", "circle-color", [
             "case", ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"],
             ["get", "selected"], palette.primary.main, ramp,
@@ -239,7 +239,8 @@ export default function BusMap({ service, network: collection, route, timecodes,
                         content.replaceChildren(createStopCaplet(props.code), props.name, detail);
                     }
                 } else {
-                    detail.textContent = `Load: ${Number(props.value).toLocaleString()}`;
+                    const pct = volume.percent && props.pct > 0 ? ` (${props.pct}%)` : "";
+                    detail.textContent = `Load: ${Number(props.value).toLocaleString()}${pct}`;
                     content.replaceChildren(createStopCaplet(props.from), "→ ", createStopCaplet(props.to), detail);
                 }
             } else if (feature.layer.id === "buses") {

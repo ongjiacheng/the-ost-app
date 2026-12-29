@@ -15,6 +15,10 @@ export const busOperatorMap: Record<string, ThemeColorsType & { name: string }> 
 
 export const busTypeMap: Record<string, string> = { SD: "Single", DD: "Double", BD: "Bendy" };
 
+export function estimateBusDuration(stops: number, distance: number) {
+    return stops + 2 * distance - 0.008 * distance ** 2;
+}
+
 export function formatBusArrival(
     estimated: number, now: number, index?: number, total?: number,
     schedule?: Partial<Record<`${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`, string>>

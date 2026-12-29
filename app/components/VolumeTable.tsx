@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -14,6 +15,7 @@ import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
@@ -33,13 +35,14 @@ export default function VolumeTable({
 }) {
     const {
         periods, period, setPeriod, day, setDay, hour, setHour, weekday, setWeekday,
-        loading, days, data, selected, setSelected, flow, setFlow,
+        estimated, setEstimated, canEstimate, loading, days, data, selected, setSelected, flow, setFlow,
     } = state;
     const scale = getVolumeScale(mode, day);
     const pick = (id: string | number, next: "from" | "to") => {
         if (selected === id && flow === next) setSelected(null);
         else { setSelected(id); setFlow(next); }
     };
+    const cell = { width: "4.5rem", minWidth: "4.5rem", maxWidth: "4.5rem", px: 1, boxSizing: "border-box" as const };
     const tint = (on: boolean) => (theme: Theme) => ({
         backgroundColor: "background.paper",
         ...(on && { backgroundImage: `linear-gradient(${theme.palette.action.selected}, ${theme.palette.action.selected})` }),
@@ -73,6 +76,12 @@ export default function VolumeTable({
                             control={<Switch checked={day} onChange={e => setDay(e.target.checked)} />}
                             label={day ? "By Day" : "By Hour"}
                         />
+                        {canEstimate && (
+                            <FormControlLabel
+                                control={<Switch checked={estimated} onChange={e => setEstimated(e.target.checked)} />}
+                                label={estimated ? "Estimated" : "Raw"}
+                            />
+                        )}
                     </Stack>
                     {!day && (
                         <Stack direction="row" spacing={2} sx={{ p: 2, flexShrink: 0 }}>
@@ -89,44 +98,53 @@ export default function VolumeTable({
                         component={Paper} tabIndex={0} role="region" aria-label="Origin-Destination Volumes"
                         sx={{ flex: 1, minHeight: 0, overflow: "auto" }}
                     >
-                        <Table>
-                            <TableBody>
+                        <Table sx={mode === "train" ? { overflow: "visible" } : undefined}>
+                            <TableHead sx={{ position: "sticky", top: 0, zIndex: 3, backgroundColor: "background.paper" }}>
                                 <TableRow>
                                     <TableCell
                                         align="center"
-                                        sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", top: 0, zIndex: 4 }}
+                                        sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", zIndex: 4 }}
                                     >
                                         ↱
                                     </TableCell>
                                     {dests.map(dest => (
                                         <TableCell
                                             align="center" key={dest.key} onClick={() => pick(dest.id, "to")}
-                                            sx={[
-                                                tint(selected === dest.id && flow === "to"),
-                                                { cursor: "pointer", position: "sticky", top: 0, verticalAlign: "bottom", zIndex: 2 },
-                                            ]}
+                                            sx={{
+                                                ...cell,
+                                                backgroundColor: selected === dest.id && flow === "to" ? "action.selected" : undefined,
+                                                cursor: "pointer", verticalAlign: "bottom", overflow: "visible",
+                                                ...(mode === "train" && { height: "8.5rem" }),
+                                            }}
                                         >
-                                            <Stack sx={{ alignItems: "center", gap: 0.5 }}>
-                                                <Typography
-                                                    variant="caption"
-                                                    sx={{ writingMode: "vertical-rl", whiteSpace: "nowrap", lineHeight: 1.1 }}
-                                                >
-                                                    {dest.name}
-                                                </Typography>
-                                                {dest.caplet}
-                                            </Stack>
+                                            {mode === "train" ? (
+                                                <Box sx={{ position: "relative", width: "1.5rem", height: "1.5rem", mx: "auto" }}>
+                                                    <Typography
+                                                        variant="caption"
+                                                        sx={{
+                                                            position: "absolute", bottom: 0, right: "50%", display: "inline-flex",
+                                                            alignItems: "center", gap: "0.5em", whiteSpace: "nowrap",
+                                                            transform: "rotate(45deg)", transformOrigin: "100% 100%",
+                                                        }}
+                                                    >
+                                                        {dest.name}{dest.caplet}
+                                                    </Typography>
+                                                </Box>
+                                            ) : dest.caplet}
                                         </TableCell>
                                     ))}
                                     <TableCell
                                         align="right"
                                         sx={{
                                             backgroundColor: "background.paper", borderLeft: 1, borderColor: "divider",
-                                            position: "sticky", right: 0, top: 0, verticalAlign: "bottom", zIndex: 4,
+                                            position: "sticky", right: 0, verticalAlign: "bottom", zIndex: 4,
                                         }}
                                     >
                                         <Typography variant="caption" sx={{ fontWeight: 700 }}>Total</Typography>
                                     </TableCell>
                                 </TableRow>
+                            </TableHead>
+                            <TableBody>
                                 {data && origins.map((origin, i) => (
                                     <TableRow key={origin.key}>
                                         <TableCell
@@ -146,9 +164,10 @@ export default function VolumeTable({
                                             return (
                                                 <TableCell
                                                     align="right" key={dest.key}
-                                                    sx={active ? { backgroundColor: "action.hover" } : undefined}
+                                                    sx={{ ...cell, ...(active && { backgroundColor: "action.hover" }) }}
                                                 >
                                                     <Typography variant="body2" sx={{
+                                                        fontVariantNumeric: "tabular-nums",
                                                         color: (commuters === null || commuters === 0) ? "text.disabled"
                                                             : commuters <= 2 * scale ? "info.main"
                                                                 : commuters <= 10 * scale ? "success.main"
@@ -188,12 +207,15 @@ export default function VolumeTable({
                                                 align="right" key={dest.key}
                                                 sx={[
                                                     tint(selected === dest.id && flow === "to"),
-                                                    { borderTop: 1, borderColor: "divider", bottom: 0, position: "sticky", zIndex: 2 },
+                                                    { ...cell, borderTop: 1, borderColor: "divider", bottom: 0, position: "sticky", zIndex: 2 },
                                                 ]}
                                             >
                                                 <Typography
                                                     variant="body2"
-                                                    sx={{ fontWeight: 600, color: csums[j] ? "text.primary" : "text.disabled" }}
+                                                    sx={{
+                                                        fontWeight: 600, fontVariantNumeric: "tabular-nums",
+                                                        color: csums[j] ? "text.primary" : "text.disabled",
+                                                    }}
                                                 >
                                                     {csums[j]}
                                                 </Typography>

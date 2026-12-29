@@ -1,4 +1,5 @@
 import { fetchJson } from "../server/storage";
+import { computeTrainSegments, weightBusVolume } from "../server/volume";
 
 import type { VolumeMapType, VolumeModeType, VolumePeriodsType } from "../types";
 import type { Route } from "./+types/api.od-volume";
@@ -44,23 +45,27 @@ export async function loader({ request }: Route.LoaderArgs) {
             if (!entries) continue;
             for (const [dest, pair] of Object.entries(entries)) if (dests.has(dest)) (data[origin] ??= {})[dest] = pair;
         }
-    } else {
-        const all = await loadVolume(`pv/train/${period}.json`);
-        if (all) {
-            const wanted = new Set(origins);
-            const resolve = (key: string, set: Set<string>) =>
-                !set.size ? key : set.has(key) ? key : key.split(/[-/]/).find(code => set.has(code));
-            for (const [origin, entries] of Object.entries(all)) {
-                const from = resolve(origin, wanted);
-                if (!from) continue;
-                for (const [dest, pair] of Object.entries(entries)) {
-                    const to = resolve(dest, dests);
-                    if (!to) continue;
-                    const cur = data[from]?.[to];
-                    (data[from] ??= {})[to] = cur ? [mergeVolumes(cur[0], pair[0]), mergeVolumes(cur[1], pair[1])] : pair;
-                }
+        const service = (params.get("Service") ?? "").trim(), dir = Number(params.get("Direction"));
+        const result = service && (dir === 1 || dir === 2) ? await weightBusVolume(service, dir, data) : undefined;
+        return { periods, period, data, weighted: result?.weighted, capacity: result?.capacity };
+    }
+    const all = await loadVolume(`pv/train/${period}.json`);
+    if (all) {
+        const wanted = new Set(origins);
+        const resolve = (key: string, set: Set<string>) =>
+            !set.size ? key : set.has(key) ? key : key.split(/[-/]/).find(code => set.has(code));
+        for (const [origin, entries] of Object.entries(all)) {
+            const from = resolve(origin, wanted);
+            if (!from) continue;
+            for (const [dest, pair] of Object.entries(entries)) {
+                const to = resolve(dest, dests);
+                if (!to) continue;
+                const cur = data[from]?.[to];
+                (data[from] ??= {})[to] = cur ? [mergeVolumes(cur[0], pair[0]), mergeVolumes(cur[1], pair[1])] : pair;
             }
         }
     }
-    return { periods, period, data };
+    const line = (params.get("Line") ?? "").trim().toUpperCase();
+    const routed = all && line ? await computeTrainSegments(period, line, all) : undefined;
+    return { periods, period, data, segments: routed?.segments, capacity: routed?.capacity };
 }

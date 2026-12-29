@@ -19,13 +19,10 @@ export default function VolumeOverlay({
     onClear: () => void;
     lockFlow?: boolean;
 }) {
-    const { scale, selectedNode: node, flow, mode } = volume;
-    const tiers = [
-        { color: "info.main", label: `1–${2 * scale}` },
-        { color: "success.main", label: `${2 * scale + 1}–${10 * scale}` },
-        { color: "warning.main", label: `${10 * scale + 1}–${50 * scale}` },
-        { color: "error.main", label: `>${50 * scale}` },
-    ];
+    const { scale, percent, selectedNode: node, flow, mode } = volume;
+    const ticks = percent
+        ? ["0%", "33%", "67%", "100%"]
+        : ["0", (2 * scale).toLocaleString(), (10 * scale).toLocaleString(), `${(50 * scale).toLocaleString()}+`];
     return (
         <>
             {node && (
@@ -57,13 +54,17 @@ export default function VolumeOverlay({
                     pointerEvents: "none",
                 }}
             >
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.25 }}>
-                    {tiers.map(({ color, label }) => (
-                        <Stack key={label} direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-                            <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: color }} />
-                            <Typography variant="caption" sx={{ fontSize: "0.7rem", lineHeight: 1.2 }}>{label}</Typography>
-                        </Stack>
-                    ))}
+                <Stack spacing={0.25} sx={{ width: 168 }}>
+                    <Box sx={theme => ({
+                        height: 8, borderRadius: 1,
+                        background: `linear-gradient(to right, ${theme.palette.info.main} 0%, ${theme.palette.success.main} 33%, `
+                            + `${theme.palette.warning.main} 67%, ${theme.palette.error.main} 100%)`,
+                    })} />
+                    <Stack direction="row" sx={{ justifyContent: "space-between" }}>
+                        {ticks.map(label => (
+                            <Typography key={label} variant="caption" sx={{ fontSize: "0.68rem", lineHeight: 1.1 }}>{label}</Typography>
+                        ))}
+                    </Stack>
                 </Stack>
             </Paper>
         </>
