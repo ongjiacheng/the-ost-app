@@ -10,10 +10,7 @@ import type { BusDatamallType, BusGeoJsonType, BusRouteType, BusStopType, Statio
 export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) => void) {
     let loaded = 0;
     emit?.("Downloading (0/3)...");
-    const track = <T,>(promise: Promise<T>) => promise.then(result => {
-        emit?.(`Downloading (${++loaded}/3)...`);
-        return result;
-    });
+    const track = <T,>(promise: Promise<T>) => promise.then(result => { emit?.(`Downloading (${++loaded}/3)...`); return result; });
     const [routes, stops, services] = await Promise.all([
         track(fetchDatamallPaginated<BusDatamallType["route"]>(process.env.DATAMALL_BUS_ROUTES_URL!)),
         track(fetchDatamallPaginated<BusDatamallType["stop"]>(process.env.DATAMALL_BUS_STOPS_URL!)),
@@ -26,11 +23,7 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
         if (!service.OriginCode && !service.DestinationCode &&
             !routes.some(route => route.ServiceNo === service.ServiceNo && route.Direction === service.Direction)) continue;
         const file = files.get(service.ServiceNo) ?? { services: [], stops: [] };
-        file.services.push({
-            ...service,
-            OriginName: stopsByCode.get(service.OriginCode)!.Description,
-            DestinationName: stopsByCode.get(service.DestinationCode)!.Description,
-        });
+        file.services.push({ ...service, OriginName: stopsByCode.get(service.OriginCode)!.Description, DestinationName: stopsByCode.get(service.DestinationCode)!.Description});
         files.set(service.ServiceNo, file);
     }
     const stationsByStop = new Map<string, (typeof nearbyStations)[number][]>();
@@ -79,12 +72,8 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
         alt.set(route.ServiceNo, [serviceNo, suffix]);
     }
 
-    const sortedAltRoutes = new Map([...altRoutes].map(([stopCode, map]) => [
-        stopCode,
-        [...map.values()].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])),
-    ]));
-    for (const { name, stop: row } of [...busRoutes.values()].sort((a, b) =>
-        a.stop.Direction - b.stop.Direction || a.stop.StopSequence - b.stop.StopSequence)) {
+    const sortedAltRoutes = new Map([...altRoutes].map(([stopCode, map]) => [stopCode, [...map.values()].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))]));
+    for (const { name, stop: row } of [...busRoutes.values()].sort((a, b) => a.stop.Direction - b.stop.Direction || a.stop.StopSequence - b.stop.StopSequence)) {
         const alt = sortedAltRoutes.get(row.BusStopCode)!;
         row.AltSvcNo = alt.map(a => a[0]);
         row.AltSvcSuffix = alt.map(a => a[1]);
@@ -96,12 +85,7 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
         features: stops.map(stop => ({
             type: "Feature",
             id: stop.BusStopCode,
-            properties: {
-                code: stop.BusStopCode,
-                name: stop.Description,
-                road: stop.RoadName,
-                services: sortedAltRoutes.get(stop.BusStopCode)?.map(([no, suffix]) => `${no}${suffix}`) ?? [],
-            },
+            properties: { code: stop.BusStopCode, name: stop.Description, road: stop.RoadName, services: sortedAltRoutes.get(stop.BusStopCode)?.map(([no, suffix]) => `${no}${suffix}`) ?? []},
             geometry: { type: "Point", coordinates: [stop.Longitude, stop.Latitude] },
         })),
     };
@@ -114,18 +98,14 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
     ]);
     emit?.(`Uploading (2/${total})...`);
     for (let i = 0; i < uploads.length; i += 50) {
-        await Promise.all(uploads.slice(i, i + 50).map(([name, data]) =>
-            saveJson(bucket, name, data, { resumable: false })));
+        await Promise.all(uploads.slice(i, i + 50).map(([name, data]) => saveJson(bucket, name, data, { resumable: false })));
         emit?.(`Uploading (${Math.min(i + 50, uploads.length) + 2}/${total})...`);
     }
 }
 
 export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) => void) {
     emit?.("Downloading (0/1)...");
-    const [[data], [list]] = await Promise.all([
-        bucket.file("bus.geojson").download(),
-        bucket.getFiles({ prefix: "bus/" }),
-    ]);
+    const [[data], [list]] = await Promise.all([bucket.file("bus.geojson").download(), bucket.getFiles({ prefix: "bus/" })]);
     const stops: BusGeoJsonType = JSON.parse(data.toString());
     const targets = list.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name));
     const total = targets.length + Object.keys(lines).length;
@@ -177,16 +157,12 @@ export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) 
     const indexes = new Map<string, StopIndexType | StationIndexType>();
     for (const { properties, geometry } of stops.features) {
         const { code, services } = properties;
-        const index: Required<StopIndexType> = {
-            ...properties, schedules: {}, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: [],
-        };
+        const index: Required<StopIndexType> = { ...properties, schedules: {}, coordinates: geometry.coordinates, nearby: [], routes: [], roads: [], stations: []};
         for (const row of nearby.get(code) ?? []) {
             const station = map.get(row.StnName);
             if (!station) continue;
             const entry = index.nearby.find(item => item.name === station.name && item.code === row.StnCode);
-            if (!entry) index.nearby.push({
-                code: row.StnCode, name: station.name, exits: [row.StnExit], points: points.get(station.name)!,
-            });
+            if (!entry) index.nearby.push({ code: row.StnCode, name: station.name, exits: [row.StnExit], points: points.get(station.name)!});
             else if (!entry.exits.includes(row.StnExit)) entry.exits.push(row.StnExit);
             const match = station.stops.find(item => item.code === code);
             if (!match) station.stops.push({ code, name: index.name, coordinates: index.coordinates, exits: [row.StnExit], services });
@@ -201,10 +177,7 @@ export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) 
                 if (stop.BusStopCode !== code) return [];
                 const direction = route.services.find(item => item.Direction === stop.Direction);
                 const { WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus } = stop;
-                const timing = {
-                    origin: direction?.OriginCode, destination: direction?.DestinationCode,
-                    WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus,
-                };
+                const timing = { origin: direction?.OriginCode, destination: direction?.DestinationCode, WD_FirstBus, WD_LastBus, SAT_FirstBus, SAT_LastBus, SUN_FirstBus, SUN_LastBus};
                 const streets = new Set<string>();
                 const leg = [];
                 for (let j = i + 1; j < route.stops.length; j++) {
@@ -247,8 +220,7 @@ export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) 
                 }
             }
         }
-        index.roads = [...roads].sort(([a], [b]) => a.localeCompare(b))
-            .map(([name, set]) => ({ name, services: [...set] }));
+        index.roads = [...roads].sort(([a], [b]) => a.localeCompare(b)) .map(([name, set]) => ({ name, services: [...set] }));
         for (const [name, set] of [...destinations].sort(([a], [b]) => a.localeCompare(b))) {
             const station = map.get(name);
             if (station) index.stations.push({ name, code: station.codes.join(" "), services: [...set], points: points.get(name) });
@@ -273,8 +245,7 @@ export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) 
     const outputs = [...indexes];
     emit?.(`Uploading (0/${outputs.length})...`);
     for (let i = 0; i < outputs.length; i += 50) {
-        await Promise.all(outputs.slice(i, i + 50).map(([name, item]) =>
-            saveJson(bucket, name, item, { resumable: false })));
+        await Promise.all(outputs.slice(i, i + 50).map(([name, item]) => saveJson(bucket, name, item, { resumable: false })));
         emit?.(`Uploading (${Math.min(i + 50, outputs.length)}/${outputs.length})...`);
     }
 }

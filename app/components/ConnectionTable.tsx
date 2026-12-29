@@ -12,29 +12,15 @@ import Typography from "@mui/material/Typography";
 import { slugifyStation } from "../lib/format";
 import StationCaplet from "./StationCaplet";
 
-export type ConnectionRow = {
-    name: string;
-    code?: string;
-    services: string[][];
-};
+export type ConnectionRow = { name: string; code?: string; services: string[][]; };
 
-export type ConnectionTableProps = {
-    heading: string;
-    ariaLabel: string;
-    rows: ConnectionRow[];
-    serviceHref: (service: string) => string;
-};
+export type ConnectionTableProps = { heading: string; ariaLabel: string; rows: ConnectionRow[]; serviceHref: (service: string) => string; };
 
 export default function ConnectionTable({ heading, ariaLabel, rows, serviceHref }: ConnectionTableProps) {
     return (
         <Stack component="section">
             <Table size="small" aria-label={ariaLabel}>
-                <TableHead>
-                    <TableRow>
-                        <TableCell>{heading}</TableCell>
-                        <TableCell>Bus Services</TableCell>
-                    </TableRow>
-                </TableHead>
+                <TableHead><TableRow><TableCell>{heading}</TableCell><TableCell>Bus Services</TableCell></TableRow></TableHead>
                 <TableBody>
                     {!rows.length && <TableRow><TableCell colSpan={2}>—</TableCell></TableRow>}
                     {rows.map(row => (
@@ -56,9 +42,7 @@ export default function ConnectionTable({ heading, ariaLabel, rows, serviceHref 
                                 {row.services.map(group => (
                                     <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
                                         {group.map((service, i) => (
-                                            <Link key={service} component={RouterLink} to={serviceHref(service)} underline="hover">
-                                                {i ? service.replace(/^\d+/, "/") : service}
-                                            </Link>
+                                            <Link key={service} component={RouterLink} to={serviceHref(service)} underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
                                         ))}
                                     </Typography>
                                 ))}

@@ -28,8 +28,6 @@ export default function StationCaplet({ code, large, to }: { code: string; large
     };
     if (codes.length === 1) return render(codes[0], 0);
     return (
-        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: joined ? "1px" : 0.5, verticalAlign: "middle" }}>
-            {codes.map(render)}
-        </Box>
+        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: joined ? "1px" : 0.5, verticalAlign: "middle" }}>{codes.map(render)}</Box>
     );
 }

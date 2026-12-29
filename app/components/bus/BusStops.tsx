@@ -90,14 +90,8 @@ export default function BusStops({ route, timecodes, handlePlay, statuses, targe
     );
 }
 
-function BusSequence({
-    currentStop, previousStop, status, activeRef, play,
-}: {
-    currentStop: BusStopType;
-    previousStop: BusStopType;
-    status: StatusType;
-    activeRef?: React.Ref<HTMLTableRowElement>;
-    play: () => void;
+function BusSequence({ currentStop, previousStop, status, activeRef, play }: {
+    currentStop: BusStopType; previousStop: BusStopType; status: StatusType; activeRef?: React.Ref<HTMLTableRowElement>; play: () => void;
 }) {
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
@@ -110,10 +104,7 @@ function BusSequence({
         let active = true;
         let timer: ReturnType<typeof setTimeout>;
         function fetchStopData() {
-            const params = new URLSearchParams({
-                BusStopCode: currentStop.BusStopCode,
-                ServiceNo: `${currentStop.ServiceNo}${currentStop.ServiceSuffix}`
-            });
+            const params = new URLSearchParams({ BusStopCode: currentStop.BusStopCode, ServiceNo: `${currentStop.ServiceNo}${currentStop.ServiceSuffix}` });
             fetch(`/api/bus-arrival?${params}`)
                 .then(response => {
                     if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
@@ -123,10 +114,7 @@ function BusSequence({
                     if (!active) return;
                     setArrival(arrival);
                     if (ref.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                        ref.current.animate(
-                            [{ borderColor: palette.secondary.light, offset: 0 }],
-                            { duration: 1000 }
-                        );
+                        ref.current.animate([{ borderColor: palette.secondary.light, offset: 0 }], { duration: 1000 });
                     }
                 })
                 .catch(error => { if (active) console.error("Failed to fetch bus arrivals", error); })
@@ -150,28 +138,16 @@ function BusSequence({
 
     return (<>
         {(!previousStop || previousStop.RoadName !== currentStop.RoadName) &&
-            <TableRow>
-                <TableCell align="center" colSpan={8}>
-                    <Typography>{currentStop.RoadName}</Typography>
-                </TableCell>
-            </TableRow>}
+            <TableRow><TableCell align="center" colSpan={8}><Typography>{currentStop.RoadName}</Typography></TableCell></TableRow>}
         <TableRow ref={activeRef} sx={theme => ({
             backgroundColor: { current: "secondary.light", next: "primary.light", previous: undefined, later: undefined }[status],
-            ...theme.applyStyles("dark", {
-                backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[status]
-            })
+            ...theme.applyStyles("dark", { backgroundColor: { current: "secondary.dark", next: "primary.dark", previous: undefined, later: undefined }[status] })
         })}>
-            <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
-                <IconButton aria-label="Play video" size="small" onClick={play}>
-                    <PlayCircleIcon />
-                </IconButton>
-            </TableCell>
+            <TableCell align="left" sx={{ whiteSpace: "nowrap" }}><IconButton aria-label="Play video" size="small" onClick={play}><PlayCircleIcon /></IconButton></TableCell>
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{currentStop.StopSequence}</TableCell>
             <TableCell align="center">{currentStop.Distance.toFixed(1)}</TableCell>
-            <TableCell align="center">
-                <StopCaplet code={currentStop.BusStopCode} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} />
-            </TableCell>
-            <TableCell align="left" colSpan={2}>{currentStop.BusStopName}</TableCell>
+            <TableCell align="center"><StopCaplet code={currentStop.BusStopCode} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} /></TableCell>
+            <TableCell align="left" colSpan={2}><Link component={RouterLink} to={`/stop/${encodeURIComponent(currentStop.BusStopCode)}`} underline="hover">{currentStop.BusStopName}</Link></TableCell>
             <TableCell align="left">
                 {currentStop.StnCode?.map((codes, i, a) => (
                     <Box key={i}>
@@ -199,15 +175,9 @@ function BusSequence({
                 <Collapse in={open && !loading}>
                     <Container ref={ref} maxWidth={false} sx={{ border: 1, borderColor: "primary.main", p: 0, textAlign: "center" }}>
                         <Grid container>
-                            <Grid size={{ xs: 6, md: 3 }}>
-                                <BusArrival stop={currentStop} arrival={arrival} open={open} />
-                            </Grid>
-                            <Grid size={{ xs: 6, md: 3 }}>
-                                <BusFirstLast stop={currentStop} />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <BusAltRoutes stop={currentStop} />
-                            </Grid>
+                            <Grid size={{ xs: 6, md: 3 }}><BusArrival stop={currentStop} arrival={arrival} open={open} /></Grid>
+                            <Grid size={{ xs: 6, md: 3 }}><BusFirstLast stop={currentStop} /></Grid>
+                            <Grid size={{ xs: 12, md: 6 }}><BusAltRoutes stop={currentStop} /></Grid>
                         </Grid>
                     </Container>
                 </Collapse>
@@ -222,9 +192,7 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
         <Stack direction="row">
             {services.length > 0 && <Box sx={{ flex: 1, minWidth: 0, p: 1, textAlign: "center" }}>
                 <Typography sx={{ mb: 1 }}>Other Services</Typography>
-                {services.map(code => (
-                    <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover" sx={{ display: "inline-block", mr: 1 }}>{code}</Link>
-                ))}
+                {services.map(code => (<Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover" sx={{ display: "inline-block", mr: 1 }}>{code}</Link>))}
             </Box>}
             {stop.StnCode.length > 0 && <Box sx={{ flex: 1, minWidth: 0, p: 1, textAlign: "center" }}>
                 <Typography sx={{ mb: 1 }}>Nearby Stations</Typography>
@@ -262,10 +230,7 @@ function BusFirstLast({ stop }: { stop: BusStopType }) {
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {[
-                        ["First", stop.WD_FirstBus, stop.SAT_FirstBus, stop.SUN_FirstBus],
-                        ["Last", stop.WD_LastBus, stop.SAT_LastBus, stop.SUN_LastBus]
-                    ].map(([label, weekday, saturday, sunday]) => (
+                    {[["First", stop.WD_FirstBus, stop.SAT_FirstBus, stop.SUN_FirstBus], ["Last", stop.WD_LastBus, stop.SAT_LastBus, stop.SUN_LastBus]].map(([label, weekday, saturday, sunday]) => (
                         <TableRow key={label}>
                             <TableCell component="th" scope="row">{label}</TableCell>
                             <TableCell align="center">{weekday}</TableCell>
@@ -281,11 +246,7 @@ function BusFirstLast({ stop }: { stop: BusStopType }) {
 
 function BusArrival({ stop, arrival, open }: { stop: BusStopType; arrival: BusArrivalType | null; open: boolean }) {
     const [, setTick] = useState(0);
-    useEffect(() => {
-        if (!open) return;
-        const timer = setInterval(() => setTick(tick => tick + 1), 1000);
-        return () => clearInterval(timer);
-    }, [open]);
+    useEffect(() => { if (!open) return; const timer = setInterval(() => setTick(tick => tick + 1), 1000); return () => clearInterval(timer); }, [open]);
     const service = arrival?.Services[0];
     const now = new Date().getTime();
 

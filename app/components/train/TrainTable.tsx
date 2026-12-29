@@ -31,16 +31,8 @@ export default function TrainTable({ table, lrt }: { table: TrainStationType[]; 
                         const to = `/station/${encodeURIComponent(slugifyStation(station.english))}`;
                         return (
                             <TableRow key={station.code}>
-                                <TableCell>
-                                    <Typography variant="body2" sx={{ display: "inline-flex", alignItems: "center" }}>
-                                        <StationCaplet code={station.code} to={to} />
-                                    </Typography>
-                                </TableCell>
-                                <TableCell>
-                                    <Link component={RouterLink} to={to} underline="hover">
-                                        {station.english}{station.malay && `\n(${station.malay})`}
-                                    </Link>
-                                </TableCell>
+                                <TableCell><Typography variant="body2" sx={{ display: "inline-flex", alignItems: "center" }}><StationCaplet code={station.code} to={to} /></Typography></TableCell>
+                                <TableCell><Link component={RouterLink} to={to} underline="hover">{station.english}{station.malay && `\n(${station.malay})`}</Link></TableCell>
                                 <TableCell>{station.chinese}</TableCell>
                                 <TableCell>{station.tamil}</TableCell>
                             </TableRow>

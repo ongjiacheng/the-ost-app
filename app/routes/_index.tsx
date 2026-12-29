@@ -26,9 +26,7 @@ export default function Home() {
     const [open, setOpen] = useState(false);
     return (
         <Box sx={{ py: 5, textAlign: "center" }}>
-            <Typography variant="h3" sx={{ py: 4 }}>
-                Welcome to One Stop Transport
-            </Typography>
+            <Typography variant="h3" sx={{ py: 4 }}>Welcome to One Stop Transport</Typography>
             <Autocomplete
                 sx={{ maxWidth: 640, mx: "auto", mb: 2, textAlign: "left" }}
                 options={options}
@@ -66,9 +64,7 @@ export default function Home() {
                     }
                 }}
                 filterOptions={(options, { inputValue }) => options.filter(([label]) =>
-                    inputValue.trim().toLowerCase().split(/\s+/).every(word =>
-                        label.toLowerCase().split(/\s+/).some(part => part.startsWith(word))
-                    )
+                    inputValue.trim().toLowerCase().split(/\s+/).every(word => label.toLowerCase().split(/\s+/).some(part => part.startsWith(word)))
                 ).slice(0, 30)}
                 onChange={(_, option) => { if (option) navigate(option[1]); }}
                 renderInput={params => <TextField {...params} label="Search" />}

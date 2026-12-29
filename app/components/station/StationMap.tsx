@@ -14,12 +14,7 @@ import { interpolateTrain } from "../../lib/rail";
 import type { FeatureCollection, Position } from "geojson";
 
 export type StationMapProps = {
-    station: {
-        name: string;
-        codes: string[];
-        coordinates?: Position;
-        platformGroups: { coordinates: Position; labels: { lineCode: string; label: string }[] }[];
-    };
+    station: { name: string; codes: string[]; coordinates?: Position; platformGroups: { coordinates: Position; labels: { lineCode: string; label: string }[] }[]; };
     network: FeatureCollection;
     tracks: Record<string, Position[]>;
     trips: { lineCode: string; name: string; stops: [string, number, number][]; runs: [number, number][] }[];
@@ -48,19 +43,12 @@ export default function StationMap({ station, network, tracks, trips }: StationM
 
             document.fonts.load("700 40px Inter", "NS12345").catch(() => {}).then(() => {
                 if (disposed) return;
-                map.addSource("network", {
-                    type: "geojson",
-                    data: { type: "FeatureCollection", features: network.features.filter(feature => feature.geometry.type === "LineString") },
-                });
+                map.addSource("network", { type: "geojson", data: { type: "FeatureCollection", features: network.features.filter(feature => feature.geometry.type === "LineString") }});
                 map.addLayer({
                     id: "network",
                     type: "line",
                     source: "network",
-                    paint: {
-                        "line-color": ["to-color", ["get", ["get", "lineCode"], ["literal", colors]], palette.primary.main],
-                        "line-width": 4,
-                        "line-opacity": 0.82,
-                    },
+                    paint: { "line-color": ["to-color", ["get", ["get", "lineCode"], ["literal", colors]], palette.primary.main], "line-width": 4, "line-opacity": 0.82},
                 });
                 const ctx = new OffscreenCanvas(150, 60).getContext("2d")!;
                 ctx.fillStyle = "#F8D45E";
@@ -68,10 +56,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
                 ctx.roundRect(0, 0, 36, 36, 8);
                 ctx.fill();
                 map.addImage("exit", ctx.getImageData(0, 0, 36, 36), { pixelRatio: 2 });
-                map.addSource("exits", {
-                    type: "geojson",
-                    data: { type: "FeatureCollection", features: network.features.filter(feature => feature.properties?.exit != null) },
-                });
+                map.addSource("exits", { type: "geojson", data: { type: "FeatureCollection", features: network.features.filter(feature => feature.properties?.exit != null) }});
                 map.addLayer({
                     id: "exits",
                     type: "symbol",
@@ -146,16 +131,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
                         }),
                     },
                 });
-                map.addLayer({
-                    id: "platforms",
-                    type: "symbol",
-                    source: "platforms",
-                    layout: {
-                        "icon-allow-overlap": true,
-                        "icon-ignore-placement": true,
-                        "icon-image": "platform-{index}",
-                    },
-                });
+                map.addLayer({ id: "platforms", type: "symbol", source: "platforms", layout: { "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-image": "platform-{index}"}});
                 map.addSource("trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
                 ctx.beginPath();
                 ctx.setTransform(2, 0, 0, 2, 28, 28);
@@ -188,9 +164,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
                 setSource(map.getSource<maplibre.GeoJSONSource>("trains")!);
 
                 const hover = (event: maplibre.MapMouseEvent) => {
-                    const feature = event.type === "mouseout" ? undefined : map.queryRenderedFeatures(event.point, {
-                        layers: ["trains", "platforms", "stops", "stations"],
-                    })[0];
+                    const feature = event.type === "mouseout" ? undefined : map.queryRenderedFeatures(event.point, { layers: ["trains", "platforms", "stops", "stations"]})[0];
                     const data = feature?.properties;
                     map.getCanvas().style.cursor = data?.stop || data?.slug ? "pointer" : "";
                     if (feature?.layer.id === "trains") {
@@ -205,22 +179,14 @@ export default function StationMap({ station, network, tracks, trips }: StationM
                         popup.setOffset(8);
                     } else if (data?.stop || data?.station) {
                         content.style.cssText = "color:#222";
-                        content.replaceChildren(
-                            ...(data.stop ? [createStopCaplet(data.stop)] : createStationCaplet(data.stationCodes)),
-                            data.name
-                        );
+                        content.replaceChildren(...(data.stop ? [createStopCaplet(data.stop)] : createStationCaplet(data.stationCodes)), data.name);
                         popup.setOffset(10);
                     } else return popup.remove();
                     popup.setLngLat(event.lngLat).addTo(map);
                 };
                 map.on("mousemove", event => hover(pointer = event));
-                map.on("mouseout", event => {
-                    pointer = undefined;
-                    hover(event);
-                });
-                timer = setInterval(() => {
-                    if (pointer && popup.isOpen()) hover(pointer);
-                }, 1000);
+                map.on("mouseout", event => { pointer = undefined; hover(event); });
+                timer = setInterval(() => { if (pointer && popup.isOpen()) hover(pointer); }, 1000);
                 map.on("click", ["trains", "platforms", "stops", "stations"], event => {
                     const data = event.features?.[0]?.properties;
                     if (data?.stop) navigate(`/stop/${data.stop}`);
@@ -239,9 +205,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
 
     useEffect(() => {
         if (!source || !trips.length) return;
-        const runs = trips.flatMap(({ runs, stops, lineCode, name }) =>
-            runs.map(([start, run]) => ({ start, run, name, stops, lineCode }))
-        ).sort((a, b) => a.start - b.start);
+        const runs = trips.flatMap(({ runs, stops, lineCode, name }) => runs.map(([start, run]) => ({ start, run, name, stops, lineCode }))).sort((a, b) => a.start - b.start);
         const timer = setInterval(() => {
             const now = Date.now() / 1000;
             const features: FeatureCollection["features"] = [];
@@ -251,14 +215,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
                 if (!pos) continue;
                 features.push({
                     type: "Feature",
-                    properties: {
-                        run,
-                        name,
-                        lineCode,
-                        departure: start + pos.departure,
-                        arrival: start + pos.arrival,
-                        bearing: pos.bearing,
-                    },
+                    properties: { run, name, lineCode, departure: start + pos.departure, arrival: start + pos.arrival, bearing: pos.bearing},
                     geometry: { type: "Point", coordinates: pos.coordinates },
                 });
             }
@@ -270,11 +227,9 @@ export default function StationMap({ station, network, tracks, trips }: StationM
     const label = `Map of ${station.codes.join(" ")} ${station.name}, platforms ${station.platformGroups.flatMap(group => group.labels.map(item => item.label)).join(", ")}`;
     if (!station.coordinates) {
         return (
-            <Paper role="region" aria-label={label} sx={{ width: "100%", aspectRatio: "16 / 9", minHeight: 320 }}>
-                <Typography sx={{ p: 2 }}>Map Unavailable</Typography>
-            </Paper>
+            <Paper role="region" aria-label={label} sx={{ width: "100%", aspectRatio: "16 / 9", minHeight: 320 }}><Typography sx={{ p: 2 }}>Map Unavailable</Typography></Paper>
         );
     }
 
-    return <MapView containerRef={container} ariaLabel={label} sx={{ minHeight: 320 }} />;
+    return <MapView containerRef={container} ariaLabel={label} />;
 }

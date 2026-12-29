@@ -5,10 +5,7 @@ export type ThemeColorsType = { light: string; dark: string };
 export type BusArrivalType = {
     "odata.metadata": string;
     BusStopCode: string;
-    Services: Array<{
-        ServiceNo: string;
-        Operator: string;
-    } & Record<"NextBus" | "NextBus2" | "NextBus3", {
+    Services: Array<{ ServiceNo: string; Operator: string; } & Record<"NextBus" | "NextBus2" | "NextBus3", {
         OriginCode: string;
         DestinationCode: string;
         EstimatedArrival: string;
@@ -23,13 +20,7 @@ export type BusArrivalType = {
 };
 
 export type BusDatamallType = {
-    stop: {
-        BusStopCode: string;
-        Latitude: number;
-        Longitude: number;
-        RoadName: string;
-        Description: string;
-    };
+    stop: { BusStopCode: string; Latitude: number; Longitude: number; RoadName: string; Description: string; };
     route: {
         BusStopCode: string;
         ServiceNo: string;
@@ -61,33 +52,13 @@ export type BusDatamallType = {
 
 export type BusStopType = Omit<BusDatamallType["stop"], "Description">
     & Omit<BusDatamallType["route"], "ServiceNo">
-    & {
-        AltSvcNo: number[];
-        AltSvcSuffix: string[];
-        BusStopName: string;
-        ServiceNo: number;
-        ServiceSuffix: string;
-        StnCode: string[];
-        StnExit: string[];
-        StnName: string[];
-    };
+    & { AltSvcNo: number[]; AltSvcSuffix: string[]; BusStopName: string; ServiceNo: number; ServiceSuffix: string; StnCode: string[]; StnExit: string[]; StnName: string[]; };
 
-export type BusServiceType = BusDatamallType["service"] & {
-    OriginName: string;
-    DestinationName: string;
-};
+export type BusServiceType = BusDatamallType["service"] & { OriginName: string; DestinationName: string; };
 
-export type BusRouteType = {
-    services: BusServiceType[];
-    stops: BusStopType[];
-};
+export type BusRouteType = { services: BusServiceType[]; stops: BusStopType[]; };
 
-export type BusGeoJsonType = FeatureCollection<Point, {
-    code: string;
-    name: string;
-    road: string;
-    services: string[];
-}>;
+export type BusGeoJsonType = FeatureCollection<Point, { code: string; name: string; road: string; services: string[]; }>;
 
 export type StopIndexType = {
     schedules?: Record<string, (Pick<BusStopType, `${"WD" | "SAT" | "SUN"}_${"First" | "Last"}Bus`> & { origin?: string; destination?: string; label?: string; hidden?: boolean })[]>;
@@ -112,27 +83,11 @@ export type StationIndexType = {
     stations: { code: string; name: string; services: string[] }[];
 };
 
-export type TrainStationType = {
-    english: string;
-    chinese: string;
-    malay?: string;
-    tamil: string;
-    code: string;
-};
+export type TrainStationType = { english: string; chinese: string; malay?: string; tamil: string; code: string; };
 
-export type TrainCrowdType = {
-    Station: string;
-    StartTime: string;
-    EndTime: string;
-    CrowdLevel: "l" | "m" | "h" | "NA";
-};
+export type TrainCrowdType = { Station: string; StartTime: string; EndTime: string; CrowdLevel: "l" | "m" | "h" | "NA"; };
 
-export type TrainTripType = {
-    id: string;
-    destination: string;
-    service: string;
-    stops: [code: string, arrival: number, departure: number, platform: string][];
-};
+export type TrainTripType = { id: string; destination: string; service: string; stops: [code: string, arrival: number, departure: number, platform: string][]; };
 
 export type TrainTimingType = {
     code: string;
@@ -146,15 +101,7 @@ export type TrainTimingType = {
 };
 
 export type TrainScheduleType = {
-    timings?: Record<string, {
-        platform: string;
-        destination: string;
-        via?: string;
-        terminating?: boolean;
-        WD?: [string, string];
-        SAT?: [string, string];
-        SUN?: [string, string];
-    }[]>;
+    timings?: Record<string, { platform: string; destination: string; via?: string; terminating?: boolean; WD?: [string, string]; SAT?: [string, string]; SUN?: [string, string]; }[]>;
     calendar: Record<string, { start: string; end: string; days: boolean[]; exceptions: Record<string, boolean> }>;
     locations: Record<string, Position>;
     exits?: Record<string, { code: string; coordinates: Position }[]>;
@@ -169,58 +116,19 @@ export type PCTrackType = {
     title: string;
     video_id: string;
     published_at: string;
-    routes: {
-        names: string[];
-        sections: {
-            bound: string;
-            start: number;
-            end: number;
-            names: string[];
-        }[];
-    };
+    routes: { names: string[]; sections: { bound: string; start: number; end: number; names: string[]; }[]; };
     direction: Array<{
         bound: string;
-        next?: {
-            id: string;
-            bound: string;
-            time: number;
-        };
-        tracks: {
-            time: number;
-            coordinate: [number, number];
-        }[];
-    } & Record<"start" | "end", {
-        road: string;
-        pc: string;
-        time: number;
-    }>>;
-    labels: {
-        time: number;
-        text: string;
-        link: {
-            id: string;
-            time: number;
-        } | null;
-    }[];
+        next?: { id: string; bound: string; time: number; };
+        tracks: { time: number; coordinate: [number, number]; }[];
+    } & Record<"start" | "end", { road: string; pc: string; time: number; }>>;
+    labels: { time: number; text: string; link: { id: string; time: number; } | null; }[];
 };
 
-export type VideoType = {
-    channelTitle: string;
-    videoId: string;
-    position: number;
-    publishedAt: string;
-    title: string;
-    description?: string;
-};
+export type VideoType = { channelTitle: string; videoId: string; position: number; publishedAt: string; title: string; description?: string; };
 
-export type HyperlapseType = VideoType & {
-    Direction: number;
-    ServiceNo: string;
-};
+export type HyperlapseType = VideoType & { Direction: number; ServiceNo: string; };
 
-export type TimecodeType = {
-    code: string;
-    time: number[];
-};
+export type TimecodeType = { code: string; time: number[]; };
 
 export type StatusType = "previous" | "current" | "next" | "later";

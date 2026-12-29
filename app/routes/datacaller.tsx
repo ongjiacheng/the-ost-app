@@ -99,19 +99,9 @@ function ActionButton({ action, label, secret }: { action: string; label: string
 
     return (
         <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
-            <Button
-                variant="contained"
-                size="small"
-                onClick={trigger}
-                disabled={!secret || running}
-                sx={{ whiteSpace: "nowrap" }}
-            >
-                {running ? "Loading..." : label}
-            </Button>
+            <Button variant="contained" size="small" onClick={trigger} disabled={!secret || running} sx={{ whiteSpace: "nowrap" }}>{running ? "Loading..." : label}</Button>
             {status && (
-                <Typography variant="caption" color={failed ? "error" : "text.secondary"}>
-                    {status}
-                </Typography>
+                <Typography variant="caption" color={failed ? "error" : "text.secondary"}>{status}</Typography>
             )}
         </Stack>
     );
@@ -138,10 +128,7 @@ export default function Infobar() {
     const [file, setFile] = useState<File | null>(null);
 
     function load() {
-        fetcher.submit(
-            { secret, ServiceNo: service, Direction: direction, Channel: channel },
-            { method: "post", action: "/api/infobar" }
-        );
+        fetcher.submit({ secret, ServiceNo: service, Direction: direction, Channel: channel }, { method: "post", action: "/api/infobar" });
     }
 
     function copy() {
@@ -150,10 +137,7 @@ export default function Infobar() {
 
     return (
         <Container>
-            <Header
-                breadcrumbs={[{ label: "Home", to: "/" }, { label: "DataCaller" }]}
-                title="DataCaller 6.3"
-            />
+            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "DataCaller" }]} title="DataCaller 6.3" />
             <Typography sx={{ mb: 2 }}>29 Dec 2026: Revised implementation. Introduce access control to infobar generation.</Typography>
             <TextField label="Password" type="password" size="small" value={secret} onChange={event => setSecret(event.target.value)} fullWidth sx={{ mt: 2 }} />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: "stretch", mt: 2 }}>
@@ -173,9 +157,7 @@ export default function Infobar() {
                 </FormControl>
             </Stack>
 
-            <Button variant="contained" onClick={load} disabled={!secret || fetcher.state !== "idle"} sx={{ mt: 2 }}>
-                {fetcher.state === "idle" ? "Generate infobar" : "Loading..."}
-            </Button>
+            <Button variant="contained" onClick={load} disabled={!secret || fetcher.state !== "idle"} sx={{ mt: 2 }}>{fetcher.state === "idle" ? "Generate infobar" : "Loading..."}</Button>
             {(fetcher.state === "idle" && fetcher.data === "") &&
                 <Typography color="error" sx={{ pt: 2 }}>Invalid service.</Typography>
             }
@@ -184,9 +166,7 @@ export default function Infobar() {
             )}
             {fetcher.data && fetcher.data !== "Invalid password." && (
                 <Paper variant="outlined" sx={{ mt: 3, p: 2 }}>
-                    <Button startIcon={<ContentCopyIcon />} onClick={copy} sx={{ m: 1 }}>
-                        Copy
-                    </Button>
+                    <Button startIcon={<ContentCopyIcon />} onClick={copy} sx={{ m: 1 }}>Copy</Button>
                     <Button
                         startIcon={<DownloadIcon />}
                         component="a"
@@ -196,54 +176,32 @@ export default function Infobar() {
                     >
                         Download
                     </Button>
-                    <Box sx={{ fontFamily: "monospace", textAlign: "left", whiteSpace: "pre-wrap" }}>
-                        {fetcher.data}
-                    </Box>
+                    <Box sx={{ fontFamily: "monospace", textAlign: "left", whiteSpace: "pre-wrap" }}>{fetcher.data}</Box>
                 </Paper>
             )}
 
             <Stack spacing={2} sx={{ mt: 4 }}>
                 <TableContainer sx={{ maxWidth: "100%", overflowX: "auto" }}>
                     <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Data source</TableCell>
-                                <TableCell>Last updated</TableCell>
-                                <TableCell>Actions</TableCell>
-                            </TableRow>
-                        </TableHead>
+                        <TableHead><TableRow><TableCell>Data source</TableCell><TableCell>Last updated</TableCell><TableCell>Actions</TableCell></TableRow></TableHead>
                         <TableBody>
                             {actions.map(({ key, name, label }) => (
                                 <TableRow key={key}>
                                     <TableCell component="th" scope="row" sx={{ whiteSpace: "nowrap" }}>{name}</TableCell>
-                                    <TableCell sx={{ whiteSpace: "nowrap" }}>
-                                        {updated[key] ? new Date(updated[key]).toLocaleString() : "Unknown"}
-                                    </TableCell>
-                                    <TableCell>
-                                        <ActionButton action={key} label={label} secret={secret} />
-                                    </TableCell>
+                                    <TableCell sx={{ whiteSpace: "nowrap" }}>{updated[key] ? new Date(updated[key]).toLocaleString() : "Unknown"}</TableCell>
+                                    <TableCell><ActionButton action={key} label={label} secret={secret} /></TableCell>
                                 </TableRow>
                             ))}
                             <TableRow>
                                 <TableCell component="th" scope="row" sx={{ whiteSpace: "nowrap" }}>Stop timecodes</TableCell>
-                                <TableCell sx={{ whiteSpace: "nowrap" }}>
-                                    {updated["upload-timecodes"] ? new Date(updated["upload-timecodes"]).toLocaleString() : "Unknown"}
-                                </TableCell>
+                                <TableCell sx={{ whiteSpace: "nowrap" }}>{updated["upload-timecodes"] ? new Date(updated["upload-timecodes"]).toLocaleString() : "Unknown"}</TableCell>
                                 <TableCell>
                                     <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
-                                        <Button
-                                            variant="contained"
-                                            size="small"
-                                            onClick={() => setOpen(true)}
-                                            disabled={!secret || uploader.state !== "idle"}
-                                            sx={{ whiteSpace: "nowrap" }}
-                                        >
+                                        <Button variant="contained" size="small" onClick={() => setOpen(true)} disabled={!secret || uploader.state !== "idle"} sx={{ whiteSpace: "nowrap" }}>
                                             {uploader.state === "idle" ? "Upload timecodes" : "Uploading..."}
                                         </Button>
                                         {uploader.data && (
-                                            <Typography variant="caption" color={uploader.data.startsWith("Invalid") ? "error" : "text.secondary"}>
-                                                {uploader.data}
-                                            </Typography>
+                                            <Typography variant="caption" color={uploader.data.startsWith("Invalid") ? "error" : "text.secondary"}>{uploader.data}</Typography>
                                         )}
                                     </Stack>
                                 </TableCell>

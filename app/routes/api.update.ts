@@ -9,10 +9,7 @@ import { base, saveJson, type Bucket } from "../server/storage";
 
 import type { Route } from "./+types/api.update";
 
-type Job = {
-    status: string;
-    listeners: Set<(chunk: string) => void>;
-};
+type Job = { status: string; listeners: Set<(chunk: string) => void>; };
 
 const jobs = new Map<string, Job>();
 
@@ -72,10 +69,7 @@ export async function action({ request }: Route.ActionArgs) {
         const response = await fetch(`${base}${path}`);
         return new Response(request.method === "HEAD" ? null : response.body, {
             status: response.status,
-            headers: {
-                "Content-Type": path === "/index.json" ? "application/json" : "text/plain; charset=utf-8",
-                "Cache-Control": "no-cache",
-            },
+            headers: { "Content-Type": path === "/index.json" ? "application/json" : "text/plain; charset=utf-8", "Cache-Control": "no-cache"},
         });
     }
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -89,10 +83,7 @@ export async function action({ request }: Route.ActionArgs) {
         if (!(file instanceof File) || !/^\d+[A-Za-z]?_[12]\.json$/.test(file.name)) {
             return "Invalid timecode upload.";
         }
-        await bucket.file(`timecodes/${file.name}`).save(Buffer.from(await file.arrayBuffer()), {
-            gzip: true,
-            metadata: { cacheControl: "no-cache" },
-        });
+        await bucket.file(`timecodes/${file.name}`).save(Buffer.from(await file.arrayBuffer()), { gzip: true, metadata: { cacheControl: "no-cache" }});
         await record(bucket, update);
         return `Uploaded ${file.name} to timecodes.`;
     }
@@ -109,10 +100,7 @@ export async function action({ request }: Route.ActionArgs) {
         };
         void (async () => {
             try {
-                const message = await handlers[update](bucket, status => {
-                    current.status = status;
-                    send({ status });
-                });
+                const message = await handlers[update](bucket, status => { current.status = status; send({ status }); });
                 await record(bucket, update);
                 current.status = message;
                 send({ done: true, status: message });
@@ -144,13 +132,7 @@ export async function action({ request }: Route.ActionArgs) {
             if (listener) active.listeners.delete(listener);
         },
     });
-    return new Response(stream, {
-        headers: {
-            "Content-Type": "text/event-stream",
-            "Cache-Control": "no-cache",
-            Connection: "keep-alive",
-        },
-    });
+    return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive"}});
 }
 
 export { action as loader };

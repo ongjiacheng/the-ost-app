@@ -74,10 +74,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
     });
     const weekly = selection ?? !schedules.some(({ entries }) => entries.some(row => row.times.length));
 
-    useEffect(() => {
-        const timer = setInterval(() => setTime(Date.now()), 1000);
-        return () => clearInterval(timer);
-    }, []);
+    useEffect(() => { const timer = setInterval(() => setTime(Date.now()), 1000); return () => clearInterval(timer); }, []);
 
     useEffect(() => {
         if (!lines.length) return;
@@ -101,10 +98,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                 <Toggle
                     ariaLabel="Train schedules"
                     value={weekly}
-                    options={[
-                        { value: false, label: "Next" },
-                        { value: true, label: "First / Last" },
-                    ]}
+                    options={[{ value: false, label: "Next" }, { value: true, label: "First / Last" }]}
                     onChange={setWeekly}
                     sx={{ "&& .MuiToggleButton-root": { py: 0.25, px: 1 } }}
                 />
@@ -171,10 +165,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                 sx={{ display: "flex", alignItems: "center", flexDirection: side === "previous" ? "row" : "row-reverse", gap: 0.5 }}
                                             >
                                                 {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
-                                                <Stack component="span" sx={{ alignItems: side === "next" ? "flex-end" : "flex-start" }}>
-                                                    <StationCaplet code={id} />
-                                                    {graph.get(id)!.name}
-                                                </Stack>
+                                                <Stack component="span" sx={{ alignItems: side === "next" ? "flex-end" : "flex-start" }}><StationCaplet code={id} />{graph.get(id)!.name}</Stack>
                                             </Link>
                                         ))}
                                     </Stack>

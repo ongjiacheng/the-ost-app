@@ -14,19 +14,12 @@ import { lineMap } from "../constants";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { VideoType } from "../types";
 
-export type VideoTableProps = {
-    title: string;
-    ariaLabel: string;
-    videos: VideoType[];
-    sx?: SxProps<Theme>;
-};
+export type VideoTableProps = { title: string; ariaLabel: string; videos: VideoType[]; sx?: SxProps<Theme>; };
 
 export default function VideoTable({ title, ariaLabel, videos, sx }: VideoTableProps) {
     return (
         <Stack component="section" sx={[{ textAlign: "left" }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
-            <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>
-                {title}
-            </Typography>
+            <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>{title}</Typography>
             <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
                 <Table aria-label={ariaLabel}>
                     <TableBody>

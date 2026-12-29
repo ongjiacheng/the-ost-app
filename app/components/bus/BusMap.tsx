@@ -3,8 +3,9 @@ import { useTheme } from "@mui/material/styles";
 import * as maplibre from "maplibre-gl";
 
 import MapView from "../MapView";
-import { operatorMap } from "../../constants";
+import { occupancyMap, operatorMap, typeMap } from "../../constants";
 import { useMapLibre } from "../../hooks/useMapLibre";
+import { formatArrival, sampleBusStops, stitchBusArrivals } from "../../lib/bus";
 import { createStopCaplet } from "../../lib/map";
 
 import type { FeatureCollection, LineString } from "geojson";
@@ -40,11 +41,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
         }
     });
 
-    const { container, map, mapRef, colorMode } = useMapLibre({
-        bounds,
-        fitBoundsOptions: { padding: 50 },
-        dep: bounds,
-    });
+    const { container, map, mapRef, colorMode } = useMapLibre({ bounds, fitBoundsOptions: { padding: 50 }, dep: bounds});
 
     useEffect(() => {
         if (!map || mapRef.current !== map || !colorMode) return;
@@ -77,25 +74,25 @@ export default function BusMap({ service, network: collection, route, timecodes,
             }
         });
         map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        const context = new OffscreenCanvas(32, 32).getContext("2d")!;
+        const context = new OffscreenCanvas(48, 32).getContext("2d")!;
         for (const color of [palette.success.main, palette.warning.main, palette.error.main, palette.text.disabled]) {
             if (map.hasImage(`bus-${color}`)) continue;
-            context.clearRect(0, 0, 32, 32);
+            context.clearRect(0, 0, 48, 32);
             context.beginPath();
-            context.arc(16, 16, 15, 0, 2 * Math.PI);
+            context.roundRect(1, 1, 46, 30, 8);
             context.fillStyle = color;
             context.fill();
             context.strokeStyle = "#FFF";
             context.lineWidth = 2;
             context.stroke();
-            map.addImage(`bus-${color}`, context.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+            map.addImage(`bus-${color}`, context.getImageData(0, 0, 48, 32), { pixelRatio: 2 });
         }
         map.addLayer({
             id: "buses", type: "symbol", source: "buses",
             layout: {
                 "icon-allow-overlap": true, "icon-ignore-placement": true,
                 "text-allow-overlap": true, "text-ignore-placement": true,
-                "icon-image": "bus-{color}", "text-field": ["get", "type"], "text-size": 7
+                "icon-image": "bus-{color}", "text-field": ["get", "type"], "text-size": 10, "text-offset": [0, -0.1]
             },
             paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] }
         });
@@ -109,37 +106,54 @@ export default function BusMap({ service, network: collection, route, timecodes,
     useEffect(() => {
         if (!map || mapRef.current !== map) return;
         const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        const content = document.createElement("div");
+        const detail = document.createElement("em");
+        detail.style.display = "block";
+        content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line;text-align:center";
+        let pointer: maplibre.MapMouseEvent | undefined;
         let hovered: string | number | undefined;
         const click = (event: maplibre.MapLayerMouseEvent) => {
             const start = event.features?.[0]?.properties?.start;
             if (typeof start === "number") onPlay(service.Direction, start);
         };
-        const mousemove = (event: maplibre.MapLayerMouseEvent) => {
-            const stop = event.features?.[0];
-            if (!stop?.properties || stop.id === undefined || hovered === stop.id) return;
-            if (hovered !== undefined) map.setFeatureState({ source: "stops", id: hovered }, { hover: false });
-            hovered = stop.id;
-            map.setFeatureState({ source: "stops", id: hovered }, { hover: true });
-            const content = document.createElement("div");
-            content.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line";
-            content.replaceChildren(createStopCaplet(stop.properties.code), stop.properties.name);
+        const hover = (event: maplibre.MapMouseEvent) => {
+            const feature = event.type === "mouseout" ? undefined : map.queryRenderedFeatures(event.point, { layers: ["buses", "stops"] })[0];
+            const stop = feature?.layer.id === "stops" ? feature.id : undefined;
+            if (stop !== hovered) {
+                if (hovered !== undefined && map.getSource("stops")) map.setFeatureState({ source: "stops", id: hovered }, { hover: false });
+                if (stop !== undefined) map.setFeatureState({ source: "stops", id: stop }, { hover: true });
+                hovered = stop;
+            }
+            map.getCanvas().style.cursor = stop !== undefined ? "pointer" : "";
+            if (!feature) {
+                popup.remove();
+                return;
+            }
+            const { type, load, code, name, eta } = feature.properties;
+            if (feature.layer.id === "buses") {
+                const info = [typeMap[type] && `${typeMap[type]}${type === "BD" ? "" : " Deck"}`, occupancyMap[load] && `${occupancyMap[load]} Load`].filter(Boolean).join(" | ");
+                detail.textContent = `Arrives ${formatArrival(eta, Date.now())}`;
+                content.replaceChildren(info ? `${info}\n` : "", "Next ", createStopCaplet(code), name, detail);
+            } else if (stop !== undefined) {
+                content.replaceChildren(createStopCaplet(code), name);
+            }
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
-            map.getCanvas().style.cursor = "pointer";
         };
-        const mouseleave = () => {
-            if (hovered !== undefined) map.setFeatureState({ source: "stops", id: hovered }, { hover: false });
-            hovered = undefined;
-            popup.remove();
-            map.getCanvas().style.cursor = "";
+        const move = (event: maplibre.MapMouseEvent) => hover(pointer = event);
+        const out = (event: maplibre.MapMouseEvent) => {
+            pointer = undefined;
+            hover(event);
         };
+        const timer = setInterval(() => { if (pointer && popup.isOpen()) hover(pointer); }, 1000);
         map.on("click", "stops", click);
-        map.on("mousemove", "stops", mousemove);
-        map.on("mouseleave", "stops", mouseleave);
+        map.on("mousemove", move);
+        map.on("mouseout", out);
         return () => {
+            clearInterval(timer);
             popup.remove();
             map.off("click", "stops", click);
-            map.off("mousemove", "stops", mousemove);
-            map.off("mouseleave", "stops", mouseleave);
+            map.off("mousemove", move);
+            map.off("mouseout", out);
             if (hovered !== undefined && map.getSource("stops")) map.setFeatureState({ source: "stops", id: hovered }, { hover: false });
             map.getCanvas().style.cursor = "";
         };
@@ -150,18 +164,10 @@ export default function BusMap({ service, network: collection, route, timecodes,
         let active = true;
         let timer: ReturnType<typeof setTimeout>;
         const controller = new AbortController();
+        const stops = route.toSorted((a, b) => a.StopSequence - b.StopSequence);
         async function refresh() {
             try {
-                const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Singapore", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
-                const frequency = "06:30" <= time && time <= "08:30" ? "AM_Peak_Freq" : time <= "17:00" ? "AM_Offpeak_Freq" : time <= "19:00" ? "PM_Peak_Freq" : "PM_Offpeak_Freq";
-                const spacing = 0.75 * Math.min((service[frequency].match(/\d+/g)?.map(Number).reduce((sum, value, _, values) => sum + value / values.length, 0)) ?? 14, 14);
-                const dist = route.at(-1)!.Distance;
-                const stops = route.slice();
-                if (["02099", "03239", "11009", "11379", "22609", "44989", "84299"].includes(stops.at(-1)?.BusStopCode ?? "")) stops.pop();
-                const sampled = stops.filter((stop, i) =>
-                    i === stops.length - 2 || Math.floor((dist - stop.Distance) / spacing) != Math.floor((dist - stops.at(i - 1)!.Distance) / spacing)
-                );
-
+                const sampled = sampleBusStops(stops, service);
                 const arrivals = await Promise.allSettled(sampled.map(stop =>
                     fetch(`/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`, { signal: controller.signal })
                         .then(response => {
@@ -173,31 +179,23 @@ export default function BusMap({ service, network: collection, route, timecodes,
                             throw error;
                         })
                 ));
-
-                if (!active || !map || mapRef.current !== map) return;
-                const unique: { coordinates: [number, number]; color: string; type: string; sources: Set<number> }[] = [];
-                arrivals.forEach((arrival, source) => {
-                    const svc = arrival.status === "fulfilled" ? arrival.value?.Services?.[0] : undefined;
-                    [svc?.NextBus, svc?.NextBus2, svc?.NextBus3].forEach(bus => {
-                        if (!bus) return;
-                        const [lng, lat] = [parseFloat(bus.Longitude), parseFloat(bus.Latitude)];
-                        const color = bus.Load === "SEA" ? palette.success.main
-                            : bus.Load === "SDA" ? palette.warning.main
-                                : bus.Load === "LSD" ? palette.error.main
-                                    : palette.text.disabled;
-                        if (!lng || !lat) return;
-                        const match = unique.find(u => !u.sources.has(source) && Math.hypot(u.coordinates[0] - lng, u.coordinates[1] - lat) < 0.001);
-                        if (match) match.sources.add(source);
-                        else unique.push({ coordinates: [lng, lat], color, type: bus.Type, sources: new Set([source]) });
-                    });
-                });
+                if (!active || !map || mapRef.current !== map || arrivals.every(item => item.status === "rejected")) return;
 
                 (map.getSource("buses") as maplibre.GeoJSONSource).setData({
                     type: "FeatureCollection",
-                    features: unique.map(({ coordinates, color, type }) => ({
+                    features: stitchBusArrivals(stops, sampled, arrivals.map(item => item.status === "fulfilled" ? item.value : undefined), service).map(bus => ({
                         type: "Feature" as const,
-                        properties: { color, type },
-                        geometry: { type: "Point" as const, coordinates }
+                        properties: {
+                            color: bus.load === "SEA" ? palette.success.main
+                                : bus.load === "SDA" ? palette.warning.main
+                                    : bus.load === "LSD" ? palette.error.main : palette.text.disabled,
+                            type: bus.type,
+                            load: bus.load,
+                            code: bus.code,
+                            name: bus.name,
+                            eta: bus.eta
+                        },
+                        geometry: { type: "Point" as const, coordinates: [bus.lng, bus.lat] }
                     }))
                 });
             } catch (error) {
@@ -214,11 +212,9 @@ export default function BusMap({ service, network: collection, route, timecodes,
         };
     }, [map, mapRef, collection, route, service, palette, colorMode]);
 
-    useEffect(() => {
-        if (map && mapRef.current === map) highlight(map);
-    }, [map, mapRef, statuses]);
+    useEffect(() => { if (map && mapRef.current === map) highlight(map); }, [map, mapRef, statuses]);
 
     return (
-        <MapView containerRef={container} sx={{ flex: { md: 1 }, minWidth: 0, width: "100%", aspectRatio: { xs: "16 / 9", md: "auto" } }} />
+        <MapView containerRef={container} sx={{ flex: { md: 1 } }} />
     );
 }

@@ -16,14 +16,7 @@ export type TrainMapProps = {
     line?: string;
     network: FeatureCollection;
     tracks: Record<string, Position[]>;
-    trips: {
-        id: string;
-        start: number;
-        stops: TrainTripType["stops"];
-        lineCode: string;
-        name: string;
-        run: number;
-    }[];
+    trips: { id: string; start: number; stops: TrainTripType["stops"]; lineCode: string; name: string; run: number; }[];
 };
 
 export default function TrainMap({ line, network, tracks, trips }: TrainMapProps) {
@@ -52,10 +45,7 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
         };
     }, [line]);
 
-    useEffect(() => {
-        const timer = setInterval(revalidate, 55 * 60_000);
-        return () => clearInterval(timer);
-    }, [revalidate]);
+    useEffect(() => { const timer = setInterval(revalidate, 55 * 60_000); return () => clearInterval(timer); }, [revalidate]);
 
     const { container, map } = useMapLibre({
         onLoad: (instance, mode) => {
@@ -65,10 +55,7 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                     if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
                 if (!bounds.isEmpty()) instance.fitBounds(bounds, { padding: 32, duration: 0 });
             }
-            const color: maplibre.ExpressionSpecification = [
-                "to-color",
-                ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(lineMap).map(([code, c]) => [code, c[mode]]))]],
-            ];
+            const color: maplibre.ExpressionSpecification = ["to-color", ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(lineMap).map(([code, c]) => [code, c[mode]]))]]];
             const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
             const content = document.createElement("div");
             const identifier = document.createElement("strong");
@@ -142,9 +129,7 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
 
             let hovered: string | number | undefined;
             function hover(event: maplibre.MapMouseEvent) {
-                const feature = event.type === "mouseout" ? undefined : instance.queryRenderedFeatures(event.point, {
-                    layers: ["trains", "stations"],
-                })[0];
+                const feature = event.type === "mouseout" ? undefined : instance.queryRenderedFeatures(event.point, { layers: ["trains", "stations"]})[0];
                 const station = feature?.layer.id === "stations" ? feature.id : undefined;
                 if (station !== hovered) {
                     if (hovered !== undefined) instance.removeFeatureState({ source: "network", id: hovered }, "hover");
@@ -162,7 +147,8 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                     const seconds = Math.max(0, Math.ceil((now < departure ? departure : arrival) - now));
                     detail.textContent = `${now < departure ? "Departs" : "Arrives"} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
                     identifier.textContent = String(run);
-                    content.replaceChildren(identifier, ` to ${name}`, detail);
+                    const match = /^([A-Z]{2}(?:\d+|[A-Z]))\s+(.+)$/.exec(name);
+                    content.replaceChildren(identifier, "\nto ", ...(match ? [...createStationCaplet(match[1]), match[2]] : [name]), detail);
                 } else if (station !== undefined) {
                     const level: TrainCrowdType["CrowdLevel"] = instance.getFeatureState({ source: "network", id: station }).crowd ?? "NA";
                     detail.textContent = level === "NA" ? "Crowd Unavailable" : `${crowdMap[level].label} Crowd`;
@@ -171,17 +157,9 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(instance);
             }
             instance.on("mousemove", event => hover(pointer = event));
-            instance.on("mouseout", event => {
-                pointer = undefined;
-                hover(event);
-            });
-            const timer = setInterval(() => {
-                if (pointer && popup.isOpen()) hover(pointer);
-            }, 1000);
-            instance.on("click", "stations", event => {
-                const slug = event.features?.[0]?.properties?.slug;
-                if (slug) navigate(`/station/${slug}`);
-            });
+            instance.on("mouseout", event => { pointer = undefined; hover(event); });
+            const timer = setInterval(() => { if (pointer && popup.isOpen()) hover(pointer); }, 1000);
+            instance.on("click", "stations", event => { const slug = event.features?.[0]?.properties?.slug; if (slug) navigate(`/station/${slug}`); });
 
             return () => {
                 clearInterval(timer);
@@ -200,9 +178,7 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
         if (!map?.getStyle()?.sources?.network) return;
         for (const [id, { properties, geometry }] of network.features.entries()) {
             if (geometry.type !== "Point" || !properties) continue;
-            map.setFeatureState({ source: "network", id }, {
-                crowd: crowd[properties.code]?.CrowdLevel ?? "NA",
-            });
+            map.setFeatureState({ source: "network", id }, { crowd: crowd[properties.code]?.CrowdLevel ?? "NA"});
         }
     }, [map, network, crowd]);
 
@@ -218,14 +194,7 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
                 features.push({
                     type: "Feature",
                     id,
-                    properties: {
-                        run,
-                        name,
-                        lineCode,
-                        departure: start + pos.departure,
-                        arrival: start + pos.arrival,
-                        bearing: pos.bearing,
-                    },
+                    properties: { run, name, lineCode, departure: start + pos.departure, arrival: start + pos.arrival, bearing: pos.bearing},
                     geometry: { type: "Point", coordinates: pos.coordinates },
                 });
             }
@@ -236,5 +205,5 @@ export default function TrainMap({ line, network, tracks, trips }: TrainMapProps
         return () => clearInterval(timer);
     }, [map, trips, tracks]);
 
-    return <MapView containerRef={container} sx={{ minHeight: 320 }} />;
+    return <MapView containerRef={container} />;
 }

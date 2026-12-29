@@ -15,18 +15,12 @@ const formatters: Record<string, (stop: InfobarStop, index: number) => string> =
     },
     AT: (i, j) => {
         const line1 = `#${j + 1}: ${i.Distance.toFixed(1)} km - ${i.BusStopName} (${i.BusStopCode})`;
-        const line2 = i.RoadName.concat(
-            i.StnCode.length !== 0
-                ? " ► ".concat(i.StnCode.map((s, k) => `${s} ${i.StnName[k]} (Exit ${i.StnExit[k]})`).join(", "))
-                : ""
-        );
+        const line2 = i.RoadName.concat(i.StnCode.length !== 0 ? " ► ".concat(i.StnCode.map((s, k) => `${s} ${i.StnName[k]} (Exit ${i.StnExit[k]})`).join(", ")) : "");
         return `${line1}\n${line2}\n${i.AltSvc}\n\n`;
     },
     TE: (i, j) => {
         const line1 = `#${j + 1} ${i.Distance.toFixed(1)} km ${i.BusStopCode} ${i.BusStopName}`;
-        const line2 = i.RoadName.concat(
-            i.StnCode.map((s, k) => ` | ${s} ${i.StnName[k]} Exit ${i.StnExit[k]}`).join("")
-        );
+        const line2 = i.RoadName.concat(i.StnCode.map((s, k) => ` | ${s} ${i.StnName[k]} Exit ${i.StnExit[k]}`).join(""));
         return `${line1}\n${line2}\n${i.AltSvc}\n\n`;
     },
     TMT: (i, j) => {
@@ -51,13 +45,10 @@ export async function action({ request }: Route.ActionArgs) {
     if (!data) return "";
     const stops = Array.isArray(data) ? data : data.stops;
 
-    const infobars: InfobarStop[] = stops
-        .filter(i => i.Direction === direction)
+    const infobars: InfobarStop[] = stops .filter(i => i.Direction === direction)
         .map(bar => ({
             ...bar,
-            AltSvc: bar.AltSvcNo
-                .map((number, index) => ({ number, suffix: bar.AltSvcSuffix[index] }))
-                .filter(({ number, suffix }) => channel !== "TMT" || service !== `${number}${suffix}`)
+            AltSvc: bar.AltSvcNo .map((number, index) => ({ number, suffix: bar.AltSvcSuffix[index] })) .filter(({ number, suffix }) => channel !== "TMT" || service !== `${number}${suffix}`)
                 .map(({ number, suffix }, index, services) =>
                     index === 0
                         ? `${number}${suffix}`

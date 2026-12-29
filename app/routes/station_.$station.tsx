@@ -1,16 +1,14 @@
 import { useState } from "react";
-import { Link as RouterLink } from "react-router";
 
 import Box from "@mui/material/Box";
-import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
-import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import ConnectionTable from "../components/ConnectionTable";
+import Header from "../components/Header";
 import StationCaplet from "../components/StationCaplet";
 import Toggle from "../components/Toggle";
 import StationMap from "../components/station/StationMap";
@@ -43,9 +41,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     const names = stationsBySlug[params.station]?.[0];
     if (!names) throw new Response("Station not found", { status: 404 });
     const { chinese, malay, tamil } = names;
-    const { exits = [], stops, stations, ...station } = (await fetchJson<StationIndexType>(`station/${params.station}.json`, {
-        error: "Failed to fetch station",
-    }))!;
+    const { exits = [], stops, stations, ...station } = (await fetchJson<StationIndexType>(`station/${params.station}.json`, { error: "Failed to fetch station"}))!;
     const network: FeatureCollection = {
         type: "FeatureCollection",
         features: exits.map(({ code, coordinates }) => ({ type: "Feature", geometry: { type: "Point", coordinates }, properties: { exit: code } })),
@@ -136,10 +132,7 @@ export async function loader({ params }: Route.LoaderArgs) {
                     row.first = Math.min(row.first, value);
                     row.last = Math.max(row.last, value);
                     if (value + 6000 > now) {
-                        row.trains.push({
-                            arrival: (start + (i === 0 && offset !== undefined ? offset : base + arrival)) * 1000,
-                            departure: value,
-                        });
+                        row.trains.push({ arrival: (start + (i === 0 && offset !== undefined ? offset : base + arrival)) * 1000, departure: value});
                     }
                 }
                 if (start + base + stops.at(-1)![1] < now / 1000) continue;
@@ -168,14 +161,7 @@ export async function loader({ params }: Route.LoaderArgs) {
             network.features.push({
                 type: "Feature",
                 geometry: { type: "Point", coordinates },
-                properties: {
-                    station: code,
-                    slug,
-                    stationCodes: ids.join(" "),
-                    name: rows[0].english,
-                    lineCode,
-                    offset: [0, (shared.indexOf(code) - (shared.length - 1) / 2) * 24],
-                },
+                properties: { station: code, slug, stationCodes: ids.join(" "), name: rows[0].english, lineCode, offset: [0, (shared.indexOf(code) - (shared.length - 1) / 2) * 24]},
             });
         }
     }
@@ -202,11 +188,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     }
     for (const row of timings.values()) row.trains.sort((a, b) => a.departure - b.departure);
     for (const stop of stops) {
-        network.features.push({
-            type: "Feature",
-            geometry: { type: "Point", coordinates: stop.coordinates },
-            properties: { stop: stop.code, name: stop.name },
-        });
+        network.features.push({ type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name }});
     }
     const grouped = new Map<string[], string[][]>();
     for (const row of [...stops, ...stations]) {
@@ -229,8 +211,7 @@ export async function loader({ params }: Route.LoaderArgs) {
             coordinates: station.codes.map(code => locations.get(code)?.coordinates).find(Boolean),
             platformGroups: [...platforms.values()].map(({ coordinates, letters }) => ({
                 coordinates,
-                labels: [...letters].flatMap(([lineCode, values]) => [...values].map(label => ({ lineCode, label })))
-                    .sort((a, b) => a.label.localeCompare(b.label)),
+                labels: [...letters].flatMap(([lineCode, values]) => [...values].map(label => ({ lineCode, label }))) .sort((a, b) => a.label.localeCompare(b.label)),
             })),
         },
         network,
@@ -252,27 +233,10 @@ export default function Station({ loaderData: { station, network, now, stops, st
     const lrt = station.lines.every(line => line.endsWith("LRT"));
     return (
         <Container sx={{ pb: 2 }}>
-            <Breadcrumbs aria-label="Breadcrumb">
-                <Link component={RouterLink} to="/" underline="hover">Home</Link>
-                <Link component={RouterLink} to={lrt ? "/lrt" : "/mrt"} underline="hover">{lrt ? "LRT" : "MRT"}</Link>
-                <Typography color="text.primary" aria-current="page">{station.name}</Typography>
-            </Breadcrumbs>
-            <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
-                <Typography component="h1" variant="h3">{station.name}</Typography>
-                <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    <StationCaplet
-                        code={station.codes.join(" ")}
-                        large
-                        to={code => {
-                            const line = getLineByPrefix(code.slice(0, 2));
-                            return line ? `/train/${line.toLowerCase()}` : undefined;
-                        }}
-                    />
-                    {[station.chinese, station.malay, station.tamil].map(name => name && (
-                        <Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />
-                    ))}
-                </Stack>
-            </Box>
+            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: lrt ? "LRT" : "MRT", to: lrt ? "/lrt" : "/mrt" }, { label: station.name }]} title={station.name} variant="h3">
+                <StationCaplet code={station.codes.join(" ")} large to={code => { const line = getLineByPrefix(code.slice(0, 2)); return line ? `/train/${line.toLowerCase()}` : undefined; }} />
+                {[station.chinese, station.malay, station.tamil].map(name => name && (<Chip key={name} label={name} sx={{ borderRadius: 1, fontSize: "1rem" }} />))}
+            </Header>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 <Stack sx={{ flex: { md: 1 }, minWidth: 0, gap: 1 }}>
                     <StationMap station={station} network={network} tracks={tracks} trips={trips} />
@@ -284,10 +248,7 @@ export default function Station({ loaderData: { station, network, now, stops, st
                         <Toggle
                             ariaLabel="Bus connection indexes"
                             value={show}
-                            options={[
-                                { value: false, label: "Bus Stops" },
-                                { value: true, label: "Stations" },
-                            ]}
+                            options={[{ value: false, label: "Bus Stops" }, { value: true, label: "Stations" }]}
                             onChange={setShow}
                             sx={{ "&& .MuiToggleButton-root": { py: 0.25, px: 1 } }}
                         />

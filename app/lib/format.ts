@@ -5,12 +5,7 @@ export function expandRoadName(road: string): string {
 }
 
 export function slugifyStation(name: string): string {
-    return name
-        .replace(/ (?:\([A-Z]+\d+\)|- .*Loop.*)$/, "")
-        .toLowerCase()
-        .replace(/[()[\]{}]/g, "")
-        .replace(/[\s–—-]+/g, "-")
-        .replace(/^-|-$/g, "");
+    return name .replace(/ (?:\([A-Z]+\d+\)|- .*Loop.*)$/, "") .toLowerCase() .replace(/[()[\]{}]/g, "") .replace(/[\s–—-]+/g, "-") .replace(/^-|-$/g, "");
 }
 
 export function compareNumeric(a: string, b: string): number {

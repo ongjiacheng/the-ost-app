@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link as RouterLink, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import Box from "@mui/material/Box";
-import Breadcrumbs from "@mui/material/Breadcrumbs";
-import Card from "@mui/material/Card";
-import CardMedia from "@mui/material/CardMedia";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
-import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import * as maplibre from "maplibre-gl";
 
+import Header from "../components/Header";
 import Toggle from "../components/Toggle";
+import Video from "../components/Video";
 import TrackMap from "../components/pc/TrackMap";
 import TrackTable from "../components/pc/TrackTable";
 import { useYouTube } from "../hooks/useYouTube";
@@ -40,37 +38,20 @@ const pcMap: Record<string, ThemeColorsType> = {
 };
 
 export function meta({ loaderData }: Route.MetaArgs) {
-    return [
-        { title: `${loaderData.track.title.replace(/\bPC\b/g, "Park Connector")} | One Stop Transport` },
-        { name: "description", content: loaderData.description },
-    ];
+    return [{ title: `${loaderData.track.title.replace(/\bPC\b/g, "Park Connector")} | One Stop Transport` }, { name: "description", content: loaderData.description }];
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
-    const track = (await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(params.pcn)}.json`, {
-        notFound: "Park connector not found",
-        error: "Failed to fetch park connector",
-    }))!;
-    const ids = [...new Set([
-        ...track.labels.map(l => l.link?.id),
-        ...track.direction.map(d => d.next?.id),
-    ].filter((id): id is string => Boolean(id)))];
+    const track = (await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(params.pcn)}.json`, { notFound: "Park connector not found", error: "Failed to fetch park connector"}))!;
+    const ids = [...new Set([...track.labels.map(l => l.link?.id), ...track.direction.map(d => d.next?.id)].filter((id): id is string => Boolean(id)))];
     const [fetched, network] = await Promise.all([
-        Promise.all(ids.map(async id => {
-            const pc = await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(id)}.json`, { optional: true });
-            return pc ? [id, pc] as const : null;
-        })),
+        Promise.all(ids.map(async id => { const pc = await fetchJson<PCTrackType>(`bikethrough/${encodeURIComponent(id)}.json`, { optional: true }); return pc ? [id, pc] as const : null; })),
         fetchJson<FeatureCollection>("bikethrough.geojson", { error: "Failed to fetch park connector map" }),
     ]);
     const linked = Object.fromEntries(
         fetched.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)).map(([id, pc]) => [
             id,
-            pc.direction.map(d => ({
-                bound: d.bound,
-                start: d.start.time,
-                end: d.end.time,
-                coordinates: d.tracks.map(p => p.coordinate),
-            })),
+            pc.direction.map(d => ({ bound: d.bound, start: d.start.time, end: d.end.time, coordinates: d.tracks.map(p => p.coordinate)})),
         ])
     );
 
@@ -112,13 +93,8 @@ export default function ParkConnector({ loaderData: { track, linked, description
     const current = playback?.id === track.id && playback.bound === bound.bound ? playback.time : time;
 
     const labels = useMemo(() => {
-        const visible = track.labels
-            .filter(l => bound.start.time <= l.time && l.time <= bound.end.time)
-            .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
-        return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b).map(t => ({
-            time: t,
-            entries: visible.filter(l => l.time === t).sort((a, b) => a.text.localeCompare(b.text)),
-        }));
+        const visible = track.labels .filter(l => bound.start.time <= l.time && l.time <= bound.end.time) .map(l => ({ ...l, text: l.text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim() }));
+        return [...new Set(visible.map(l => l.time))].sort((a, b) => a - b).map(t => ({ time: t, entries: visible.filter(l => l.time === t).sort((a, b) => a.text.localeCompare(b.text))}));
     }, [track.labels, bound]);
 
     const adjacent = useMemo(() => {
@@ -141,9 +117,7 @@ export default function ParkConnector({ loaderData: { track, linked, description
             : i === 0 || current >= labels[i - 1].time + 4 ? "next" : "later"
     );
 
-    useEffect(() => {
-        ended.current = false;
-    }, [track.id, bound.bound]);
+    useEffect(() => { ended.current = false; }, [track.id, bound.bound]);
 
     const { iframe, send } = useYouTube((t, post) => {
         setPlayback({ id: track.id, bound: bound.bound, time: Math.min(Math.max(t, bound.start.time), bound.end.time) });
@@ -154,10 +128,7 @@ export default function ParkConnector({ loaderData: { track, linked, description
             post("pauseVideo");
             if (!ended.current && bound.next) {
                 ended.current = true;
-                navigate(`/pc/${encodeURIComponent(bound.next.id)}`, {
-                    preventScrollReset: true,
-                    state: { bound: bound.next.bound, time: bound.next.time, autoplay: true },
-                });
+                navigate(`/pc/${encodeURIComponent(bound.next.id)}`, { preventScrollReset: true, state: { bound: bound.next.bound, time: bound.next.time, autoplay: true }});
             }
         }
     });
@@ -170,46 +141,14 @@ export default function ParkConnector({ loaderData: { track, linked, description
         send("playVideo");
     }, [track.id, bound.bound, bound.start.time, bound.end.time, send]);
 
-    const params = new URLSearchParams({
-        rel: "0",
-        playsinline: "1",
-        enablejsapi: "1",
-        mute: "1",
-        start: String(time),
-        ...(Boolean(state?.autoplay) && selected?.key !== location.key ? { autoplay: "1" } : {}),
-    });
-
     return (
         <Container sx={{ pb: 2, textAlign: { xs: "center", md: "left" } }}>
-            <Breadcrumbs aria-label="Breadcrumb" maxItems={3}>
-                <Link component={RouterLink} to="/" underline="hover">Home</Link>
-                <Link component={RouterLink} to="/cycle" underline="hover">Cycle</Link>
-                <Typography color="text.primary" aria-current="page">{track.title}</Typography>
-            </Breadcrumbs>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", columnGap: 1 }}>
-                <Typography component="h1" variant="h3" sx={{ textAlign: { xs: "center", md: "left" } }}>
-                    {track.title}
-                </Typography>
-                <Stack direction="row" sx={{ width: "100%", order: { md: 1 }, flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    {track.routes.names.map(route => (
-                        <Chip
-                            key={route}
-                            label={route}
-                            sx={theme => ({
-                                borderRadius: 1,
-                                fontSize: "1rem",
-                                bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
-                                color: theme.palette.common.black,
-                                ...theme.applyStyles("dark", {
-                                    bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main,
-                                    color: theme.palette.common.white,
-                                }),
-                            })}
-                        />
-                    ))}
-                </Stack>
-                {track.direction.length > 1 && (
-                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: { xs: 1, md: 0 } }}>
+            <Header
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Cycle", to: "/cycle" }, { label: track.title }]}
+                title={track.title}
+                variant="h3"
+                action={track.direction.length > 1 && (
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                         <Toggle
                             ariaLabel="Direction"
                             value={bound.bound}
@@ -221,41 +160,37 @@ export default function ParkConnector({ loaderData: { track, linked, description
                         />
                     </Stack>
                 )}
-            </Stack>
-            <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>
-                {description}
-            </Typography>
+            >
+                {track.routes.names.map(route => (
+                    <Chip
+                        key={route}
+                        label={route}
+                        sx={theme => ({
+                            borderRadius: 1,
+                            fontSize: "1rem",
+                            bgcolor: pcMap[route]?.light ?? theme.palette.primary.main,
+                            color: theme.palette.common.black,
+                            ...theme.applyStyles("dark", { bgcolor: pcMap[route]?.dark ?? theme.palette.primary.main, color: theme.palette.common.white}),
+                        })}
+                    />
+                ))}
+            </Header>
+            <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", sm: "left" } }}>{description}</Typography>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 {bound.tracks.length > 0 && (
-                    <TrackMap
-                        id={track.id}
-                        network={network}
-                        tracks={bound.tracks}
-                        linked={adjacent}
-                        onPlay={play}
-                        current={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), 0)}
-                    />
+                    <TrackMap id={track.id} network={network} tracks={bound.tracks} linked={adjacent} onPlay={play} current={bound.tracks.reduce((acc, p, i) => (p.time <= current ? i : acc), 0)} />
                 )}
-                <Card key={`${track.id}-${bound.bound}`} sx={{ flex: { md: 1 }, minWidth: 0, width: "100%" }}>
-                    <CardMedia
-                        component="iframe"
-                        ref={iframe}
-                        title={track.title}
-                        src={`https://www.youtube.com/embed/${encodeURIComponent(track.video_id)}?${params}`}
-                        allow="autoplay; encrypted-media"
-                        sx={{ aspectRatio: "16 / 9", border: 0 }}
-                        allowFullScreen
-                    />
-                    {track.published_at && (
-                        <Box sx={{ bgcolor: "action.selected", color: "text.secondary", textAlign: "center", p: 0.5 }}>
-                            Updated {new Date(track.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                        </Box>
-                    )}
-                </Card>
+                <Video
+                    key={`${track.id}-${bound.bound}`}
+                    id={track.video_id}
+                    iframe={iframe}
+                    title={track.title}
+                    published={track.published_at}
+                    start={time}
+                    autoplay={Boolean(state?.autoplay && selected?.key !== location.key)}
+                />
             </Stack>
-            <Box sx={{ mt: 1 }}>
-                <TrackTable labels={labels} onPlay={play} statuses={statuses} />
-            </Box>
+            <Box sx={{ mt: 1 }}><TrackTable labels={labels} onPlay={play} statuses={statuses} /></Box>
         </Container>
     );
 }

@@ -12,9 +12,7 @@ import Typography from "@mui/material/Typography";
 
 import StopCaplet from "../StopCaplet";
 
-export type StationStopsProps = {
-    stops: { code: string; name: string; exits: string[]; services: string[][] }[];
-};
+export type StationStopsProps = { stops: { code: string; name: string; exits: string[]; services: string[][] }[]; };
 
 export default function StationStops({ stops }: StationStopsProps) {
     return (
@@ -33,9 +31,7 @@ export default function StationStops({ stops }: StationStopsProps) {
                             <TableRow key={stop.code}>
                                 <TableCell component="th" scope="row">
                                     <Link component={RouterLink} to={`/stop/${stop.code}`} underline="hover">
-                                        <Stack component="span" direction="row" sx={{ gap: 0.5 }}>
-                                            <StopCaplet code={stop.code} />
-                                        </Stack>
+                                        <Stack component="span" direction="row" sx={{ gap: 0.5 }}><StopCaplet code={stop.code} /></Stack>
                                         {stop.name}
                                     </Link>
                                 </TableCell>
@@ -46,15 +42,7 @@ export default function StationStops({ stops }: StationStopsProps) {
                                                 key={exit}
                                                 size="small"
                                                 label={exit}
-                                                sx={{
-                                                    fontSize: "1em",
-                                                    width: "1.75em",
-                                                    height: "1.75em",
-                                                    borderRadius: "0.25em",
-                                                    "& .MuiChip-label": { px: 0 },
-                                                    bgcolor: "#F8D45E",
-                                                    color: "#222",
-                                                }}
+                                                sx={{ fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "0.25em", "& .MuiChip-label": { px: 0 }, bgcolor: "#F8D45E", color: "#222"}}
                                             />
                                         ))}
                                     </Stack>
@@ -63,9 +51,7 @@ export default function StationStops({ stops }: StationStopsProps) {
                                     {stop.services.map(group => (
                                         <Typography component="span" variant="inherit" key={group[0]} sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}>
                                             {group.map((service, i) => (
-                                                <Link key={service} component={RouterLink} to={`/bus/${service}`} underline="hover">
-                                                    {i ? service.replace(/^\d+/, "/") : service}
-                                                </Link>
+                                                <Link key={service} component={RouterLink} to={`/bus/${service}`} underline="hover">{i ? service.replace(/^\d+/, "/") : service}</Link>
                                             ))}
                                         </Typography>
                                     ))}

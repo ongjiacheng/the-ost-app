@@ -10,18 +10,10 @@ export async function fetchJson<T>(
 ): Promise<T | null> {
     path = path.startsWith("/") ? path : `/${path}`;
     try {
-        const response = await fetch(`${base}${path}`, {
-            headers: { accept: "application/json" },
-            ...(options?.cache ? { cache: options.cache } : {}),
-        });
+        const response = await fetch(`${base}${path}`, { headers: { accept: "application/json" }, ...(options?.cache ? { cache: options.cache } : {})});
         if (!response.ok) {
             if (options?.optional) return null;
-            throw new Response(
-                response.status === 404 && options?.notFound
-                    ? options.notFound
-                    : (options?.error ?? `Failed to fetch ${path}`),
-                { status: response.status }
-            );
+            throw new Response(response.status === 404 && options?.notFound ? options.notFound : (options?.error ?? `Failed to fetch ${path}`), { status: response.status });
         }
         return await response.json() as T;
     } catch (error) {
@@ -39,10 +31,7 @@ export async function saveJson(
     return bucket.file(path).save(JSON.stringify(data), {
         gzip: true,
         ...(options?.resumable !== undefined ? { resumable: options.resumable } : {}),
-        metadata: {
-            ...(options?.contentType ? { contentType: options.contentType } : {}),
-            cacheControl: "no-cache",
-        },
+        metadata: { ...(options?.contentType ? { contentType: options.contentType } : {}), cacheControl: "no-cache"},
     });
 }
 
@@ -52,11 +41,5 @@ export async function saveText(
     content: string,
     contentType = "text/plain"
 ) {
-    return bucket.file(path).save(content, {
-        gzip: true,
-        metadata: {
-            contentType,
-            cacheControl: "no-cache",
-        },
-    });
+    return bucket.file(path).save(content, { gzip: true, metadata: { contentType, cacheControl: "no-cache"}});
 }

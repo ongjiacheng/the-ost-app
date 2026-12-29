@@ -19,22 +19,11 @@ export type TrackMapProps = {
 
 export default function TrackMap({ id, network, tracks, linked, current, onPlay }: TrackMapProps) {
     const { palette } = useTheme();
-    const bounds = useMemo(() => {
-        const b = new maplibre.LngLatBounds();
-        tracks.forEach(point => b.extend(point.coordinate));
-        return b;
-    }, [tracks]);
+    const bounds = useMemo(() => { const b = new maplibre.LngLatBounds(); tracks.forEach(point => b.extend(point.coordinate)); return b; }, [tracks]);
 
-    const highlight = useEffectEvent((map: maplibre.Map) => {
-        if (!map.getLayer("current")) return;
-        map.setFilter("current", ["==", ["id"], current]);
-    });
+    const highlight = useEffectEvent((map: maplibre.Map) => { if (!map.getLayer("current")) return; map.setFilter("current", ["==", ["id"], current]); });
 
-    const { container, map, mapRef, colorMode } = useMapLibre({
-        bounds,
-        disabled: !tracks.length,
-        dep: tracks,
-    });
+    const { container, map, mapRef, colorMode } = useMapLibre({ bounds, disabled: !tracks.length, dep: tracks});
 
     useEffect(() => {
         if (!map || mapRef.current !== map || !colorMode) return;
@@ -49,35 +38,16 @@ export default function TrackMap({ id, network, tracks, linked, current, onPlay 
         });
         map.addSource("linked", {
             type: "geojson",
-            data: {
-                type: "FeatureCollection",
-                features: linked.map(({ coordinates }) => ({
-                    type: "Feature" as const,
-                    properties: {},
-                    geometry: { type: "LineString" as const, coordinates },
-                })),
-            },
+            data: { type: "FeatureCollection", features: linked.map(({ coordinates }) => ({ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates }}))},
         });
         map.addLayer({ id: "linked", type: "line", source: "linked", paint: { "line-color": palette.primary.main, "line-width": 4, "line-opacity": 0.25 } });
-        map.addSource("route", {
-            type: "geojson",
-            data: {
-                type: "Feature",
-                properties: {},
-                geometry: { type: "LineString", coordinates: tracks.map(point => point.coordinate) },
-            },
-        });
+        map.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: tracks.map(point => point.coordinate) }}});
         map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": palette.primary.main, "line-width": 5 } });
         map.addSource("points", {
             type: "geojson",
             data: {
                 type: "FeatureCollection",
-                features: tracks.map((point, index) => ({
-                    type: "Feature" as const,
-                    id: index,
-                    properties: { time: point.time },
-                    geometry: { type: "Point" as const, coordinates: point.coordinate },
-                })),
+                features: tracks.map((point, index) => ({ type: "Feature" as const, id: index, properties: { time: point.time }, geometry: { type: "Point" as const, coordinates: point.coordinate }})),
             },
         });
         map.addLayer({
@@ -144,9 +114,7 @@ export default function TrackMap({ id, network, tracks, linked, current, onPlay 
         };
     }, [map, mapRef, onPlay]);
 
-    useEffect(() => {
-        if (map && mapRef.current === map) highlight(map);
-    }, [map, mapRef, current]);
+    useEffect(() => { if (map && mapRef.current === map) highlight(map); }, [map, mapRef, current]);
 
-    return <MapView containerRef={container} sx={{ flex: { md: 1 }, aspectRatio: { xs: "16 / 9", md: "auto" } }} />;
+    return <MapView containerRef={container} sx={{ flex: { md: 1 } }} />;
 }

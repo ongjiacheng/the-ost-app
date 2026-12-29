@@ -26,17 +26,10 @@ export function meta() {
 }
 
 export async function loader() {
-    return {
-        stops: (await fetchJson<FeatureCollection<Point, { code: string; name: string }>>("bus.geojson", {
-            error: "Failed to fetch bus stop map",
-        }))!,
-    };
+    return { stops: (await fetchJson<FeatureCollection<Point, { code: string; name: string }>>("bus.geojson", { error: "Failed to fetch bus stop map"}))!};
 }
 
-const views = [
-    { value: "type", label: "Type / Number" },
-    { value: "package", label: "Package / Operator" },
-];
+const views = [{ value: "type", label: "Type / Number" }, { value: "package", label: "Package / Operator" }];
 
 export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -52,12 +45,7 @@ export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
                 action={
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
                         <Typography>By</Typography>
-                        <Toggle
-                            ariaLabel="Group bus services by"
-                            value={view}
-                            options={views}
-                            onChange={next => setSearchParams({ view: next })}
-                        />
+                        <Toggle ariaLabel="Group bus services by" value={view} options={views} onChange={next => setSearchParams({ view: next })} />
                     </Stack>
                 }
             />
@@ -111,10 +99,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 id: "stops-hit-area",
                 type: "circle",
                 source: "stops",
-                paint: {
-                    "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 6, 16, 12],
-                    "circle-opacity": 0,
-                },
+                paint: { "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 6, 16, 12], "circle-opacity": 0},
             });
 
             let hovered: string | number | undefined;
@@ -140,9 +125,7 @@ function BusMap({ stops }: { stops: FeatureCollection<Point, { code: string; nam
                 const code = event.features?.[0]?.properties?.code;
                 if (typeof code === "string") navigate(`/stop/${encodeURIComponent(code)}`);
             });
-            map.on("click", event => {
-                if (!map.queryRenderedFeatures(event.point, { layers: ["stops-hit-area"] }).length) clear();
-            });
+            map.on("click", event => { if (!map.queryRenderedFeatures(event.point, { layers: ["stops-hit-area"] }).length) clear(); });
 
             return () => popup.remove();
         },

@@ -12,9 +12,7 @@ import "@fontsource/inter/500.css";
 import "@fontsource/inter/700.css";
 
 export function links() {
-    return [
-        { rel: "icon", href: "/favicon.png", type: "image/png" },
-    ];
+    return [{ rel: "icon", href: "/favicon.png", type: "image/png" }];
 }
 
 export function meta() {
@@ -31,21 +29,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Meta />
                 <Links />
             </head>
-            <body>
-                <InitColorSchemeScript defaultMode="system" />
-                {children}
-                <ScrollRestoration />
-                <Scripts />
-            </body>
+            <body><InitColorSchemeScript defaultMode="system" />{children} <ScrollRestoration /><Scripts /></body>
         </html>
     );
 }
 
 export default function Root() {
     return (
-        <AppShell>
-            <Outlet />
-        </AppShell>
+        <AppShell><Outlet /></AppShell>
     );
 }
 
@@ -55,12 +46,8 @@ export function ErrorBoundary() {
 
     return (
         <AppShell fullHeight={false}>
-            <Typography component="h1" variant="h3">
-                {notFound ? "Page not found" : "Something went wrong"}
-            </Typography>
-            <Typography sx={{ mb: 3 }}>
-                {notFound ? "We couldn't find this page." : "We couldn't load this page. Please try again."}
-            </Typography>
+            <Typography component="h1" variant="h3">{notFound ? "Page not found" : "Something went wrong"}</Typography>
+            <Typography sx={{ mb: 3 }}>{notFound ? "We couldn't find this page." : "We couldn't load this page. Please try again."}</Typography>
             <Button component={Link} to="/" variant="contained">Go to home</Button>
         </AppShell>
     );

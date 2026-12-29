@@ -14,10 +14,7 @@ import Toggle from "../Toggle";
 
 import type { ComponentProps } from "react";
 
-export type TrainProps = {
-    mode: "mrt" | "lrt";
-    mapData: ComponentProps<typeof TrainMap>;
-};
+export type TrainProps = { mode: "mrt" | "lrt"; mapData: ComponentProps<typeof TrainMap>; };
 
 export default function Train({ mode, mapData }: TrainProps) {
     const navigate = useNavigate();
@@ -35,9 +32,9 @@ export default function Train({ mode, mapData }: TrainProps) {
                 action={
                     <Toggle
                         ariaLabel="Line"
-                        value={null}
-                        options={Object.keys(lines).filter(id => id.endsWith("LRT") === lrt).map(id => ({ value: id, label: id }))}
-                        onChange={id => navigate(`/train/${id.toLowerCase()}`)}
+                        value="all"
+                        options={[{ value: "all", label: "All" }, ...Object.keys(lines).filter(id => id.endsWith("LRT") === lrt).map(id => ({ value: id, label: id }))]}
+                        onChange={id => { if (id !== "all") navigate(`/train/${id.toLowerCase()}`); }}
                     />
                 }
             />

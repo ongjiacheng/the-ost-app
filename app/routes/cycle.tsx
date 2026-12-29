@@ -43,11 +43,7 @@ export async function loader() {
 export default function Cycle({ loaderData: { network, videos } }: Route.ComponentProps) {
     return (
         <Container sx={{ pb: 2 }}>
-            <Header
-                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Cycle" }]}
-                title="Cycle"
-                icon={<DirectionsBikeIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
-            />
+            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "Cycle" }]} title="Cycle" icon={<DirectionsBikeIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />} />
             <ParkConnectors network={network} />
             <VideoTable title="Cycling Towns" ariaLabel="Cycling towns" videos={videos} sx={{ mt: 3 }} />
         </Container>
@@ -111,21 +107,11 @@ function CycleMap() {
                 popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
                 map.getCanvas().style.cursor = "pointer";
             });
-            map.on("mouseleave", "network-hit-area", () => {
-                map.setFilter("network-hover", ["==", ["get", "id"], ""]);
-                popup.remove();
-                map.getCanvas().style.cursor = "";
-            });
+            map.on("mouseleave", "network-hit-area", () => { map.setFilter("network-hover", ["==", ["get", "id"], ""]); popup.remove(); map.getCanvas().style.cursor = ""; });
             map.on("click", "network-hit-area", (event: maplibre.MapLayerMouseEvent) => {
                 const properties = event.features?.[0]?.properties;
                 if (typeof properties?.id !== "string") return;
-                navigate(`/pc/${encodeURIComponent(properties.id)}`, {
-                    state: {
-                        position: [event.lngLat.lng, event.lngLat.lat],
-                        bound: properties.bound,
-                        autoplay: true,
-                    },
-                });
+                navigate(`/pc/${encodeURIComponent(properties.id)}`, { state: { position: [event.lngLat.lng, event.lngLat.lat], bound: properties.bound, autoplay: true}});
             });
 
             return () => popup.remove();

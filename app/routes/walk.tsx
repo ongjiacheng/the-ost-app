@@ -13,21 +13,13 @@ export function meta() {
 }
 
 export async function loader() {
-    return {
-        videos: (await fetchJson<VideoType[]>("walking_tours.json", {
-            error: "Failed to fetch walking tours",
-        }))!,
-    };
+    return { videos: (await fetchJson<VideoType[]>("walking_tours.json", { error: "Failed to fetch walking tours"}))!};
 }
 
 export default function Walk({ loaderData: { videos } }: Route.ComponentProps) {
     return (
         <Container sx={{ pb: 2 }}>
-            <Header
-                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Walk" }]}
-                title="Walk"
-                icon={<DirectionsWalkIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
-            />
+            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "Walk" }]} title="Walk" icon={<DirectionsWalkIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />} />
             <VideoTable title="Walking Transfers" ariaLabel="Walking transfers" videos={videos} />
         </Container>
     );

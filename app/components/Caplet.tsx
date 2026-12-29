@@ -3,15 +3,7 @@ import { Link } from "react-router";
 
 import type { SxProps, Theme } from "@mui/material/styles";
 
-export type CapletProps = {
-    label: string;
-    large?: boolean;
-    to?: string;
-    bgcolor?: string;
-    color?: string;
-    borderRadius?: string | number;
-    sx?: SxProps<Theme>;
-};
+export type CapletProps = { label: string; large?: boolean; to?: string; bgcolor?: string; color?: string; borderRadius?: string | number; sx?: SxProps<Theme>; };
 
 export default function Caplet({ label, large, to, bgcolor, color, borderRadius, sx }: CapletProps) {
     return (

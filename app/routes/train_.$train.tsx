@@ -73,11 +73,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
                     start: start + base,
                     stops,
                     lineCode: lines[line].prefixes[0],
-                    name: formatTrainDestination(
-                        getChainDestination(line, r, stops[0][0], schedule.runs, schedule.patterns, group, linked),
-                        stops.at(-1)![0],
-                        group
-                    ),
+                    name: formatTrainDestination(getChainDestination(line, r, stops[0][0], schedule.runs, schedule.patterns, group, linked), stops.at(-1)![0], group),
                     run: Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2)),
                 });
             }
@@ -118,28 +114,20 @@ export default function Line({ loaderData }: Route.ComponentProps) {
     return (
         <Container sx={{ pb: 2 }}>
             <Header
-                breadcrumbs={[
-                    { label: "Home", to: "/" },
-                    { label: lrt ? "LRT" : "MRT", to: lrt ? "/lrt" : "/mrt" },
-                    { label: line },
-                ]}
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: lrt ? "LRT" : "MRT", to: lrt ? "/lrt" : "/mrt" }, { label: line }]}
                 title={group.line}
+                variant="h3"
                 action={
                     <Toggle
                         ariaLabel="Line"
                         value={line}
-                        options={[
-                            { value: "all", label: "All" },
-                            ...Object.keys(lines).filter(code => code.endsWith("LRT") === lrt).map(code => ({ value: code, label: code })),
-                        ]}
+                        options={[{ value: "all", label: "All" }, ...Object.keys(lines).filter(code => code.endsWith("LRT") === lrt).map(code => ({ value: code, label: code }))]}
                         onChange={code => navigate(code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code.toLowerCase()}`, { preventScrollReset: true })}
                     />
                 }
             />
             <TrainMap key={line} {...loaderData} />
-            <Box sx={{ mt: 3 }}>
-                <TrainTable table={group.stations} lrt={lrt} />
-            </Box>
+            <Box sx={{ mt: 3 }}><TrainTable table={group.stations} lrt={lrt} /></Box>
         </Container>
     );
 }

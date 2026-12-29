@@ -14,18 +14,7 @@ import bus from "../assets/bus.png";
 import lrt from "../assets/lrt.png";
 import logo from "../assets/ost_logo.png";
 
-const palette = {
-    primary: {
-        main: "#39887b",
-        light: "#8bcbc3",
-        dark: "#274c42",
-    },
-    secondary: {
-        main: "#b64449",
-        light: "#e6949d",
-        dark: "#682f3a",
-    },
-};
+const palette = { primary: { main: "#39887b", light: "#8bcbc3", dark: "#274c42"}, secondary: { main: "#b64449", light: "#e6949d", dark: "#682f3a"}};
 
 const theme = createTheme({
     cssVariables: { colorSchemeSelector: "data-mui-color-scheme" },
@@ -42,39 +31,10 @@ const theme = createTheme({
                 }),
             },
         },
-        MuiLink: {
-            styleOverrides: {
-                root: ({ theme }) => [
-                    { color: theme.palette.primary.dark },
-                    theme.applyStyles("dark", { color: theme.palette.primary.light }),
-                ],
-            },
-        },
-        MuiContainer: {
-            styleOverrides: {
-                root: {
-                    paddingTop: 8,
-                    paddingBottom: 8,
-                    paddingLeft: 0,
-                    paddingRight: 0,
-                    textAlign: "center",
-                },
-            },
-        },
-        MuiTableCell: {
-            styleOverrides: {
-                root: {
-                    paddingTop: 6,
-                    paddingBottom: 6,
-                    paddingLeft: 6,
-                    paddingRight: 6,
-                    whiteSpace: "pre-wrap",
-                },
-            },
-        },
-        MuiToggleButton: {
-            styleOverrides: { root: { textTransform: "none" }, sizeSmall: { fontSize: "1rem" } },
-        },
+        MuiLink: { styleOverrides: { root: ({ theme }) => [{ color: theme.palette.primary.dark }, theme.applyStyles("dark", { color: theme.palette.primary.light })]}},
+        MuiContainer: { styleOverrides: { root: { paddingTop: 8, paddingBottom: 8, paddingLeft: 0, paddingRight: 0, textAlign: "center"}}},
+        MuiTableCell: { styleOverrides: { root: { paddingTop: 6, paddingBottom: 6, paddingLeft: 6, paddingRight: 6, whiteSpace: "pre-wrap"}}},
+        MuiToggleButton: { styleOverrides: { root: { textTransform: "none" }, sizeSmall: { fontSize: "1rem" } }},
         MuiTypography: {
             styleOverrides: {
                 root: { "&:is(h1)": { fontWeight: 700 } },
@@ -121,24 +81,13 @@ function NavBar() {
     );
 }
 
-export default function AppShell({
-    children,
-    fullHeight = true,
-}: {
-    children: React.ReactNode;
-    fullHeight?: boolean;
-}) {
+export default function AppShell({ children, fullHeight = true}: { children: React.ReactNode; fullHeight?: boolean; }) {
     return (
         <ThemeProvider theme={theme} defaultMode="system">
             <CssBaseline enableColorScheme />
             <Box sx={{ ...(fullHeight ? { height: "100vh" } : { minHeight: "100vh" }), display: "flex", flexDirection: "column" }}>
                 <NavBar />
-                <Container
-                    component="main"
-                    sx={fullHeight
-                        ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: { xs: 1, sm: 2 } }
-                        : { flexGrow: 1, py: 6, px: { xs: 1, sm: 2 } }}
-                >
+                <Container component="main" sx={fullHeight ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: { xs: 1, sm: 2 } } : { flexGrow: 1, py: 6, px: { xs: 1, sm: 2 } }}>
                     {children}
                 </Container>
             </Box>

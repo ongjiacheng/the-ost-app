@@ -19,37 +19,19 @@ export default function BusInfo({ service }: { service: BusServiceType }) {
                                 : `${service.OriginName} → ${service.DestinationName}`}
                         </Typography>
                     </TableCell>
-                    <TableCell align="center">
-                        <Typography>AM Peak</Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                        <Typography>AM Off Peak</Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                        <Typography>PM Peak</Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                        <Typography>PM Off Peak</Typography>
-                    </TableCell>
+                    <TableCell align="center"><Typography>AM Peak</Typography></TableCell>
+                    <TableCell align="center"><Typography>AM Off Peak</Typography></TableCell>
+                    <TableCell align="center"><Typography>PM Peak</Typography></TableCell>
+                    <TableCell align="center"><Typography>PM Off Peak</Typography></TableCell>
                 </TableRow>
             </TableHead>
             <TableBody>
                 <TableRow>
-                    <TableCell align="center">
-                        <Typography>Frequency (minutes)</Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                        <Typography>{service.AM_Peak_Freq}</Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                        <Typography>{service.AM_Offpeak_Freq}</Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                        <Typography>{service.PM_Peak_Freq}</Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                        <Typography>{service.PM_Offpeak_Freq}</Typography>
-                    </TableCell>
+                    <TableCell align="center"><Typography>Frequency (minutes)</Typography></TableCell>
+                    <TableCell align="center"><Typography>{service.AM_Peak_Freq}</Typography></TableCell>
+                    <TableCell align="center"><Typography>{service.AM_Offpeak_Freq}</Typography></TableCell>
+                    <TableCell align="center"><Typography>{service.PM_Peak_Freq}</Typography></TableCell>
+                    <TableCell align="center"><Typography>{service.PM_Offpeak_Freq}</Typography></TableCell>
                 </TableRow>
             </TableBody>
         </Table>

@@ -89,15 +89,7 @@ export function chainTrainRuns(
         const [, offsets] = patterns[pattern];
         const [first, start, , origin = ""] = offsets[0];
         const [last, end, , target = ""] = offsets.at(-1)!;
-        return {
-            service,
-            first,
-            origin,
-            last,
-            target,
-            start: base + start,
-            end: base + end,
-        };
+        return { service, first, origin, last, target, start: base + start, end: base + end};
     });
 
     const grouped = new Map<string, number[]>();
@@ -261,10 +253,5 @@ export function interpolateTrain(
     if (end < 1) return null;
     const [[x, y, d], [u, v, length]] = [track[end - 1], track[end]];
     const t = (distance - d) / (length - d);
-    return {
-        coordinates: [x + t * (u - x), y + t * (v - y)],
-        bearing: Math.atan2((u - x) * Math.cos(y * Math.PI / 180), v - y) * 180 / Math.PI,
-        departure,
-        arrival,
-    };
+    return { coordinates: [x + t * (u - x), y + t * (v - y)], bearing: Math.atan2((u - x) * Math.cos(y * Math.PI / 180), v - y) * 180 / Math.PI, departure, arrival};
 }

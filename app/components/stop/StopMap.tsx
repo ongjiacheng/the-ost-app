@@ -5,20 +5,18 @@ import { useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import * as maplibre from "maplibre-gl";
 
+import busType from "../../assets/bus_type.json";
 import MapView from "../MapView";
-import { lineMap } from "../../constants";
+import { lineMap, occupancyMap, typeMap } from "../../constants";
 import { useMapLibre } from "../../hooks/useMapLibre";
+import { formatArrival } from "../../lib/bus";
 import { createStationCaplet, createStopCaplet } from "../../lib/map";
 import { slugifyStation } from "../../lib/format";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { BusArrivalType } from "../../types";
 
-export type StopMapProps = {
-    stop: { code: string; name: string; coordinates?: Position };
-    network: FeatureCollection;
-    services: BusArrivalType["Services"] | undefined;
-};
+export type StopMapProps = { stop: { code: string; name: string; coordinates?: Position }; network: FeatureCollection; services: BusArrivalType["Services"] | undefined; };
 
 export default function StopMap({ stop, network, services }: StopMapProps) {
     const [source, setSource] = useState<maplibre.GeoJSONSource>();
@@ -31,17 +29,19 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
         disabled: !stop.coordinates,
         dep: stop.code,
         onLoad: map => {
-            const text = document.createElement("span");
-            text.style.color = "#222";
-            const popup = new maplibre.Popup({ closeButton: false }).setDOMContent(text);
+            const text = document.createElement("div");
+            const identifier = document.createElement("strong");
+            const detail = document.createElement("em");
+            detail.style.display = "block";
+            text.style.cssText = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line;text-align:center";
+            const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
+            let pointer: maplibre.MapMouseEvent | undefined;
+            let timer: ReturnType<typeof setInterval> | undefined;
             let disposed = false;
 
             document.fonts.load("700 40px Inter", "NS12345").catch(() => {}).then(() => {
                 if (disposed) return;
-                map.addSource("network", {
-                    type: "geojson",
-                    data: { type: "FeatureCollection", features: network.features.filter(feature => feature.geometry.type === "LineString") },
-                });
+                map.addSource("network", { type: "geojson", data: { type: "FeatureCollection", features: network.features.filter(feature => feature.geometry.type === "LineString") }});
                 map.addLayer({
                     id: "before",
                     type: "line",
@@ -50,25 +50,19 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
                     layout: { "line-cap": "round" },
                     paint: { "line-color": "#A1D242", "line-width": 4, "line-opacity": 0.1, "line-dasharray": [0, 2] },
                 });
-                map.addLayer({
-                    id: "after",
-                    type: "line",
-                    source: "network",
-                    filter: ["==", ["get", "beforeStop"], false],
-                    paint: { "line-color": "#A1D242", "line-width": 4 },
-                });
+                map.addLayer({ id: "after", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], false], paint: { "line-color": "#A1D242", "line-width": 4 }});
                 map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
                 const ctx = new OffscreenCanvas(150, 60).getContext("2d")!;
                 for (const color of [palette.success.main, palette.warning.main, palette.error.main, palette.text.disabled]) {
-                    ctx.clearRect(0, 0, 32, 32);
+                    ctx.clearRect(0, 0, 68, 32);
                     ctx.beginPath();
-                    ctx.arc(16, 16, 15, 0, 2 * Math.PI);
+                    ctx.roundRect(1, 1, 66, 30, 8);
                     ctx.fillStyle = color;
                     ctx.fill();
                     ctx.strokeStyle = "#FFF";
                     ctx.lineWidth = 2;
                     ctx.stroke();
-                    map.addImage(`bus-${color}`, ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+                    map.addImage(`bus-${color}`, ctx.getImageData(0, 0, 68, 32), { pixelRatio: 2 });
                 }
                 map.addLayer({
                     id: "buses",
@@ -81,7 +75,8 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
                         "text-ignore-placement": true,
                         "icon-image": "bus-{color}",
                         "text-field": ["get", "service"],
-                        "text-size": ["step", ["length", ["get", "service"]], 7, 3, 6, 4, 4.5],
+                        "text-size": 10,
+                        "text-offset": [0, -0.1],
                     },
                     paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] },
                 });
@@ -118,21 +113,32 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
                     }, "buses");
                 }
                 setSource(map.getSource<maplibre.GeoJSONSource>("buses")!);
-                const layers = ["before", "after", "buses", "stations", "stops"];
-                map.on("mousemove", layers, event => {
-                    const data = event.features?.[0]?.properties;
-                    if (!data) return;
+                const layers = ["buses", "stations", "stops", "before", "after"];
+                const hover = (event: maplibre.MapMouseEvent) => {
+                    const feature = event.type === "mouseout" ? undefined : map.queryRenderedFeatures(event.point, { layers })[0];
+                    const data = feature?.properties;
+                    if (!data) {
+                        map.getCanvas().style.cursor = "";
+                        popup.remove();
+                        return;
+                    }
                     map.getCanvas().style.cursor = data.stop ? "" : "pointer";
-                    text.replaceChildren(
-                        ...(data.station ? createStationCaplet(String(data.station)) : data.stop ? [createStopCaplet(String(data.stop))] : []),
-                        data.service ?? data.name ?? ""
-                    );
-                    popup.setOffset(10).setLngLat(event.lngLat).addTo(map);
-                });
-                map.on("mouseleave", layers, () => {
-                    map.getCanvas().style.cursor = "";
-                    popup.remove();
-                });
+                    if (feature.layer.id === "buses") {
+                        const info = [
+                            typeMap[data.type] && `${typeMap[data.type]}${data.type === "BD" ? "" : " Deck"}`,
+                            occupancyMap[data.load] && `${occupancyMap[data.load]} Load`,
+                        ].filter(Boolean).join(" | ");
+                        identifier.textContent = `${busType.find(item => item.services.flat().includes(String(data.service)))?.type ?? "Bus"} ${data.service}`;
+                        detail.textContent = Number.isFinite(data.eta) ? `Arrives ${formatArrival(data.eta, Date.now())}` : "";
+                        text.replaceChildren(identifier, info ? `\n${info}` : "", ...(detail.textContent ? [detail] : []));
+                    } else {
+                        text.replaceChildren(...(data.station ? createStationCaplet(String(data.station)) : data.stop ? [createStopCaplet(String(data.stop))] : []), data.service ?? data.name ?? "");
+                    }
+                    popup.setLngLat(event.lngLat).setDOMContent(text).addTo(map);
+                };
+                map.on("mousemove", event => hover(pointer = event));
+                map.on("mouseout", event => { pointer = undefined; hover(event); });
+                timer = setInterval(() => { if (pointer && popup.isOpen()) hover(pointer); }, 1000);
                 map.on("click", layers, event => {
                     const data = event.features?.[0]?.properties;
                     if (!data) return;
@@ -143,6 +149,7 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
 
             return () => {
                 disposed = true;
+                clearInterval(timer);
                 setSource(undefined);
                 popup.remove();
             };
@@ -160,7 +167,7 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
                 features.push({
                     type: "Feature",
                     geometry: { type: "Point", coordinates: [lng, lat] },
-                    properties: { color: colors[bus.Load] ?? palette.text.disabled, service: String(service.ServiceNo) },
+                    properties: { color: colors[bus.Load] ?? palette.text.disabled, service: String(service.ServiceNo), type: bus.Type, load: bus.Load, eta: Date.parse(bus.EstimatedArrival)},
                 });
             }
         }
@@ -169,11 +176,9 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
 
     if (!stop.coordinates) {
         return (
-            <Paper role="region" aria-label="Map" sx={{ width: "100%", aspectRatio: "16 / 9", minHeight: 320 }}>
-                <Typography sx={{ p: 2 }}>Map Unavailable</Typography>
-            </Paper>
+            <Paper role="region" aria-label="Map" sx={{ width: "100%", aspectRatio: "16 / 9", minHeight: 320 }}><Typography sx={{ p: 2 }}>Map Unavailable</Typography></Paper>
         );
     }
 
-    return <MapView containerRef={container} sx={{ minHeight: 320 }} />;
+    return <MapView containerRef={container} />;
 }

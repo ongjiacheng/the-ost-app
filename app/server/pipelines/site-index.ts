@@ -10,10 +10,7 @@ import type { BusGeoJsonType, BusRouteType } from "../../types";
 export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) => void) {
     let loaded = 0;
     emit?.("Downloading (0/3)...");
-    const track = <T,>(promise: Promise<T>) => promise.then(result => {
-        emit?.(`Downloading (${++loaded}/3)...`);
-        return result;
-    });
+    const track = <T,>(promise: Promise<T>) => promise.then(result => { emit?.(`Downloading (${++loaded}/3)...`); return result; });
     const [[bus], [pc], [summary]] = await Promise.all([
         track(bucket.file("bus.geojson").download()),
         track(bucket.file("bikethrough.geojson").download()),
@@ -59,12 +56,6 @@ export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) =>
 
     let saved = 0;
     emit?.("Uploading (0/2)...");
-    const upload = <T,>(promise: Promise<T>) => promise.then(result => {
-        emit?.(`Uploading (${++saved}/2)...`);
-        return result;
-    });
-    await Promise.all([
-        upload(saveJson(bucket, "index.json", index, { contentType: "application/json" })),
-        upload(saveText(bucket, "sitemap.txt", sitemap, "text/plain")),
-    ]);
+    const upload = <T,>(promise: Promise<T>) => promise.then(result => { emit?.(`Uploading (${++saved}/2)...`); return result; });
+    await Promise.all([upload(saveJson(bucket, "index.json", index, { contentType: "application/json" })), upload(saveText(bucket, "sitemap.txt", sitemap, "text/plain"))]);
 }

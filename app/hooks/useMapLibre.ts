@@ -8,10 +8,7 @@ import { useColorMode } from "./useColorMode";
 
 maplibre.setWorkerUrl(workerUrl);
 
-export const DEFAULT_SINGAPORE_BOUNDS: [[number, number], [number, number]] = [
-    [103.600, 1.235],
-    [104.045, 1.475],
-];
+export const DEFAULT_SINGAPORE_BOUNDS: [[number, number], [number, number]] = [[103.600, 1.235], [104.045, 1.475]];
 
 export type UseMapLibreOptions = {
     bounds?: maplibre.LngLatBoundsLike;
@@ -23,26 +20,13 @@ export type UseMapLibreOptions = {
     onLoad?: (map: maplibre.Map, colorMode: "light" | "dark") => void | (() => void);
 };
 
-export function useMapLibre({
-    bounds,
-    center,
-    zoom,
-    fitBoundsOptions = { padding: 20 },
-    disabled = false,
-    dep,
-    onLoad,
-}: UseMapLibreOptions = {}) {
+export function useMapLibre({ bounds, center, zoom, fitBoundsOptions = { padding: 20 }, disabled = false, dep, onLoad}: UseMapLibreOptions = {}) {
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibre.Map | null>(null);
     const [map, setMap] = useState<maplibre.Map | null>(null);
     const colorMode = useColorMode();
     const load = useEffectEvent((instance: maplibre.Map, mode: "light" | "dark") => onLoad?.(instance, mode));
-    const options = useEffectEvent(() => ({
-        bounds: bounds ?? DEFAULT_SINGAPORE_BOUNDS,
-        center,
-        zoom,
-        fitBoundsOptions,
-    }));
+    const options = useEffectEvent(() => ({ bounds: bounds ?? DEFAULT_SINGAPORE_BOUNDS, center, zoom, fitBoundsOptions}));
 
     useEffect(() => {
         if (!colorMode || disabled || !container.current) return;

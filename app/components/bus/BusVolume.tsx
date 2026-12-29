@@ -60,23 +60,13 @@ export default function BusVolume({ route }: { route: BusStopType[] }) {
                                 <MenuItem value="202609">Sep 2026</MenuItem>
                             </Select>
                         </FormControl>
-                        <FormControlLabel
-                            control={<Switch checked={weekday} onChange={e => setWeekday(e.target.checked)} />}
-                            label={weekday ? "Weekday" : "Weekend"}
-                        />
-                        <FormControlLabel
-                            control={<Switch checked={day} onChange={e => setDay(e.target.checked)} />}
-                            label={day ? "By Day" : "By Hour"}
-                        />
+                        <FormControlLabel control={<Switch checked={weekday} onChange={e => setWeekday(e.target.checked)} />} label={weekday ? "Weekday" : "Weekend"} />
+                        <FormControlLabel control={<Switch checked={day} onChange={e => setDay(e.target.checked)} />} label={day ? "By Day" : "By Hour"} />
                     </Stack>
                     {!day && (
                         <Stack direction="row" spacing={2} sx={{ p: 2, flexShrink: 0 }}>
-                            <Typography id="hour-slider" sx={{ whiteSpace: "nowrap" }}>
-                                {`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}
-                            </Typography>
-                            <Slider aria-labelledby="hour-slider" value={hour} max={23}
-                                marks valueLabelDisplay="auto" onChange={(_, value) => setHour(value as number)}
-                            />
+                            <Typography id="hour-slider" sx={{ whiteSpace: "nowrap" }}>{`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}</Typography>
+                            <Slider aria-labelledby="hour-slider" value={hour} max={23} marks valueLabelDisplay="auto" onChange={(_, value) => setHour(value as number)} />
                         </Stack>
                     )}
                     <TableContainer component={Paper} tabIndex={0} role="region" aria-label="Origin-Destination Volumes" sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>

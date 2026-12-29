@@ -6,11 +6,7 @@ export const holidays = [
     "2027-05-01", "2027-05-17", "2027-05-20", "2027-08-09", "2027-10-28", "2027-12-25"
 ]
 
-export const occupancyMap: Record<string, string> = {
-    "SEA": "Low",
-    "SDA": "Medium",
-    "LSD": "High"
-};
+export const occupancyMap: Record<string, string> = { "SEA": "Low", "SDA": "Medium", "LSD": "High" };
 
 export const operatorMap: Record<string, ThemeColorsType & { name: string }> = {
     "SBST": { name: "SBS Transit", light: "#792585", dark: "#B669B2" },
@@ -19,11 +15,7 @@ export const operatorMap: Record<string, ThemeColorsType & { name: string }> = {
     "GAS": { name: "Go-Ahead", light: "#EBBB44", dark: "#F5EB80" }
 };
 
-export const typeMap: Record<string, string> = {
-    "SD": "Single",
-    "DD": "Double",
-    "BD": "Bendy"
-};
+export const typeMap: Record<string, string> = { "SD": "Single", "DD": "Double", "BD": "Bendy" };
 
 export const lines: Record<string, { prefixes: string[]; crowd: string[] }> = {
     EWL: { prefixes: ["EW", "CG"], crowd: ["EWL", "CGL"] },
@@ -60,9 +52,4 @@ export const lineMap: Record<string, ThemeColorsType> = {
     PW: { light: "#5F6C5D", dark: "#9CAA9A" }
 };
 
-export const crowdMap = {
-    l: { label: "Low", color: "#288447" },
-    m: { label: "Moderate", color: "#d78100" },
-    h: { label: "High", color: "#cf3535" },
-    NA: { label: "Unavailable", color: "#81878d" }
-};
+export const crowdMap = { l: { label: "Low", color: "#288447" }, m: { label: "Moderate", color: "#d78100" }, h: { label: "High", color: "#cf3535" }, NA: { label: "Unavailable", color: "#81878d" } };

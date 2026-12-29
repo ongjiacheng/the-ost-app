@@ -36,16 +36,11 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
     const ref = useRef<HTMLDivElement>(null);
     const { palette } = useTheme();
     const [selection, setWeekly] = useState<boolean>();
-    const available = services?.some(service =>
-        [service.NextBus, service.NextBus2, service.NextBus3].some(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival)))
-    );
+    const available = services?.some(service => [service.NextBus, service.NextBus2, service.NextBus3].some(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival))));
     const weekly = selection ?? (services !== undefined && !available);
     const [time, setTime] = useState(now);
 
-    useEffect(() => {
-        const timer = setInterval(() => setTime(Date.now()), 1000);
-        return () => clearInterval(timer);
-    }, []);
+    useEffect(() => { const timer = setInterval(() => setTime(Date.now()), 1000); return () => clearInterval(timer); }, []);
 
     useBusArrival(code, Math.floor((time - now) / 20_000), onRefresh);
 
@@ -76,10 +71,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                 <Toggle
                     ariaLabel="Bus schedules"
                     value={weekly}
-                    options={[
-                        { value: false, label: "Next" },
-                        { value: true, label: "First / Last" },
-                    ]}
+                    options={[{ value: false, label: "Next" }, { value: true, label: "First / Last" }]}
                     onChange={setWeekly}
                     sx={{ "&& .MuiToggleButton-root": { py: 0.25, px: 1 } }}
                 />
@@ -93,9 +85,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                 <TableCell>Service</TableCell>
                                 <TableCell />
                                 {columns.map(key => (
-                                    <TableCell key={key} sx={{ bgcolor: key === current ? "action.selected" : undefined }}>
-                                        {{ WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}
-                                    </TableCell>
+                                    <TableCell key={key} sx={{ bgcolor: key === current ? "action.selected" : undefined }}>{{ WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" }[key]}</TableCell>
                                 ))}
                             </TableRow>
                         </TableHead>
@@ -103,12 +93,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                             {schedules.map(([service, rows]) => rows.map((row, index) => (
                                 <TableRow key={`${service}-${index}`}>
                                     <TableCell component="th" scope="row">
-                                        <Link
-                                            component={RouterLink}
-                                            to={`/bus/${service}?stop=${code}&visit=${stop.schedules![service].indexOf(row) + 1}`}
-                                            variant="h6"
-                                            underline="hover"
-                                        >
+                                        <Link component={RouterLink} to={`/bus/${service}?stop=${code}&visit=${stop.schedules![service].indexOf(row) + 1}`} variant="h6" underline="hover">
                                             {service}
                                         </Link>
                                         {row.label && <Typography component="div" variant="caption">{row.label}</Typography>}
@@ -116,9 +101,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                     <TableCell><Box>First</Box><Box>Last</Box></TableCell>
                                     {columns.map(key => (
                                         <TableCell key={key} sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}>
-                                            {(["First", "Last"] as const).map(label => (
-                                                <Box key={label}>{formatBusTime(row[`${key}_${label}Bus`])}</Box>
-                                            ))}
+                                            {(["First", "Last"] as const).map(label => (<Box key={label}>{formatBusTime(row[`${key}_${label}Bus`])}</Box>))}
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -127,17 +110,11 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                     </Table>
                 ) : !services ? null : !available ? <Typography role="status" sx={{ py: 1 }}>Next Bus Unavailable</Typography> : (
                     <Table size="small" aria-label="Bus arrivals" sx={{ "& .MuiTableCell-root": { textAlign: "center", verticalAlign: "middle" } }}>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Service</TableCell>
-                                <TableCell colSpan={3}>Next</TableCell>
-                            </TableRow>
-                        </TableHead>
+                        <TableHead><TableRow><TableCell>Service</TableCell><TableCell colSpan={3}>Next</TableCell></TableRow></TableHead>
                         <TableBody>
                             {services.flatMap(service => {
                                 const rows = stop.schedules?.[service.ServiceNo] ?? [];
-                                const arrivals = [service.NextBus, service.NextBus2, service.NextBus3]
-                                    .filter(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival)))
+                                const arrivals = [service.NextBus, service.NextBus2, service.NextBus3] .filter(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival)))
                                     .map(bus => {
                                         const visits = [...rows.entries()].filter(([, row]) => row.origin === bus.OriginCode && row.destination === bus.DestinationCode);
                                         const match = rows.length === 1 ? [0, rows[0]] as const : visits.length === 1 ? visits[0]
@@ -182,9 +159,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                         return (
                                             <TableCell key={i} sx={{ p: 0.5 }}>
                                                 <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}>
-                                                    <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>
-                                                        {timer}
-                                                    </Typography>
+                                                    <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>{timer}</Typography>
                                                     {(bus.Type || load) && (
                                                         <Chip
                                                             label={typeMap[bus.Type] ?? (bus.Type || "Bus")}

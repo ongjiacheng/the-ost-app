@@ -2,15 +2,14 @@ import { useState } from "react";
 import { Link as RouterLink } from "react-router";
 
 import Box from "@mui/material/Box";
-import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
-import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import ConnectionTable from "../components/ConnectionTable";
+import Header from "../components/Header";
 import StationCaplet from "../components/StationCaplet";
 import StopCaplet from "../components/StopCaplet";
 import Toggle from "../components/Toggle";
@@ -25,20 +24,11 @@ import type { Route } from "./+types/stop_.$stop";
 
 export async function loader({ params }: Route.LoaderArgs) {
     if (!/^\d{5}$/.test(params.stop)) throw new Response("Bus stop not found", { status: 404 });
-    const { nearby, roads, stations, routes, services, ...stop } = (await fetchJson<StopIndexType>(`stop/${params.stop}.json`, {
-        error: "Failed to fetch bus stop",
-    }))!;
+    const { nearby, roads, stations, routes, services, ...stop } = (await fetchJson<StopIndexType>(`stop/${params.stop}.json`, { error: "Failed to fetch bus stop"}))!;
     if (stop.road) stop.road = expandRoadName(stop.road);
     const network: FeatureCollection = { type: "FeatureCollection", features: [] };
-    const maps = new Map(await Promise.all(services.map(async service => [
-        service,
-        await fetchJson<FeatureCollection<LineString>>(`map/${service}.geojson`, { optional: true }),
-    ] as const)));
-    network.features.push({
-        type: "Feature",
-        geometry: { type: "Point", coordinates: stop.coordinates },
-        properties: { stop: stop.code, name: stop.name },
-    });
+    const maps = new Map(await Promise.all(services.map(async service => [service, await fetchJson<FeatureCollection<LineString>>(`map/${service}.geojson`, { optional: true })] as const)));
+    network.features.push({ type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name }});
     const byCode = new Map<string, { name: string; coordinates: Position }>();
     for (const { name, points } of [...nearby, ...stations]) {
         for (const { code, coordinates } of points ?? []) {
@@ -50,19 +40,12 @@ export async function loader({ params }: Route.LoaderArgs) {
         network.features.push({
             type: "Feature",
             geometry: { type: "Point", coordinates },
-            properties: {
-                station: code,
-                name,
-                lineCode: code.slice(0, 2),
-                offset: [0, (shared.findIndex(([id]) => id === code) - (shared.length - 1) / 2) * 24],
-            },
+            properties: { station: code, name, lineCode: code.slice(0, 2), offset: [0, (shared.findIndex(([id]) => id === code) - (shared.length - 1) / 2) * 24]},
         });
     }
     const [longitude, latitude] = stop.coordinates;
     for (const { service, direction, distance: mileage, origin, endpoint } of routes) {
-        const segments = (maps.get(service)?.features ?? [])
-            .filter(feature => Number(feature.properties?.direction) === direction)
-            .map(feature => feature.geometry.coordinates)
+        const segments = (maps.get(service)?.features ?? []) .filter(feature => Number(feature.properties?.direction) === direction) .map(feature => feature.geometry.coordinates)
             .filter(points => points.length > 1);
         const target = mileage / 111.32;
         let distance = 0, best = Infinity, split = 0, point: number[] = [];
@@ -91,11 +74,7 @@ export async function loader({ params }: Route.LoaderArgs) {
             start++;
         }
         for (const [index, coordinates] of segments.entries()) {
-            network.features.push({
-                type: "Feature",
-                geometry: { type: "LineString", coordinates },
-                properties: { service, name: `Bus ${service}`, beforeStop: index < start },
-            });
+            network.features.push({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: { service, name: `Bus ${service}`, beforeStop: index < start }});
         }
     }
     const grouped = new Map<string[], string[][]>();
@@ -131,39 +110,31 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
 
     return (
         <Container sx={{ pb: 2 }}>
-            <Breadcrumbs aria-label="Breadcrumb">
-                <Link component={RouterLink} to="/" underline="hover">Home</Link>
-                <Link component={RouterLink} to="/bus" underline="hover">Bus</Link>
-                <Typography color="text.primary" aria-current="page">{stop.code}</Typography>
-            </Breadcrumbs>
-            <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
-                <Typography component="h1" variant="h3">{stop.name}</Typography>
-                <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
-                    <StopCaplet code={stop.code} large />
-                    {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
-                    {nearby.flatMap(row => row.exits.map(exit => (
-                        <Chip
-                            key={row.code + exit}
-                            clickable
-                            component={RouterLink}
-                            to={`/station/${slugifyStation(row.name)}`}
-                            label={
-                                <>
-                                    <StationCaplet code={row.code} />
-                                    {row.name} Exit {exit}
-                                </>
-                            }
-                            sx={{
-                                borderRadius: 1,
-                                fontSize: "1rem",
-                                height: "auto",
-                                minHeight: 32,
-                                "& > .MuiChip-label": { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" },
-                            }}
-                        />
-                    )))}
-                </Stack>
-            </Box>
+            <Header breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus", to: "/bus" }, { label: stop.code }]} title={stop.name} variant="h3">
+                <StopCaplet code={stop.code} large />
+                {stop.road && <Chip label={stop.road} sx={{ borderRadius: 1, fontSize: "1rem" }} />}
+                {nearby.flatMap(row => row.exits.map(exit => (
+                    <Chip
+                        key={row.code + exit}
+                        clickable
+                        component={RouterLink}
+                        to={`/station/${slugifyStation(row.name)}`}
+                        label={
+                            <>
+                                <StationCaplet code={row.code} />
+                                {row.name} Exit {exit}
+                            </>
+                        }
+                        sx={{
+                            borderRadius: 1,
+                            fontSize: "1rem",
+                            height: "auto",
+                            minHeight: 32,
+                            "& > .MuiChip-label": { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" },
+                        }}
+                    />
+                )))}
+            </Header>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 <Stack sx={{ flex: { md: 1 }, minWidth: 0, gap: 1 }}>
                     <StopMap stop={stop} network={network} services={services} />
@@ -175,10 +146,7 @@ export default function Stop({ loaderData: { stop, network, now, nearby, roads, 
                         <Toggle
                             ariaLabel="Bus connection indexes"
                             value={show}
-                            options={[
-                                { value: false, label: "Stations" },
-                                { value: true, label: "Roads" },
-                            ]}
+                            options={[{ value: false, label: "Stations" }, { value: true, label: "Roads" }]}
                             onChange={setShow}
                             sx={{ "&& .MuiToggleButton-root": { py: 0.25, px: 1 } }}
                         />
