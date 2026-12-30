@@ -20,9 +20,21 @@ export default function VolumeOverlay({
     lockFlow?: boolean;
 }) {
     const { scale, percent, selectedNode: node, flow, mode } = volume;
-    const ticks = percent
-        ? ["0%", "33%", "67%", "100%"]
-        : ["0", (2 * scale).toLocaleString(), (10 * scale).toLocaleString(), `${(50 * scale).toLocaleString()}+`];
+    const tick = { fontSize: "0.68rem", lineHeight: 1.1 };
+    const row = (labels: string[]) => (
+        <Stack direction="row" sx={{ justifyContent: "space-between" }}>
+            {labels.map(label => <Typography key={label} variant="caption" sx={tick}>{label}</Typography>)}
+        </Stack>
+    );
+    const tag = (text: string, dot?: boolean) => (
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+            <Box sx={{
+                bgcolor: "text.secondary",
+                ...(dot ? { width: 8, height: 8, borderRadius: "50%", mx: "2px" } : { width: 12, height: 3, borderRadius: 1 }),
+            }} />
+            <Typography variant="caption" sx={tick}>{text}</Typography>
+        </Stack>
+    );
     return (
         <>
             {node && (
@@ -47,25 +59,20 @@ export default function VolumeOverlay({
                     </IconButton>
                 </Paper>
             )}
-            <Paper
-                elevation={2}
-                sx={{
-                    position: "absolute", bottom: 28, left: 8, zIndex: 2, px: 1, py: 0.5, opacity: 0.92,
-                    pointerEvents: "none",
-                }}
-            >
-                <Stack spacing={0.25} sx={{ width: 168 }}>
+            <Paper elevation={2} sx={{ position: "absolute", bottom: 28, left: 8, zIndex: 2, px: 1, py: 0.5, opacity: 0.92, pointerEvents: "none" }}>
+                <Box sx={{
+                    display: "grid", gridTemplateColumns: percent ? "auto 168px" : "168px",
+                    columnGap: 1, rowGap: 0.25, alignItems: "center",
+                }}>
+                    {percent && <>{tag("Load")}{row(["0%", "33%", "67%", "100%"])}</>}
                     <Box sx={theme => ({
-                        height: 8, borderRadius: 1,
+                        gridColumn: percent ? 2 : 1, height: 8, borderRadius: 1,
                         background: `linear-gradient(to right, ${theme.palette.info.main} 0%, ${theme.palette.success.main} 33%, `
                             + `${theme.palette.warning.main} 67%, ${theme.palette.error.main} 100%)`,
                     })} />
-                    <Stack direction="row" sx={{ justifyContent: "space-between" }}>
-                        {ticks.map(label => (
-                            <Typography key={label} variant="caption" sx={{ fontSize: "0.68rem", lineHeight: 1.1 }}>{label}</Typography>
-                        ))}
-                    </Stack>
-                </Stack>
+                    {percent && tag(mode === "bus" ? "Stops" : "Stations", true)}
+                    {row(["0", (2 * scale).toLocaleString(), (10 * scale).toLocaleString(), `${(50 * scale).toLocaleString()}+`])}
+                </Box>
             </Paper>
         </>
     );

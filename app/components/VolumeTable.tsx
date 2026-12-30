@@ -59,7 +59,10 @@ export default function VolumeTable({
         <Container sx={{ maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             {loading ? "Loading" : !periods.length ? "No passenger volume data available." : (
                 <>
-                    <Stack direction="row" spacing={2} sx={{ justifyContent: "center", flexWrap: "wrap", rowGap: 1, flexShrink: 0 }}>
+                    <Stack
+                        direction="row" spacing={2}
+                        sx={{ justifyContent: "center", flexWrap: "wrap", rowGap: 1, mb: day ? 1 : 0, flexShrink: 0 }}
+                    >
                         <FormControl size="small">
                             <InputLabel>Period</InputLabel>
                             <Select value={period} label="Period" onChange={e => setPeriod(e.target.value)}>
@@ -85,7 +88,7 @@ export default function VolumeTable({
                         )}
                     </Stack>
                     {!day && (
-                        <Stack direction="row" spacing={2} sx={{ p: 2, flexShrink: 0 }}>
+                        <Stack direction="row" spacing={2} sx={{ px: 2, pt: 0.5, pb: 0, alignItems: "center", flexShrink: 0 }}>
                             <Typography id="hour-slider" sx={{ whiteSpace: "nowrap" }}>
                                 {`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}
                             </Typography>

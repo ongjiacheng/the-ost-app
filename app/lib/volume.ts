@@ -206,13 +206,14 @@ export function buildBusVolumes(
             if (total) for (let i = 0; i < selected; i++) nodes[i].share = nodes[i].value / total;
         }
     }
-    const cap = !focused && capacity ? getVolumeCount(capacity[day], { day: filter.day, hour: filter.hour }) : 0;
+    const percent = Boolean(!focused && capacity);
+    const cap = percent ? getVolumeCount(capacity![day], { day: filter.day, hour: filter.hour }) : 0;
     const segments: VolumeSegmentType[] = route.slice(0, -1).map((stop, i) => ({
         from: stop.BusStopCode, to: route[i + 1].BusStopCode, fromName: stop.BusStopName, toName: route[i + 1].BusStopName,
         coordinates: paths[i] ?? [[stop.Longitude, stop.Latitude], [route[i + 1].Longitude, route[i + 1].Latitude]],
-        forward: loads[i], backward: 0, value: loads[i], ...(cap > 0 ? { pct: toPercent(loads[i], cap) } : {}),
+        forward: loads[i], backward: 0, value: loads[i], ...(percent ? { pct: toPercent(loads[i], cap) } : {}),
     }));
-    return finalizeVolumes("bus", filter, cap > 0, focused ? selected : null, focused ? nodes[selected] : undefined, flow, nodes, segments);
+    return finalizeVolumes("bus", filter, percent, focused ? selected : null, focused ? nodes[selected] : undefined, flow, nodes, segments);
 }
 
 export function buildTrainVolumes(
