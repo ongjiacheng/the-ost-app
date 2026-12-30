@@ -40,8 +40,8 @@ const segs = new Map<string, Record<string, [number[], number[]]>>();
 const buses = new Map<string, Promise<BusRouteType | null>>();
 
 function logit(items: { time: number; freq: number }[]) {
-    const best = Math.min(...items.map(c => c.time));
-    const weights = items.map(c => c.freq * Math.exp(-BETA * (c.time - best)));
+    const best = Math.min(...items.map(c => (c.freq > 0 ? c.time : Infinity)));
+    const weights = items.map(c => (c.freq > 0 ? Math.exp(-BETA * (c.time - best)) : 0));
     const total = weights.reduce((a, b) => a + b, 0);
     return total > 0 ? weights.map(w => w / total) : items.map(() => 0);
 }
