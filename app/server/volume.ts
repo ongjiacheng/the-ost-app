@@ -39,24 +39,6 @@ const paths = new Map<string, Path[]>();
 const segs = new Map<string, Record<string, [number[], number[]]>>();
 const buses = new Map<string, Promise<BusRouteType | null>>();
 
-function median(list: number[]) {
-    if (!list.length) return 0;
-    const sorted = [...list].sort((a, b) => a - b), mid = sorted.length >> 1;
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-function loadBus(code: string) {
-    const hit = buses.get(code);
-    if (hit) { buses.delete(code); buses.set(code, hit); return hit; }
-    const req = fetchJson<BusRouteType>(`bus/${code}.json`, { optional: true }).then(
-        data => { if (!data) buses.delete(code); return data; },
-        error => { buses.delete(code); throw error; }
-    );
-    if (buses.size >= 400) buses.delete(buses.keys().next().value!);
-    buses.set(code, req);
-    return req;
-}
-
 function logit(items: { time: number; freq: number }[]) {
     const best = Math.min(...items.map(c => c.time));
     const weights = items.map(c => c.freq * Math.exp(-BETA * (c.time - best)));
@@ -64,8 +46,48 @@ function logit(items: { time: number; freq: number }[]) {
     return total > 0 ? weights.map(w => w / total) : items.map(() => 0);
 }
 
-function lineMetrics(line: string, schedule: TrainScheduleType) {
-    const cap = TRAINCAP[line] ?? 1000, now = Date.now() / 1000;
+function dijkstra(adj: Edge[][], start: number) {
+    const n = adj.length, dist = new Float32Array(n).fill(Infinity), prev = new Int16Array(n).fill(-1), ride = new Uint8Array(n);
+    const heap: [number, number][] = [[0, start]];
+    dist[start] = 0;
+    while (heap.length) {
+        const top = heap[0], last = heap.pop()!;
+        if (heap.length) {
+            heap[0] = last;
+            let i = 0;
+            while (true) {
+                const l = i * 2 + 1, k = l + 1;
+                let best = i;
+                if (l < heap.length && heap[l][0] < heap[best][0]) best = l;
+                if (k < heap.length && heap[k][0] < heap[best][0]) best = k;
+                if (best === i) break;
+                [heap[i], heap[best]] = [heap[best], heap[i]];
+                i = best;
+            }
+        }
+        const [du, u] = top;
+        if (du > dist[u]) continue;
+        for (const edge of adj[u]) {
+            const next = du + edge.cost;
+            if (next >= dist[edge.to]) continue;
+            dist[edge.to] = next;
+            prev[edge.to] = u;
+            ride[edge.to] = edge.ride ? 1 : 0;
+            heap.push([next, edge.to]);
+            let i = heap.length - 1;
+            while (i > 0) {
+                const par = (i - 1) >> 1;
+                if (heap[par][0] <= heap[i][0]) break;
+                [heap[par], heap[i]] = [heap[i], heap[par]];
+                i = par;
+            }
+        }
+    }
+    return { dist, prev, ride };
+}
+
+function getTrainFreqs(schedule: TrainScheduleType) {
+    const now = Date.now() / 1000;
     const end = Object.values(schedule.calendar).map(c => c.end).filter(Boolean).sort().at(-1);
     const anchor = end ? Date.UTC(+end.slice(0, 4), +end.slice(4, 6) - 1, +end.slice(6, 8)) / 1000 - 28800 : now;
     const pick = (match: (dow: number) => boolean) => {
@@ -96,14 +118,10 @@ function lineMetrics(line: string, schedule: TrainScheduleType) {
             }
         }
     }
-    const caps: Record<string, [number[], number[]]> = {};
-    for (const [edge, pair] of Object.entries(freqs)) {
-        caps[edge] = [trimVolumeHours(pair[0].map(v => v * cap)), trimVolumeHours(pair[1].map(v => v * cap))];
-    }
-    return { freqs, caps };
+    return freqs;
 }
 
-function loadGraph(): Promise<Graph> {
+function loadTrainGraph(): Promise<Graph> {
     if (rail) return rail;
     rail = (async () => {
         const times = new Map<string, number[]>(), freqs: Record<string, [number[], number[]]> = {};
@@ -114,9 +132,11 @@ function loadGraph(): Promise<Graph> {
         await Promise.all(Object.keys(trainLines).map(async line => {
             const schedule = await fetchJson<TrainScheduleType>(`train/${line}.json`, { optional: true });
             if (!schedule) return;
-            const metrics = lineMetrics(line, schedule);
-            Object.assign(freqs, metrics.freqs);
-            caps[line] = metrics.caps;
+            const list = getTrainFreqs(schedule), cap = TRAINCAP[line] ?? 1000;
+            Object.assign(freqs, list);
+            caps[line] = Object.fromEntries(Object.entries(list).map(([edge, pair]) => [
+                edge, [trimVolumeHours(pair[0].map(v => v * cap)), trimVolumeHours(pair[1].map(v => v * cap))],
+            ]));
             for (const [, stops] of schedule.patterns) {
                 for (let i = 1; i < stops.length; i++) {
                     const dt = stops[i][1] - stops[i - 1][1];
@@ -127,9 +147,9 @@ function loadGraph(): Promise<Graph> {
             }
         }));
         for (const [key, list] of times) {
-            const [a, b] = key.split("-");
+            const [a, b] = key.split("-"), sorted = [...list].sort((x, y) => x - y), mid = sorted.length >> 1;
             id(a); id(b);
-            raw.push({ from: a, to: b, cost: median(list), ride: true });
+            raw.push({ from: a, to: b, cost: sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2, ride: true });
         }
         const names = new Map<string, Set<string>>();
         for (const group of stations) {
@@ -160,50 +180,15 @@ function loadGraph(): Promise<Graph> {
         }
         const dist: Float32Array[] = [], prev: Int16Array[] = [], ride: Uint8Array[] = [];
         for (let s = 0; s < n; s++) {
-            const d = new Float32Array(n).fill(Infinity), p = new Int16Array(n).fill(-1), r = new Uint8Array(n);
-            const heap: [number, number][] = [[0, s]];
-            d[s] = 0;
-            while (heap.length) {
-                const top = heap[0], last = heap.pop()!;
-                if (heap.length) {
-                    heap[0] = last;
-                    let i = 0;
-                    while (true) {
-                        const l = i * 2 + 1, k = l + 1;
-                        let best = i;
-                        if (l < heap.length && heap[l][0] < heap[best][0]) best = l;
-                        if (k < heap.length && heap[k][0] < heap[best][0]) best = k;
-                        if (best === i) break;
-                        [heap[i], heap[best]] = [heap[best], heap[i]];
-                        i = best;
-                    }
-                }
-                const [du, u] = top;
-                if (du > d[u]) continue;
-                for (const edge of adj[u]) {
-                    const next = du + edge.cost;
-                    if (next >= d[edge.to]) continue;
-                    d[edge.to] = next;
-                    p[edge.to] = u;
-                    r[edge.to] = edge.ride ? 1 : 0;
-                    heap.push([next, edge.to]);
-                    let i = heap.length - 1;
-                    while (i > 0) {
-                        const par = (i - 1) >> 1;
-                        if (heap[par][0] <= heap[i][0]) break;
-                        [heap[par], heap[i]] = [heap[i], heap[par]];
-                        i = par;
-                    }
-                }
-            }
-            dist.push(d); prev.push(p); ride.push(r);
+            const res = dijkstra(adj, s);
+            dist.push(res.dist); prev.push(res.prev); ride.push(res.ride);
         }
         return { nodes, ids, edges, dist, prev, ride, group, freqs, caps };
     })().catch(error => { rail = null; throw error; });
     return rail;
 }
 
-function buildPath(graph: Graph, s: number, t: number) {
+function buildTrainPath(graph: Graph, s: number, t: number) {
     const nodes: number[] = [t], rides: boolean[] = [];
     let cur = t;
     while (cur !== s) {
@@ -225,7 +210,7 @@ function buildPath(graph: Graph, s: number, t: number) {
     return { nodes, edges, legs, startRide: Boolean(rides[0]), endRide: Boolean(rides.at(-1)) };
 }
 
-function getRoutes(graph: Graph, origin: string, dest: string): Path[] {
+function getTrainRoutes(graph: Graph, origin: string, dest: string): Path[] {
     const key = `${origin}|${dest}`;
     const hit = paths.get(key);
     if (hit) return hit;
@@ -239,7 +224,7 @@ function getRoutes(graph: Graph, origin: string, dest: string): Path[] {
             if (graph.dist[s][t] < best) { best = graph.dist[s][t]; bs = s; bt = t; }
         }
     }
-    const first = Number.isFinite(best) ? buildPath(graph, bs, bt) : null;
+    const first = Number.isFinite(best) ? buildTrainPath(graph, bs, bt) : null;
     if (!first || !first.edges.length) { paths.set(key, []); return []; }
     const n = graph.nodes.length, used = new Set<number>();
     for (let i = 1; i < first.nodes.length; i++) used.add(first.nodes[i - 1] * n + first.nodes[i]);
@@ -261,7 +246,7 @@ function getRoutes(graph: Graph, origin: string, dest: string): Path[] {
         for (const t of ends) {
             const cost = graph.dist[s][t];
             if ((s === bs && t === bt) || cost > limit) continue;
-            const alt = buildPath(graph, s, t);
+            const alt = buildTrainPath(graph, s, t);
             if (alt) keep(cost, alt.edges, alt.legs);
         }
     }
@@ -273,7 +258,7 @@ function getRoutes(graph: Graph, origin: string, dest: string): Path[] {
             for (const t of ends) {
                 const cost = du + edge.cost + graph.dist[edge.to][t];
                 if (cost > limit) continue;
-                const a = buildPath(graph, s, edge.from), b = buildPath(graph, edge.to, t);
+                const a = buildTrainPath(graph, s, edge.from), b = buildTrainPath(graph, edge.to, t);
                 if (!a || !b) continue;
                 const seen = new Set(a.nodes);
                 if (b.nodes.some(node => seen.has(node))) continue;
@@ -292,8 +277,8 @@ function getRoutes(graph: Graph, origin: string, dest: string): Path[] {
     return found;
 }
 
-export async function computeTrainSegments(period: string, line: string, all: VolumeMapType) {
-    const graph = await loadGraph();
+export async function estimateTrainVolume(period: string, line: string, all: VolumeMapType) {
+    const graph = await loadTrainGraph();
     const key = `${period}|${line}`, whole = line === "ALL";
     let segments = segs.get(key);
     if (!segments) {
@@ -301,7 +286,7 @@ export async function computeTrainSegments(period: string, line: string, all: Vo
         const raw: Record<string, [number[], number[]]> = {};
         for (const [origin, dests] of Object.entries(all)) {
             for (const [dest, pair] of Object.entries(dests)) {
-                const routes = getRoutes(graph, origin, dest);
+                const routes = getTrainRoutes(graph, origin, dest);
                 if (!routes.length) continue;
                 const filtered = routes.map(r => prefixes ? r.edges.filter(e => {
                     const [a, b] = e.split("-");
@@ -343,31 +328,34 @@ export async function computeTrainSegments(period: string, line: string, all: Vo
     return { segments, capacity };
 }
 
-function parseClock(clock?: string) {
-    const value = clock?.replace(":", "") ?? "";
-    if (!/^\d{4}$/.test(value)) return null;
-    const h = Number(value.slice(0, 2)), m = Number(value.slice(2));
-    return ((h + 24 - ROLLOVER) % 24) * 60 + m;
+function loadBusRoute(code: string) {
+    const hit = buses.get(code);
+    if (hit) { buses.delete(code); buses.set(code, hit); return hit; }
+    const req = fetchJson<BusRouteType>(`bus/${code}.json`, { optional: true }).then(
+        data => { if (!data) buses.delete(code); return data; },
+        error => { buses.delete(code); throw error; }
+    );
+    if (buses.size >= 400) buses.delete(buses.keys().next().value!);
+    buses.set(code, req);
+    return req;
 }
 
-function activeMinutes(stop: BusStopType, hour: number, weekday: boolean): { span: number; both: boolean } | null {
+function getBusFreq(service: BusServiceType, stop: BusStopType, hour: number, weekday: boolean) {
     const slot = ((hour + 24 - ROLLOVER) % 24) * 60;
+    const clock = (raw?: string) => {
+        const value = raw?.replace(":", "") ?? "";
+        return /^\d{4}$/.test(value) ? ((Number(value.slice(0, 2)) + 24 - ROLLOVER) % 24) * 60 + Number(value.slice(2)) : null;
+    };
     const pairs = weekday
         ? [[stop.WD_FirstBus, stop.WD_LastBus]]
         : [[stop.SAT_FirstBus, stop.SAT_LastBus], [stop.SUN_FirstBus, stop.SUN_LastBus]];
     const hits = pairs.flatMap(([first, last]) => {
-        const a = parseClock(first), b = parseClock(last);
+        const a = clock(first), b = clock(last);
         if (a === null || b === null || slot + 59 < a || slot > b) return [];
-        const both = a >= slot && b < slot + 60;
-        return [{ span: Math.min(b, slot + 60) - Math.max(a, slot), both }];
+        return [{ span: Math.min(b, slot + 60) - Math.max(a, slot), both: a >= slot && b < slot + 60 }];
     });
-    if (!hits.length) return null;
-    return { span: hits.reduce((s, x) => s + x.span, 0) / pairs.length, both: hits.every(x => x.both) };
-}
-
-function bandFreq(service: BusServiceType, stop: BusStopType, hour: number, weekday: boolean) {
-    const win = activeMinutes(stop, hour, weekday);
-    if (!win) return 0;
+    if (!hits.length) return 0;
+    const span = hits.reduce((s, x) => s + x.span, 0) / pairs.length;
     const headway = (field: "AM_Peak_Freq" | "AM_Offpeak_Freq" | "PM_Peak_Freq" | "PM_Offpeak_Freq") => {
         const nums = (service[field]?.match(/\d+/g) ?? []).map(Number).filter(n => n > 0);
         return nums.length ? (Math.min(...nums) + Math.max(...nums)) / 2 : FALLBACK;
@@ -378,13 +366,13 @@ function bandFreq(service: BusServiceType, stop: BusStopType, hour: number, week
                 : hour === 8 ? 0.5 * 60 / headway("AM_Peak_Freq") + 0.5 * 60 / headway("AM_Offpeak_Freq")
                     : hour >= 9 && hour <= 16 ? 60 / headway("AM_Offpeak_Freq")
                         : hour === 17 || hour === 18 ? 60 / headway("PM_Peak_Freq") : 60 / headway("PM_Offpeak_Freq");
-    if (win.span >= 60) return rate;
-    const trips = win.span * rate / 60;
-    return win.both ? trips + 1 : Math.min(rate, Math.max(1, trips));
+    if (span >= 60) return rate;
+    const trips = span * rate / 60;
+    return hits.every(x => x.both) ? trips + 1 : Math.min(rate, Math.max(1, trips));
 }
 
-export async function weightBusVolume(code: string, direction: number, raw: VolumeMapType) {
-    const target = await loadBus(code);
+export async function estimateBusVolume(code: string, direction: number, raw: VolumeMapType) {
+    const target = await loadBusRoute(code);
     const svc = target?.services.find(s => s.Direction === direction);
     if (!target || !svc) return { weighted: raw, capacity: undefined };
     const route = target.stops.filter(s => s.Direction === direction).sort((a, b) => a.StopSequence - b.StopSequence);
@@ -393,7 +381,7 @@ export async function weightBusVolume(code: string, direction: number, raw: Volu
     for (const stop of route) {
         for (let i = 0; i < stop.AltSvcNo.length; i++) alts.add(`${stop.AltSvcNo[i]}${stop.AltSvcSuffix[i]}`);
     }
-    const loaded = (await Promise.all([...alts].map(async id => [id, await loadBus(id)] as const)))
+    const loaded = (await Promise.all([...alts].map(async id => [id, await loadBusRoute(id)] as const)))
         .filter((entry): entry is [string, BusRouteType] => Boolean(entry[1]));
 
     type Candidate = { id: string; service: BusServiceType; stops: Map<string, BusStopType[]> };
@@ -437,7 +425,7 @@ export async function weightBusVolume(code: string, direction: number, raw: Volu
                     if (!count) continue;
                     const active = matches
                         .map(m => {
-                            const freq = bandFreq(m.service, m.stop, h, d === 0);
+                            const freq = getBusFreq(m.service, m.stop, h, d === 0);
                             return { id: m.id, freq, time: m.time + (freq > 0 ? WAIT / freq : 0) };
                         })
                         .filter(m => m.freq > 0);
@@ -452,7 +440,7 @@ export async function weightBusVolume(code: string, direction: number, raw: Volu
     const cap: [number[], number[]] = [Array(24).fill(0), Array(24).fill(0)];
     for (const d of [0, 1] as const) {
         for (let h = 0; h < 24; h++) {
-            const freq = Math.max(0, ...route.map(s => bandFreq(svc, s, h, d === 0)));
+            const freq = Math.max(0, ...route.map(s => getBusFreq(svc, s, h, d === 0)));
             if (freq > 0) cap[d][h] = freq * BUSCAP;
         }
     }

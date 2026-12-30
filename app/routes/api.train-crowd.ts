@@ -16,7 +16,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         const cached = live.get(line);
         if (cached && cached.until > now) return cached.readings;
         const delay = Math.max(0, next - now);
-        next = now + delay + 250;
+        next = now + delay + 500;
         const pending = new Promise(resolve => setTimeout(resolve, delay))
             .then(() => fetchDatamall(
                 `https://datamall2.mytransport.sg/ltaodataservice/PCDRealTime?TrainLine=${line}`, { signal: AbortSignal.timeout(6000) }

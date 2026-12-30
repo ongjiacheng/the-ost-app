@@ -108,7 +108,16 @@ function useUpdate() {
                 buffer = parts.pop() ?? "";
                 for (const part of parts) {
                     if (!part.startsWith("data: ")) continue;
-                    const event: { status?: string; done?: boolean; error?: string } = JSON.parse(part.slice(6));
+                    const event: { status?: string; done?: boolean; error?: string; download?: string } = JSON.parse(part.slice(6));
+                    if (event.download) {
+                        const anchor = document.createElement("a");
+                        anchor.href = event.download;
+                        anchor.download = "";
+                        anchor.rel = "noopener noreferrer";
+                        document.body.append(anchor);
+                        anchor.click();
+                        anchor.remove();
+                    }
                     if (event.error) { setFailed(true); setStatus(event.error); }
                     else if (event.status) setStatus(event.status);
                     if (event.done) revalidator.revalidate();

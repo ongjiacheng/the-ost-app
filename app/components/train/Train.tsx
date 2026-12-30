@@ -128,7 +128,7 @@ export default function Train({ mode, mapData }: TrainProps) {
             <Box sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
                 <Toggle
                     ariaLabel="Train view" value={journey}
-                    options={[{ value: false, label: "Stations" }, { value: true, label: "Passenger Volumes" }]}
+                    options={[{ value: false, label: "Stations" }, { value: true, label: "Passenger Volume" }]}
                     onChange={value => { setJourney(value); if (!value) volume.setSelected(null); }}
                 />
             </Box>

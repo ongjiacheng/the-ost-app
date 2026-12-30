@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import { useTheme } from "@mui/material/styles";
 import * as maplibre from "maplibre-gl";
 
@@ -26,6 +26,11 @@ export type BusMapProps = {
 
 export default function BusMap({ service, network: collection, route, timecodes, statuses, onPlay, volume, onSelect, onFlow }: BusMapProps) {
     const { palette } = useTheme();
+    const pinned = useRef<{ layer: string; key: string | number } | null>(null);
+    const sync = useRef<((vol: VolumeMapDataType) => void) | null>(null);
+    const latest = useEffectEvent(() => volume);
+    const select = useEffectEvent((id: number | null) => onSelect?.(id));
+    const play = useEffectEvent((dir: number, start: number) => onPlay(dir, start));
     const bounds = useMemo(() => {
         const b = new maplibre.LngLatBounds();
         route.forEach(stop => b.extend([stop.Longitude, stop.Latitude]));
@@ -180,6 +185,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
         map.setPaintProperty(
             "vol-nodes", "circle-opacity", dim ? ["case", ["any", ["get", "selected"], [">", ["get", "value"], 0]], 0.95, 0.35] : 0.95
         );
+        sync.current?.(volume);
     }, [map, ref, mode, volume, palette]);
 
     const active = Boolean(volume);
@@ -190,31 +196,70 @@ export default function BusMap({ service, network: collection, route, timecodes,
     }, [map, ref, bounds, active]);
 
     useEffect(() => {
-        if (!volume || volume.selected === null || !onSelect) return;
-        const key = (e: KeyboardEvent) => { if (e.key === "Escape") onSelect(null); };
-        window.addEventListener("keydown", key);
-        return () => window.removeEventListener("keydown", key);
-    }, [volume, onSelect]);
-
-    useEffect(() => {
         if (!map || ref.current !== map) return;
         const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+        const pin = new maplibre.Popup({ closeButton: true, closeOnClick: false, offset: 8 });
         const content = document.createElement("div"), detail = document.createElement("em");
         detail.style.display = "block";
         content.style.cssText = popupStyle;
         let pointer: maplibre.MapMouseEvent | undefined, hovered: string | number | undefined;
-        const active = Boolean(volume);
         const source = active ? "vol-nodes" : "stops";
+        const fill = (layer: string, props: Record<string, unknown>, vol: VolumeMapDataType) => {
+            if (layer === "vol-nodes") {
+                const code = String(props.code), name = String(props.name);
+                if (vol.selectedNode && !props.selected) {
+                    const first = vol.flow === "from" ? vol.selectedNode.code : code;
+                    const second = vol.flow === "from" ? code : vol.selectedNode.code;
+                    const pct = Number(props.share) >= 0 ? ` (${Math.round(Number(props.share) * 100)}%)` : "";
+                    detail.textContent = `${Number(props.value).toLocaleString()} commuters${pct}`;
+                    content.replaceChildren(...createCaplet("stop", first), "→ ", ...createCaplet("stop", second), `\n${name}`, detail);
+                } else if (props.selected) {
+                    detail.textContent = `${vol.flow === "from" ? "Board" : "Alight"}: ${Number(props.value).toLocaleString()}`;
+                    content.replaceChildren(...createCaplet("stop", code), name, detail);
+                } else {
+                    const b = Number(props.boardings).toLocaleString(), a = Number(props.alightings).toLocaleString();
+                    detail.textContent = `Board: ${b} | Alight: ${a}`;
+                    content.replaceChildren(...createCaplet("stop", code), name, detail);
+                }
+            } else {
+                const pct = vol.percent && Number(props.pct) > 0 ? ` (${props.pct}%)` : "";
+                detail.textContent = `Load: ${Number(props.value).toLocaleString()}${pct}`;
+                content.replaceChildren(...createCaplet("stop", String(props.from)), "→ ", ...createCaplet("stop", String(props.to)), detail);
+            }
+        };
+        pin.on("close", () => { pinned.current = null; });
+        sync.current = (vol: VolumeMapDataType) => {
+            if (!pinned.current || !pin.isOpen()) return;
+            const { layer, key } = pinned.current;
+            if (layer === "vol-nodes") {
+                const item = vol.nodes.find(n => n.id === key);
+                if (item) fill(layer, { ...item, share: item.share ?? -1, selected: item.id === vol.selected }, vol);
+                else pin.remove();
+            } else {
+                const item = vol.segments.find(s => `${s.from}->${s.to}` === key);
+                if (item) fill(layer, { ...item, pct: item.pct ?? 0 }, vol);
+                else pin.remove();
+            }
+        };
         const click = (event: maplibre.MapMouseEvent) => {
             if (active) {
-                const hit = map.queryRenderedFeatures(event.point, { layers: ["vol-nodes"] })[0];
-                const id = hit?.properties?.id;
-                if (typeof id === "number") onSelect?.(id === volume?.selected ? null : id);
-                else if (volume?.selected !== null) onSelect?.(null);
+                const vol = latest();
+                const hit = map.queryRenderedFeatures(event.point, { layers: ["vol-nodes", "vol-segments"] })[0];
+                if (!hit) {
+                    if (pinned.current) pin.remove();
+                    else if (vol?.selected != null) select(null);
+                    return;
+                }
+                const props = hit.properties, layer = hit.layer.id;
+                if (layer === "vol-nodes" && typeof props.id === "number") select(props.id === vol?.selected ? null : props.id);
+                pinned.current = { layer, key: layer === "vol-nodes" ? props.id : `${props.from}->${props.to}` };
+                popup.remove();
+                if (vol) fill(layer, props, vol);
+                if (pin.isOpen()) pin.setLngLat(event.lngLat);
+                else pin.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
             } else {
-                const hit = map.queryRenderedFeatures(event.point, { layers: ["stops"] })[0];
-                const start = hit?.properties?.start;
-                if (typeof start === "number") onPlay(service.Direction, start);
+                const start = map.queryRenderedFeatures(event.point, { layers: ["stops"] })[0]?.properties?.start;
+                if (typeof start === "number") play(service.Direction, start);
             }
         };
         const hover = (event: maplibre.MapMouseEvent) => {
@@ -226,31 +271,12 @@ export default function BusMap({ service, network: collection, route, timecodes,
                 if (node !== undefined) map.setFeatureState({ source, id: node }, { hover: true });
                 hovered = node;
             }
-            map.getCanvas().style.cursor = node !== undefined ? "pointer" : "";
+            map.getCanvas().style.cursor = (active ? feature : node !== undefined) ? "pointer" : "";
+            if (pinned.current) return;
             if (!feature) { popup.remove(); return; }
-            const props = feature.properties;
-            if (active && volume) {
-                if (feature.layer.id === "vol-nodes") {
-                    if (volume.selectedNode && !props.selected) {
-                        const first = volume.flow === "from" ? volume.selectedNode.code : props.code;
-                        const second = volume.flow === "from" ? props.code : volume.selectedNode.code;
-                        const pct = props.share >= 0 ? ` (${Math.round(props.share * 100)}%)` : "";
-                        detail.textContent = `${Number(props.value).toLocaleString()} commuters${pct}`;
-                        content.replaceChildren(...createCaplet("stop", first), "→ ", ...createCaplet("stop", second), `\n${props.name}`, detail);
-                    } else if (props.selected) {
-                        detail.textContent = `${volume.flow === "from" ? "Board" : "Alight"}: ${Number(props.value).toLocaleString()}`;
-                        content.replaceChildren(...createCaplet("stop", props.code), props.name, detail);
-                    } else {
-                        const b = Number(props.boardings).toLocaleString(), a = Number(props.alightings).toLocaleString();
-                        detail.textContent = `Board: ${b} | Alight: ${a}`;
-                        content.replaceChildren(...createCaplet("stop", props.code), props.name, detail);
-                    }
-                } else {
-                    const pct = volume.percent && props.pct > 0 ? ` (${props.pct}%)` : "";
-                    detail.textContent = `Load: ${Number(props.value).toLocaleString()}${pct}`;
-                    content.replaceChildren(...createCaplet("stop", props.from), "→ ", ...createCaplet("stop", props.to), detail);
-                }
-            } else if (feature.layer.id === "buses") {
+            const props = feature.properties, vol = latest();
+            if (active && vol) fill(feature.layer.id, props, vol);
+            else if (feature.layer.id === "buses") {
                 const info = formatBusMeta(props.type, props.load);
                 detail.textContent = `Arrives ${formatBusArrival(props.eta, Date.now())}`;
                 content.replaceChildren(info ? `${info}\n` : "", "Next ", ...createCaplet("stop", props.code), props.name, detail);
@@ -259,17 +285,24 @@ export default function BusMap({ service, network: collection, route, timecodes,
         };
         const move = (event: maplibre.MapMouseEvent) => hover(pointer = event);
         const out = (event: maplibre.MapMouseEvent) => { pointer = undefined; hover(event); };
+        const key = (event: KeyboardEvent) => {
+            if (!active || event.key !== "Escape") return;
+            if (pinned.current) pin.remove();
+            else if (latest()?.selected != null) select(null);
+        };
         const timer = setInterval(() => { if (pointer && popup.isOpen()) hover(pointer); }, 1000);
+        window.addEventListener("keydown", key);
         map.on("click", click);
         map.on("mousemove", move);
         map.on("mouseout", out);
         return () => {
-            clearInterval(timer); popup.remove();
+            clearInterval(timer); pinned.current = null; sync.current = null; popup.remove(); pin.remove();
+            window.removeEventListener("keydown", key);
             map.off("click", click); map.off("mousemove", move); map.off("mouseout", out);
             if (hovered !== undefined && map.getSource(source)) map.setFeatureState({ source, id: hovered }, { hover: false });
             map.getCanvas().style.cursor = "";
         };
-    }, [map, ref, collection, route, timecodes, service, onPlay, onSelect, volume, palette, mode]);
+    }, [map, ref, collection, route, timecodes, service, active, palette, mode]);
 
     useEffect(() => {
         if (!map || ref.current !== map || !route.length || volume) return;

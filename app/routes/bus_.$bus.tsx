@@ -157,7 +157,7 @@ export default function Bus({
             <Box sx={{ display: "flex", justifyContent: "center", mt: 1 }}>
                 <Toggle
                     ariaLabel="Route view" value={journey}
-                    options={[{ value: false, label: "Route Information" }, { value: true, label: "Passenger Volumes" }]}
+                    options={[{ value: false, label: "Route Information" }, { value: true, label: "Passenger Volume" }]}
                     onChange={value => { setJourney(value); if (!value) volume.setSelected(null); }}
                 />
             </Box>

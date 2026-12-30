@@ -1,5 +1,5 @@
 import { fetchJson } from "../server/storage";
-import { computeTrainSegments, weightBusVolume } from "../server/volume";
+import { estimateBusVolume, estimateTrainVolume } from "../server/volume";
 
 import type { VolumeMapType, VolumeModeType, VolumePeriodsType } from "../types";
 import type { Route } from "./+types/api.od-volume";
@@ -46,7 +46,7 @@ export async function loader({ request }: Route.LoaderArgs) {
             for (const [dest, pair] of Object.entries(entries)) if (dests.has(dest)) (data[origin] ??= {})[dest] = pair;
         }
         const service = (params.get("Service") ?? "").trim(), dir = Number(params.get("Direction"));
-        const result = service && (dir === 1 || dir === 2) ? await weightBusVolume(service, dir, data) : undefined;
+        const result = service && (dir === 1 || dir === 2) ? await estimateBusVolume(service, dir, data) : undefined;
         return { periods, period, data, weighted: result?.weighted, capacity: result?.capacity };
     }
     const all = await loadVolume(`pv/train/${period}.json`);
@@ -66,6 +66,6 @@ export async function loader({ request }: Route.LoaderArgs) {
         }
     }
     const line = (params.get("Line") ?? "").trim().toUpperCase();
-    const routed = all && line ? await computeTrainSegments(period, line, all) : undefined;
+    const routed = all && line ? await estimateTrainVolume(period, line, all) : undefined;
     return { periods, period, data, segments: routed?.segments, capacity: routed?.capacity };
 }

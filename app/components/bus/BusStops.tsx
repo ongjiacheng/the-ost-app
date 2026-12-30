@@ -25,7 +25,7 @@ import SyncIcon from "@mui/icons-material/Sync";
 
 import StationCaplet from "../StationCaplet";
 import StopCaplet from "../StopCaplet";
-import { busLoadMap, busTypeMap, formatBusArrival } from "../../lib/bus";
+import { busLoadMap, busTypeMap, formatBusArrival, groupBusServices } from "../../lib/bus";
 import { slugifyStation } from "../../lib/format";
 
 import type { BusArrivalType, BusStopType, StatusType, TimecodeType } from "../../types";
@@ -173,16 +173,23 @@ function BusSequence({ stop, previous, status, row, play }: {
 }
 
 function BusAltRoutes({ stop }: { stop: BusStopType }) {
-    const services = [...new Set(stop.AltSvcNo.map((number, i) => `${number}${stop.AltSvcSuffix[i]}`))];
+    const services = groupBusServices(stop.AltSvcNo.map((number, i) => `${number}${stop.AltSvcSuffix[i]}`));
     return (
         <Stack direction="row">
             {services.length > 0 && (
                 <Box sx={{ flex: 1, minWidth: 0, p: 1, textAlign: "center" }}>
                     <Typography sx={{ mb: 1 }}>Other Services</Typography>
-                    {services.map(code => (
-                        <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover" sx={{ display: "inline-block", mr: 1 }}>
-                            {code}
-                        </Link>
+                    {services.map(group => (
+                        <Typography
+                            component="span" variant="inherit" key={group[0]}
+                            sx={{ display: "inline-block", whiteSpace: "nowrap", mr: 1.5 }}
+                        >
+                            {group.map((code, i) => (
+                                <Link key={code} component={RouterLink} to={`/bus/${code}`} underline="hover">
+                                    {i ? code.replace(/^\d+/, "/") : code}
+                                </Link>
+                            ))}
+                        </Typography>
                     ))}
                 </Box>
             )}

@@ -14,17 +14,17 @@ type Job = { status: string; listeners: Set<(chunk: string) => void> };
 
 const jobs = new Map<string, Job>();
 
-const handlers: Record<string, (bucket: Bucket, emit: (message: string) => void) => Promise<string>> = {
+const handlers: Record<string, (bucket: Bucket, emit: (message: string) => void, download: (url: string) => void) => Promise<string>> = {
     sitemap: async (bucket, emit) => { await buildSiteIndex(bucket, emit); return "Updated sitemap."; },
     hyperlapse: async (bucket, emit) => { await buildBusHyperlapse(bucket, emit); return "Updated bus hyperlapses."; },
     playlists: async (bucket, emit) => { await buildYouTubePlaylists(bucket, emit); return "Updated YouTube playlists."; },
     "map-bus": async (bucket, emit) => { await buildMap(bucket, 1152539, emit); return "Updated bus map."; },
     "map-train": async (bucket, emit) => { await buildMap(bucket, 3149676, emit); return "Updated train map."; },
-    train: async (bucket, emit) => { await buildTrainSchedules(bucket, emit); return "Updated train schedule."; },
+    train: async (bucket, emit, download) => { await buildTrainSchedules(bucket, emit, download); return "Updated train schedule."; },
     bus: async (bucket, emit) => { await buildBusRoutes(bucket, emit); return "Updated bus routes."; },
     index: async (bucket, emit) => { await buildStopIndexes(bucket, emit); return "Updated indexes."; },
-    "pv-bus": (bucket, emit) => buildVolumes(bucket, "bus", emit),
-    "pv-train": (bucket, emit) => buildVolumes(bucket, "train", emit),
+    "pv-bus": (bucket, emit, download) => buildVolumes(bucket, "bus", emit, download),
+    "pv-train": (bucket, emit, download) => buildVolumes(bucket, "train", emit, download),
 };
 
 async function recordUpdate(bucket: Bucket, key: string) {
@@ -34,7 +34,7 @@ async function recordUpdate(bucket: Bucket, key: string) {
     await saveJson(bucket, "updated.json", data);
 }
 
-function streamJob(bucket: Bucket, key: string, run: (emit: (message: string) => void) => Promise<string>) {
+function streamJob(bucket: Bucket, key: string, run: (emit: (message: string) => void, download: (url: string) => void) => Promise<string>) {
     let job = jobs.get(key);
     if (!job) {
         job = { status: "Starting...", listeners: new Set() };
@@ -46,7 +46,10 @@ function streamJob(bucket: Bucket, key: string, run: (emit: (message: string) =>
         };
         void (async () => {
             try {
-                const message = await run(status => { current.status = status; send({ status }); });
+                const message = await run(
+                    status => { current.status = status; send({ status }); },
+                    download => { current.status = "Exporting..."; send({ status: "Exporting...", download }); }
+                );
                 await recordUpdate(bucket, key);
                 current.status = message;
                 send({ done: true, status: message });
@@ -131,7 +134,7 @@ export async function action({ request }: Route.ActionArgs) {
         }
     }
     if (!handlers[update]) return new Response("Invalid update type.", { status: 400 });
-    return streamJob(bucket, update, emit => handlers[update](bucket, emit));
+    return streamJob(bucket, update, (emit, download) => handlers[update](bucket, emit, download));
 }
 
 export { action as loader };

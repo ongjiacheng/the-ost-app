@@ -83,7 +83,9 @@ export async function uploadVolumes(bucket: Bucket, files: File[], emit?: (messa
     return items.length === 1 ? `Uploaded ${items[0].mode} volume for ${items[0].period}.` : `Uploaded ${items.length} passenger volume files.`;
 }
 
-export async function buildVolumes(bucket: Bucket, mode: VolumeModeType, emit?: (message: string) => void): Promise<string> {
+export async function buildVolumes(
+    bucket: Bucket, mode: VolumeModeType, emit?: (message: string) => void, download?: (url: string) => void
+): Promise<string> {
     const endpoint = mode === "bus" ? process.env.DATAMALL_PV_BUS_URL! : process.env.DATAMALL_PV_TRAIN_URL!;
     const existing = new Set((await loadPeriods(bucket))[mode]), now = new Date(Date.now() + 8 * 3600_000);
     const pending = [4, 3, 2, 1].map(offset => {
@@ -102,6 +104,7 @@ export async function buildVolumes(bucket: Bucket, mode: VolumeModeType, emit?: 
             if (link) {
                 const zip = await fetch(link);
                 if (!zip.ok) throw new Error(`Failed to download ${mode} volume ${period}.`);
+                download?.(link);
                 items.push({ mode, period, od: await parseVolume(new Uint8Array(await zip.arrayBuffer()), true) });
             }
             emit?.(`Downloading (${++loaded}/${pending.length})...`);

@@ -2,14 +2,14 @@ import { Readable } from "node:stream";
 import csv from "csv-parser";
 import { unzipSync } from "fflate";
 
-import { chainTrainRuns, getTrainJourney, getTrainLine, mixedPlatforms, trainLines } from "../../lib/train";
+import { chainTrainRuns, getTrainJourney, getTrainLine, trainLines } from "../../lib/train";
 import { fetchDatamall } from "../datamall";
 import { saveJson, type Bucket } from "../storage";
 
 import type { Position } from "geojson";
 import type { TrainScheduleType, TrainTripType } from "../../types";
 
-export async function buildTrainSchedules(bucket: Bucket, emit?: (message: string) => void) {
+export async function buildTrainSchedules(bucket: Bucket, emit?: (message: string) => void, download?: (url: string) => void) {
     emit?.("Downloading (0/2)...");
     const response = await fetchDatamall(process.env.DATAMALL_SCHEDULE_TRAIN_URL!);
     if (!response.ok) throw new Error("Failed to download GTFS schedule link.");
@@ -19,6 +19,7 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
     if (!zip.ok) throw new Error("Failed to download GTFS schedule.");
     const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
     emit?.("Downloading (2/2)...");
+    download?.(value[0].link);
     const seconds = (time: string) => time.split(":").reduce((sum, val) => sum * 60 + Number(val), 0);
     const parse = (file: string) => Readable.from((function* () {
         const data = files[file + ".txt"];
@@ -43,9 +44,7 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
             (exits.get(station) ?? exits.set(station, []).get(station)!).push({ code: row.stop_name, coordinates: [+row.stop_lon, +row.stop_lat] });
             continue;
         }
-        stops.set(row.stop_id, {
-            code: row.stop_code, platform: mixedPlatforms[row.stop_code] ?? row.platform_code, point: [+row.stop_lon, +row.stop_lat],
-        });
+        stops.set(row.stop_id, { code: row.stop_code, platform: row.platform_code, point: [+row.stop_lon, +row.stop_lat] });
     }
     const trips = new Map<string, TrainTripType & { line: string }>(), indexes: Record<string, Map<string, number>> = {};
     for await (const row of parse("trips")) {
@@ -91,7 +90,7 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
                 if (entry?.days[weekday] && entry.start !== entry.end && entry.start <= day && day <= entry.end) ids.add(id);
             }
         }
-        const links = chainTrainRuns(schedule.runs, schedule.patterns);
+        const { links, platforms } = chainTrainRuns(schedule.runs, schedule.patterns);
         for (let i = 0; i < schedule.runs.length; i++) if (links[i] !== undefined) schedule.runs[i].push(links[i]!);
         const linked = links.some(val => val !== undefined), group = getTrainLine(line), types = ["WD", "SAT", "SUN"] as const;
         const rows = new Map<string, {
@@ -103,7 +102,7 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
             if (!days.length) continue;
             const [, list] = schedule.patterns[index];
             for (let i = 0; i < list.length - 1; i++) {
-                const [code, , departure, platform = ""] = list[i];
+                const [code, , departure, raw = ""] = list[i], platform = platforms.get(`${code}\0${raw}`) ?? raw;
                 const { destination: dest, route, via } = getTrainJourney(line, r, i, schedule.runs, schedule.patterns, group?.stations, linked);
                 const key = JSON.stringify([code, platform, dest, via]);
                 const entry = rows.get(key) ?? rows.set(key, {

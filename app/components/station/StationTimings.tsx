@@ -240,13 +240,8 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                 )) : [0, 1, 2].map(i => {
                                                     const train = times[i];
                                                     if (!train) return <TableCell key={i}>—</TableCell>;
-                                                    const front = !platform ? i === 0 : platform.includes("/") || !entries.some(other =>
-                                                        other.platform === platform && other.times.some(item => item.departure < train.departure)
-                                                    );
-                                                    const status = !terminating && (
-                                                        train.departure <= time
-                                                        || (front && (train.arrival === train.departure || train.arrival + 6000 <= time))
-                                                    ) ? "Departs" : "Arrives";
+                                                    const status = !terminating && (train.departure <= time || train.arrival + 6000 <= time)
+                                                        ? "Departs" : "Arrives";
                                                     const seconds = Math.ceil(
                                                         ((status === "Departs" ? train.departure : train.arrival) - time) / 1000
                                                     );
