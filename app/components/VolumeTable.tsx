@@ -104,7 +104,7 @@ export default function VolumeTable({
                     >
                         <Table sx={mode === "train" ? { overflow: "visible" } : undefined}>
                             <TableHead sx={{ position: "sticky", top: 0, zIndex: 3, backgroundColor: "background.paper" }}>
-                                <TableRow>
+                                <TableRow sx={mode === "train" ? { height: "6.5rem" } : undefined}>
                                     <TableCell
                                         align={mode === "train" ? "left" : "center"}
                                         sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", verticalAlign: "bottom", zIndex: 1 }}
@@ -118,7 +118,6 @@ export default function VolumeTable({
                                                 ...cell,
                                                 backgroundColor: selected === dest.id && flow === "to" ? "action.selected" : undefined,
                                                 cursor: "pointer", verticalAlign: "bottom", overflow: "visible",
-                                                ...(mode === "train" && { height: "8.5rem" }),
                                             }}
                                         >
                                             {mode === "train" ? (
