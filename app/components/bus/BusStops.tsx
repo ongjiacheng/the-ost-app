@@ -25,7 +25,7 @@ import SyncIcon from "@mui/icons-material/Sync";
 
 import StationCaplet from "../StationCaplet";
 import StopCaplet from "../StopCaplet";
-import { busOccupancyMap, busTypeMap, formatBusArrival } from "../../lib/bus";
+import { busLoadMap, busTypeMap, formatBusArrival } from "../../lib/bus";
 import { slugifyStation } from "../../lib/format";
 
 import type { BusArrivalType, BusStopType, StatusType, TimecodeType } from "../../types";
@@ -250,7 +250,7 @@ function BusArrival({ stop, arrival, open }: { stop: BusStopType; arrival: BusAr
                         {[service.NextBus, service.NextBus2, service.NextBus3]
                             .filter(timing => Number.isFinite(Date.parse(timing?.EstimatedArrival)))
                             .map((timing, i, buses) => {
-                                const load = busOccupancyMap[timing.Load];
+                                const load = busLoadMap[timing.Load];
                                 return (
                                     <Stack key={i} sx={{ flex: 1, alignItems: "center", gap: 0.5 }}>
                                         <Typography sx={{ fontFamily: "monospace", whiteSpace: "pre", minWidth: "3.5rem", textAlign: "center" }}>

@@ -5,12 +5,12 @@ import * as maplibre from "maplibre-gl";
 import MapView from "../MapView";
 import VolumeOverlay from "../VolumeOverlay";
 import { useMapLibre } from "../../hooks/useMapLibre";
-import { busOccupancyMap, busOperatorMap, formatBusArrival, formatBusMeta, sampleBusStops, stitchBusArrivals } from "../../lib/bus";
-import { addBusShape, createStopCaplet, popupStyle } from "../../lib/map";
-import { percentColorExpr, volumeColorExpr, type VolumeMapDataType } from "../../lib/volume";
+import { busLoadMap, busThemeMap, formatBusArrival, formatBusMeta, getBusPositions } from "../../lib/bus";
+import { addBusShape, createCaplet, popupStyle } from "../../lib/map";
+import { getVolumeColor, type VolumeMapDataType } from "../../lib/volume";
 
 import type { FeatureCollection, LineString } from "geojson";
-import type { BusArrivalType, BusServiceType, BusStopType, StatusType, TimecodeType } from "../../types";
+import type { BusServiceType, BusStopType, StatusType, TimecodeType } from "../../types";
 
 export type BusMapProps = {
     service: BusServiceType;
@@ -51,7 +51,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
 
     useEffect(() => {
         if (!map || ref.current !== map || !mode) return;
-        const color = busOperatorMap[service.Operator]?.[mode] ?? palette.primary.main;
+        const color = busThemeMap[service.Operator]?.[mode] ?? palette.primary.main;
         map.addSource("route", { type: "geojson", data: collection });
         map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": color, "line-width": 4 } });
         const features = route.map((stop, index) => ({
@@ -149,7 +149,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
             disabled: palette.grey[mode === "dark" ? 700 : 400], info: palette.info.main,
             success: palette.success.main, warning: palette.warning.main, error: palette.error.main,
         };
-        const ramp = volumeColorExpr(volume.scale, colors);
+        const ramp = getVolumeColor(colors, volume.scale);
         const dim = volume.selected !== null;
         (map.getSource("vol-segments") as maplibre.GeoJSONSource).setData({
             type: "FeatureCollection",
@@ -172,7 +172,7 @@ export default function BusMap({ service, network: collection, route, timecodes,
                 },
             })),
         });
-        map.setPaintProperty("vol-segments", "line-color", volume.percent ? percentColorExpr(colors) : ramp);
+        map.setPaintProperty("vol-segments", "line-color", volume.percent ? getVolumeColor(colors) : ramp);
         map.setPaintProperty("vol-nodes", "circle-color", [
             "case", ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"],
             ["get", "selected"], palette.primary.main, ramp,
@@ -236,25 +236,25 @@ export default function BusMap({ service, network: collection, route, timecodes,
                         const second = volume.flow === "from" ? props.code : volume.selectedNode.code;
                         const pct = props.share >= 0 ? ` (${Math.round(props.share * 100)}%)` : "";
                         detail.textContent = `${Number(props.value).toLocaleString()} commuters${pct}`;
-                        content.replaceChildren(createStopCaplet(first), "→ ", createStopCaplet(second), `\n${props.name}`, detail);
+                        content.replaceChildren(...createCaplet("stop", first), "→ ", ...createCaplet("stop", second), `\n${props.name}`, detail);
                     } else if (props.selected) {
                         detail.textContent = `${volume.flow === "from" ? "Board" : "Alight"}: ${Number(props.value).toLocaleString()}`;
-                        content.replaceChildren(createStopCaplet(props.code), props.name, detail);
+                        content.replaceChildren(...createCaplet("stop", props.code), props.name, detail);
                     } else {
                         const b = Number(props.boardings).toLocaleString(), a = Number(props.alightings).toLocaleString();
                         detail.textContent = `Board: ${b} | Alight: ${a}`;
-                        content.replaceChildren(createStopCaplet(props.code), props.name, detail);
+                        content.replaceChildren(...createCaplet("stop", props.code), props.name, detail);
                     }
                 } else {
                     const pct = volume.percent && props.pct > 0 ? ` (${props.pct}%)` : "";
                     detail.textContent = `Load: ${Number(props.value).toLocaleString()}${pct}`;
-                    content.replaceChildren(createStopCaplet(props.from), "→ ", createStopCaplet(props.to), detail);
+                    content.replaceChildren(...createCaplet("stop", props.from), "→ ", ...createCaplet("stop", props.to), detail);
                 }
             } else if (feature.layer.id === "buses") {
                 const info = formatBusMeta(props.type, props.load);
                 detail.textContent = `Arrives ${formatBusArrival(props.eta, Date.now())}`;
-                content.replaceChildren(info ? `${info}\n` : "", "Next ", createStopCaplet(props.code), props.name, detail);
-            } else if (node !== undefined) content.replaceChildren(createStopCaplet(props.code), props.name);
+                content.replaceChildren(info ? `${info}\n` : "", "Next ", ...createCaplet("stop", props.code), props.name, detail);
+            } else if (node !== undefined) content.replaceChildren(...createCaplet("stop", props.code), props.name);
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
         };
         const move = (event: maplibre.MapMouseEvent) => hover(pointer = event);
@@ -277,30 +277,14 @@ export default function BusMap({ service, network: collection, route, timecodes,
         const controller = new AbortController(), stops = route.toSorted((a, b) => a.StopSequence - b.StopSequence);
         async function refresh() {
             try {
-                const sampled = sampleBusStops(stops, service);
-                const arrivals = await Promise.allSettled(sampled.map(stop =>
-                    fetch(
-                        `/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`,
-                        { signal: controller.signal }
-                    )
-                        .then(response => {
-                            if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
-                            return response.json() as Promise<BusArrivalType>;
-                        })
-                        .catch(error => {
-                            if (!controller.signal.aborted) console.error(`Failed to fetch bus arrivals for ${stop.BusStopCode}`, error);
-                            throw error;
-                        })
-                ));
-                if (!active || !map || ref.current !== map || arrivals.every(item => item.status === "rejected")) return;
+                const buses = await getBusPositions(stops, service, controller.signal);
+                if (!active || !map || ref.current !== map || !buses) return;
                 (map.getSource("buses") as maplibre.GeoJSONSource).setData({
                     type: "FeatureCollection",
-                    features: stitchBusArrivals(
-                        stops, sampled, arrivals.map(item => item.status === "fulfilled" ? item.value : undefined), service
-                    ).map(bus => ({
+                    features: buses.map(bus => ({
                         type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [bus.lng, bus.lat] },
                         properties: {
-                            color: busOccupancyMap[bus.load] ? palette[busOccupancyMap[bus.load].color].main : palette.text.disabled,
+                            color: busLoadMap[bus.load] ? palette[busLoadMap[bus.load].color].main : palette.text.disabled,
                             type: bus.type, load: bus.load, code: bus.code, name: bus.name, eta: bus.eta,
                         },
                     })),

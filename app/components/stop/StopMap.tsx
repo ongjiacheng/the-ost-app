@@ -8,9 +8,9 @@ import * as maplibre from "maplibre-gl";
 import busType from "../../assets/bus_type.json";
 import MapView from "../MapView";
 import { useMapLibre } from "../../hooks/useMapLibre";
-import { busOccupancyMap, formatBusArrival, formatBusMeta } from "../../lib/bus";
+import { busLoadMap, formatBusArrival, formatBusMeta } from "../../lib/bus";
 import { slugifyStation } from "../../lib/format";
-import { addBusShape, addCapletShape, createStationCaplet, createStopCaplet, popupStyle } from "../../lib/map";
+import { addBusShape, addCapletShape, createCaplet, popupStyle } from "../../lib/map";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { BusArrivalType } from "../../types";
@@ -82,7 +82,8 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
                         content.replaceChildren(identifier, info ? `\n${info}` : "", ...(detail.textContent ? [detail] : []));
                     } else {
                         content.replaceChildren(
-                            ...(data.station ? createStationCaplet(String(data.station)) : data.stop ? [createStopCaplet(String(data.stop))] : []),
+                            ...(data.station ? createCaplet("station", String(data.station))
+                                : data.stop ? createCaplet("stop", String(data.stop)) : []),
                             data.service ?? data.name ?? "",
                         );
                     }
@@ -111,7 +112,7 @@ export default function StopMap({ stop, network, services }: StopMapProps) {
                 features.push({
                     type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] },
                     properties: {
-                        color: busOccupancyMap[bus.Load] ? palette[busOccupancyMap[bus.Load].color].main : palette.text.disabled,
+                        color: busLoadMap[bus.Load] ? palette[busLoadMap[bus.Load].color].main : palette.text.disabled,
                         service: String(service.ServiceNo), type: bus.Type, load: bus.Load, eta: Date.parse(bus.EstimatedArrival),
                     },
                 });

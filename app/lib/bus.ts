@@ -2,15 +2,13 @@ import { formatClock, getDayType } from "./time";
 
 import type { BusArrivalType, BusServiceType, BusStopType, ThemeColorsType } from "../types";
 
-export const busOccupancyMap: Record<string, { label: string; color: "success" | "warning" | "error" }> = {
+export const busLoadMap: Record<string, { label: string; color: "success" | "warning" | "error" }> = {
     SEA: { label: "Low", color: "success" }, SDA: { label: "Medium", color: "warning" }, LSD: { label: "High", color: "error" },
 };
 
-export const busOperatorMap: Record<string, ThemeColorsType & { name: string }> = {
-    SBST: { name: "SBS Transit", light: "#792585", dark: "#B669B2" },
-    SMRT: { name: "SMRT Buses", light: "#CB2C21", dark: "#E06F69" },
-    TTS: { name: "Tower Transit", light: "#429450", dark: "#87CC93" },
-    GAS: { name: "Go-Ahead", light: "#EBBB44", dark: "#F5EB80" },
+export const busThemeMap: Record<string, ThemeColorsType> = {
+    SBST: { light: "#792585", dark: "#B669B2" }, SMRT: { light: "#CB2C21", dark: "#E06F69" },
+    TTS: { light: "#429450", dark: "#87CC93" }, GAS: { light: "#EBBB44", dark: "#F5EB80" },
 };
 
 export const busTypeMap: Record<string, string> = { SD: "Single", DD: "Double", BD: "Bendy" };
@@ -25,8 +23,7 @@ export function formatBusArrival(
 ): string {
     const seconds = Math.ceil((estimated - now) / 1000);
     if (schedule && index !== undefined && total !== undefined && ((seconds - 1) % 4 + 4) % 4 >= 2 && (index === 0 || index === total - 1)) {
-        const prefix = getBusDayType(estimated);
-        const day = new Date(estimated + (8 - 3) * 3_600_000);
+        const prefix = getDayType(estimated, 3), day = new Date(estimated + (8 - 3) * 3_600_000);
         for (const kind of ["First", "Last"] as const) {
             if (index !== (kind === "First" ? 0 : total - 1)) continue;
             const hhmm = schedule[`${prefix}_${kind}Bus`]?.replace(":", "");
@@ -42,17 +39,8 @@ export function formatBusArrival(
 export function formatBusMeta(type?: string, load?: string): string {
     return [
         type && busTypeMap[type] && `${busTypeMap[type]}${type === "BD" ? "" : " Deck"}`,
-        load && busOccupancyMap[load] && `${busOccupancyMap[load].label} Load`,
+        load && busLoadMap[load] && `${busLoadMap[load].label} Load`,
     ].filter(Boolean).join(" | ");
-}
-
-export function formatBusTime(clock?: string): string {
-    const value = clock?.replace(":", "") ?? "";
-    return /^\d{4}$/.test(value) ? `${value.slice(0, 2)}:${value.slice(2)}` : "—";
-}
-
-export function getBusDayType(ms: number): "WD" | "SAT" | "SUN" {
-    return getDayType(ms, 3);
 }
 
 export function groupBusServices(services: string[]): string[][] {
@@ -64,7 +52,9 @@ export function groupBusServices(services: string[]): string[][] {
     return [...groups.values()].map(group => group.sort());
 }
 
-export function sampleBusStops(stops: BusStopType[], service: BusServiceType, now = Date.now()): BusStopType[] {
+export async function getBusPositions(
+    stops: BusStopType[], service: BusServiceType, signal: AbortSignal, now = Date.now()
+): Promise<{ eta: number; lng: number; lat: number; type: string; load: string; code: string; name: string }[] | null> {
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Singapore", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
     const values = (service[
         "06:30" <= time && time <= "08:30" ? "AM_Peak_Freq"
@@ -72,21 +62,28 @@ export function sampleBusStops(stops: BusStopType[], service: BusServiceType, no
                 : "17:00" < time && time <= "19:00" ? "PM_Peak_Freq" : "PM_Offpeak_Freq"
     ].match(/\d+/g) ?? []).map(Number).filter(value => value > 0);
     const spacing = Math.min(7.5, Math.max(1.5, 0.375 * (values.length ? Math.min(...values) : 15)));
-    const start = stops.length > 1 ? stops.length - 2 : 0;
-    const sampled: BusStopType[] = [stops[start]];
+    const start = stops.length > 1 ? stops.length - 2 : 0, sampled: BusStopType[] = [stops[start]];
     for (let i = start - 1; i > 0; i--) if (sampled.at(-1)!.Distance - stops[i].Distance >= spacing) sampled.push(stops[i]);
     if (stops.length > 1 && sampled.at(-1)!.Distance > spacing && sampled.at(-1) !== stops[1]) sampled.push(stops[1]);
-    return sampled.reverse();
-}
+    sampled.reverse();
 
-export function stitchBusArrivals(
-    stops: BusStopType[], sampled: BusStopType[], arrivals: (BusArrivalType | undefined)[], service: BusServiceType
-): { eta: number; lng: number; lat: number; type: string; load: string; code: string; name: string }[] {
-    const groups = arrivals.flatMap((arrival, index) => {
-        const svc = arrival?.Services?.[0];
+    const settled = await Promise.allSettled(sampled.map(stop =>
+        fetch(`/api/bus-arrival?BusStopCode=${stop.BusStopCode}&ServiceNo=${stop.ServiceNo}${stop.ServiceSuffix}`, { signal })
+            .then(response => {
+                if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
+                return response.json() as Promise<BusArrivalType>;
+            })
+            .catch(error => {
+                if (!signal.aborted) console.error(`Failed to fetch bus arrivals for ${stop.BusStopCode}`, error);
+                throw error;
+            })
+    ));
+    if (settled.every(item => item.status === "rejected")) return null;
+
+    const groups = settled.flatMap((result, index) => {
+        const svc = result.status === "fulfilled" ? result.value.Services?.[0] : undefined;
         if (!svc) return [];
-        const stop = sampled[index];
-        const visits = stops.filter(item => item.BusStopCode === stop.BusStopCode);
+        const stop = sampled[index], visits = stops.filter(item => item.BusStopCode === stop.BusStopCode);
         const buses = [svc.NextBus, svc.NextBus2, svc.NextBus3].flatMap(bus => {
             const eta = Date.parse(bus?.EstimatedArrival ?? "");
             if (!bus || !Number.isFinite(eta)) return [];

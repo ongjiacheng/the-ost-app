@@ -20,7 +20,7 @@ export default function MapView({ containerRef, ariaLabel = "Map", sx, children 
                 ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
             ]}
         >
-            <Box ref={containerRef} sx={{ width: "100%", height: "100%" }} />
+            <Box ref={containerRef} sx={{ position: "absolute", inset: 0 }} />
             {children}
         </Paper>
     );

@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { useTheme } from "@mui/material/styles";
 import * as maplibre from "maplibre-gl";
 
 import MapView from "../MapView";
 import VolumeOverlay from "../VolumeOverlay";
-import { useMapLibre } from "../../hooks/useMapLibre";
-import { addTrainShape, createStationCaplet, interpolateTrainLocation, popupStyle } from "../../lib/map";
+import { SINGAPORE_BOUNDS, useMapLibre } from "../../hooks/useMapLibre";
+import { addTrainShape, buildTrainFeatures, createCaplet, popupStyle } from "../../lib/map";
 import { formatClock } from "../../lib/time";
-import { trainCrowdMap, trainLineMap, trainLines } from "../../lib/train";
-import { percentColorExpr, volumeColorExpr, type VolumeMapDataType } from "../../lib/volume";
+import { trainLines, trainLoadMap, trainThemeMap } from "../../lib/train";
+import { getVolumeColor, type VolumeMapDataType } from "../../lib/volume";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { TrainCrowdType, TrainTripType } from "../../types";
@@ -57,7 +57,7 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
             }
             const color: maplibre.ExpressionSpecification = [
                 "to-color",
-                ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(trainLineMap).map(([code, c]) => [code, c[scheme]]))]],
+                ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(trainThemeMap).map(([code, c]) => [code, c[scheme]]))]],
             ];
             for (const id of ["network", "trains", "vol-base", "vol-segments", "vol-arcs", "vol-nodes"]) {
                 instance.addSource(id, {
@@ -171,16 +171,7 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
         if (!map?.getStyle()?.sources?.trains || volume) return;
         const source = map.getSource<maplibre.GeoJSONSource>("trains")!;
         function update() {
-            const now = Date.now() / 1000, features: FeatureCollection["features"] = [];
-            for (const { id, start, run, name, lineCode: prefix, stops } of trips) {
-                const pos = interpolateTrainLocation(stops, tracks, now - start);
-                if (!pos) continue;
-                features.push({
-                    type: "Feature", id, geometry: { type: "Point", coordinates: pos.coordinates },
-                    properties: { run, name, lineCode: prefix, departure: start + pos.departure, arrival: start + pos.arrival, bearing: pos.bearing },
-                });
-            }
-            source.setData({ type: "FeatureCollection", features });
+            source.setData({ type: "FeatureCollection", features: buildTrainFeatures(trips, tracks, Date.now() / 1000) });
         }
         update();
         const timer = setInterval(update, 100);
@@ -201,12 +192,9 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
             disabled: palette.grey[mode === "dark" ? 700 : 400], info: palette.info.main,
             success: palette.success.main, warning: palette.warning.main, error: palette.error.main,
         };
-        const ramp = volumeColorExpr(volume.scale, colors);
+        const ramp = getVolumeColor(colors, volume.scale);
         const dim = volume.selected !== null;
-        const base = [
-            ...network.features.filter(f => f.geometry.type === "LineString"),
-            ...(target?.features.filter(f => f.geometry.type === "LineString") ?? []),
-        ];
+        const base = (target ?? network).features.filter(f => f.geometry.type === "LineString");
         map.getSource<maplibre.GeoJSONSource>("vol-base")?.setData({ type: "FeatureCollection", features: base });
         map.getSource<maplibre.GeoJSONSource>("vol-segments")?.setData({
             type: "FeatureCollection",
@@ -242,7 +230,7 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                 },
             })),
         });
-        map.setPaintProperty("vol-segments", "line-color", volume.percent ? percentColorExpr(colors) : ramp);
+        map.setPaintProperty("vol-segments", "line-color", volume.percent ? getVolumeColor(colors) : ramp);
         map.setPaintProperty("vol-arcs", "line-color", ramp);
         map.setPaintProperty("vol-nodes", "circle-color", [
             "case", ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"],
@@ -253,16 +241,18 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
         );
     }, [map, mode, volume, network, target, palette]);
 
-    const active = Boolean(volume);
+    const active = Boolean(volume), zoomed = useRef(false);
     useEffect(() => {
-        if (!map || !line) return;
-        const bounds = new maplibre.LngLatBounds();
-        for (const { geometry } of network.features) if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
-        if (active) {
-            for (const { geometry } of target?.features ?? []) if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
+        if (!map || line) return;
+        if (active && target) {
+            const bounds = new maplibre.LngLatBounds();
+            for (const { geometry } of target.features) if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
+            if (!bounds.isEmpty()) { zoomed.current = true; map.fitBounds(bounds, { padding: 32, duration: 500 }); }
+        } else if (zoomed.current) {
+            zoomed.current = false;
+            map.fitBounds(SINGAPORE_BOUNDS, { padding: 20, duration: 500 });
         }
-        if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 32, duration: 500 });
-    }, [map, line, network, target, active]);
+    }, [map, line, target, active]);
 
     useEffect(() => {
         if (!volume || volume.selected === null || !onSelect) return;
@@ -309,38 +299,40 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                         const second = volume.flow === "from" ? props.code : volume.selectedNode.code;
                         const pct = props.share >= 0 ? ` (${Math.round(props.share * 100)}%)` : "";
                         detail.textContent = `${Number(props.value).toLocaleString()} commuters${pct}`;
-                        content.replaceChildren(...createStationCaplet(first), "→ ", ...createStationCaplet(second), `\n${props.name}`, detail);
+                        content.replaceChildren(
+                            ...createCaplet("station", first), "→ ", ...createCaplet("station", second), `\n${props.name}`, detail
+                        );
                     } else if (props.selected) {
                         detail.textContent = `${volume.flow === "from" ? "Board" : "Alight"}: ${Number(props.value).toLocaleString()}`;
-                        content.replaceChildren(...createStationCaplet(props.codes ?? props.code), props.name, detail);
+                        content.replaceChildren(...createCaplet("station", props.codes ?? props.code), props.name, detail);
                     } else {
                         const b = Number(props.boardings).toLocaleString(), a = Number(props.alightings).toLocaleString();
                         detail.textContent = `Board: ${b} | Alight: ${a}`;
-                        content.replaceChildren(...createStationCaplet(props.codes ?? props.code), props.name, detail);
+                        content.replaceChildren(...createCaplet("station", props.codes ?? props.code), props.name, detail);
                     }
                 } else if (feature.layer.id === "vol-segments") {
                     if (volume.selected !== null) {
                         const [a, b] = props.backward > props.forward ? [props.to, props.from] : [props.from, props.to];
                         detail.textContent = `Load: ${Number(props.value).toLocaleString()}`;
-                        content.replaceChildren(...createStationCaplet(a), "→ ", ...createStationCaplet(b), detail);
+                        content.replaceChildren(...createCaplet("station", a), "→ ", ...createCaplet("station", b), detail);
                     } else {
                         const fpct = volume.percent && props.fpct > 0 ? ` (${props.fpct}%)` : "";
                         const bpct = volume.percent && props.bpct > 0 ? ` (${props.bpct}%)` : "";
                         const top = document.createElement("div"), bot = document.createElement("div");
                         top.style.marginBottom = "4px";
                         top.replaceChildren(
-                            ...createStationCaplet(props.from), "→ ", ...createStationCaplet(props.to),
+                            ...createCaplet("station", props.from), "→ ", ...createCaplet("station", props.to),
                             `${Number(props.forward).toLocaleString()}${fpct}`,
                         );
                         bot.replaceChildren(
-                            ...createStationCaplet(props.to), "→ ", ...createStationCaplet(props.from),
+                            ...createCaplet("station", props.to), "→ ", ...createCaplet("station", props.from),
                             `${Number(props.backward).toLocaleString()}${bpct}`,
                         );
                         content.replaceChildren(top, bot);
                     }
                 } else {
                     detail.textContent = `${Number(props.value).toLocaleString()} commuters`;
-                    content.replaceChildren(...createStationCaplet(props.from), "→ ", ...createStationCaplet(props.to), detail);
+                    content.replaceChildren(...createCaplet("station", props.from), "→ ", ...createCaplet("station", props.to), detail);
                 }
             } else if (feature.layer.id === "trains") {
                 const now = Date.now() / 1000, departing = now < props.departure;
@@ -348,11 +340,11 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                 detail.textContent = `${departing ? "Departs" : "Arrives"} ${formatClock(seconds)}`;
                 identifier.textContent = String(props.run);
                 const match = /^([A-Z]{2}(?:\d+|[A-Z]))\s+(.+)$/.exec(props.name);
-                content.replaceChildren(identifier, "\nto ", ...(match ? [...createStationCaplet(match[1]), match[2]] : [props.name]), detail);
+                content.replaceChildren(identifier, "\nto ", ...(match ? [...createCaplet("station", match[1]), match[2]] : [props.name]), detail);
             } else if (node !== undefined) {
                 const level: TrainCrowdType["CrowdLevel"] = map.getFeatureState({ source: "network", id: node }).crowd ?? "NA";
-                detail.textContent = level === "NA" ? "Crowd Unavailable" : `${trainCrowdMap[level].label} Crowd`;
-                content.replaceChildren(...createStationCaplet(props.stationCodes ?? ""), props.name, detail);
+                detail.textContent = level === "NA" ? "Crowd Unavailable" : `${trainLoadMap[level].label} Crowd`;
+                content.replaceChildren(...createCaplet("station", props.stationCodes ?? ""), props.name, detail);
             }
             popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
         };

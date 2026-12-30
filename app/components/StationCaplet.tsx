@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 
-import { lightTrainLines, separateStations, trainLineMap, trainLines } from "../lib/train";
+import { lightTrainLines, separateStations, trainLines, trainThemeMap } from "../lib/train";
 import Caplet from "./Caplet";
 
 export default function StationCaplet({ code, large, to, vertical }: {
@@ -20,7 +20,7 @@ export default function StationCaplet({ code, large, to, vertical }: {
                 label={item.replace(/^([A-Z]{2})(?=\d)/, "$1 ")}
                 large={large}
                 to={typeof to === "function" ? to(item) : to}
-                bgcolor={trainLineMap[prefix]?.light}
+                bgcolor={trainThemeMap[prefix]?.light}
                 color={lightTrainLines.has(prefix) ? "#222" : "#FFF"}
                 borderRadius={shape}
             />

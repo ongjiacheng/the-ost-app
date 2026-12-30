@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import csv from "csv-parser";
 import { unzipSync } from "fflate";
 
-import { chainTrainRuns, getTrainDestination, getTrainLine, getTrainVia, trainLines } from "../../lib/train";
+import { chainTrainRuns, getTrainJourney, getTrainLine, mixedPlatforms, trainLines } from "../../lib/train";
 import { fetchDatamall } from "../datamall";
 import { saveJson, type Bucket } from "../storage";
 
@@ -43,7 +43,9 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
             (exits.get(station) ?? exits.set(station, []).get(station)!).push({ code: row.stop_name, coordinates: [+row.stop_lon, +row.stop_lat] });
             continue;
         }
-        stops.set(row.stop_id, { code: row.stop_code, platform: row.platform_code, point: [+row.stop_lon, +row.stop_lat] });
+        stops.set(row.stop_id, {
+            code: row.stop_code, platform: mixedPlatforms[row.stop_code] ?? row.platform_code, point: [+row.stop_lon, +row.stop_lat],
+        });
     }
     const trips = new Map<string, TrainTripType & { line: string }>(), indexes: Record<string, Map<string, number>> = {};
     for await (const row of parse("trips")) {
@@ -93,36 +95,43 @@ export async function buildTrainSchedules(bucket: Bucket, emit?: (message: strin
         for (let i = 0; i < schedule.runs.length; i++) if (links[i] !== undefined) schedule.runs[i].push(links[i]!);
         const linked = links.some(val => val !== undefined), group = getTrainLine(line), types = ["WD", "SAT", "SUN"] as const;
         const rows = new Map<string, {
-            code: string; timing: NonNullable<TrainScheduleType["timings"]>[string][number];
+            code: string; route: string[]; timing: NonNullable<TrainScheduleType["timings"]>[string][number];
             ranges: Partial<Record<typeof types[number], [number, number]>>;
         }>();
         for (let r = 0; r < schedule.runs.length; r++) {
-            const [, service, index, base, next] = schedule.runs[r], days = types.filter(type => active[type].has(service));
+            const [, service, index, base] = schedule.runs[r], days = types.filter(type => active[type].has(service));
             if (!days.length) continue;
             const [, list] = schedule.patterns[index];
-            for (let i = 0; i < (linked && next === undefined ? list.length : list.length - 1); i++) {
-                const [code, arrival, departure, platform = ""] = list[i], terminating = i === list.length - 1;
-                const dest = getTrainDestination(line, r, code, schedule.runs, schedule.patterns, group?.stations, linked);
-                const via = terminating ? undefined : getTrainVia(line, code, list[i + 1][0], dest);
-                const key = JSON.stringify([code, platform, dest, via, terminating || undefined]);
-                const { ranges } = rows.get(key) ?? rows.set(key, {
-                    code, timing: { platform, destination: dest, via, ...(terminating && { terminating }) }, ranges: {},
+            for (let i = 0; i < list.length - 1; i++) {
+                const [code, , departure, platform = ""] = list[i];
+                const { destination: dest, route, via } = getTrainJourney(line, r, i, schedule.runs, schedule.patterns, group?.stations, linked);
+                const key = JSON.stringify([code, platform, dest, via]);
+                const entry = rows.get(key) ?? rows.set(key, {
+                    code, route, timing: { platform, destination: dest, via }, ranges: {},
                 }).get(key)!;
-                const val = base + (terminating ? arrival : departure);
+                if (route.length > entry.route.length) entry.route = route;
+                const val = base + departure;
                 for (const type of days) {
-                    const range = ranges[type] ??= [val, val];
+                    const range = entry.ranges[type] ??= [val, val];
                     range[0] = Math.min(range[0], val);
                     range[1] = Math.max(range[1], val);
                 }
             }
         }
+        const grouped = new Map<string, typeof rows extends Map<string, infer V> ? V[] : never>();
+        for (const entry of rows.values()) (grouped.get(entry.code) ?? grouped.set(entry.code, []).get(entry.code)!).push(entry);
         schedule.timings = {};
-        for (const { code, ranges, timing } of rows.values()) {
-            for (const type of types) {
-                const range = ranges[type];
-                if (range) timing[type] = range.map(val => new Date(val * 1000).toISOString().slice(11, 16).replace(":", "")) as [string, string];
+        for (const [code, entries] of grouped) {
+            for (const { ranges, route, timing } of entries) {
+                for (const type of types) {
+                    const range = ranges[type];
+                    if (range && !entries.some(other =>
+                        other.ranges[type] && route.length > 0 && route.length < other.route.length
+                        && route.every((stop, k) => other.route[k] === stop) && other.ranges[type]![1] >= range[1]
+                    )) timing[type] = range.map(val => new Date(val * 1000).toISOString().slice(11, 16).replace(":", "")) as [string, string];
+                }
+                if (types.some(type => timing[type])) (schedule.timings[code] ??= []).push(timing);
             }
-            (schedule.timings[code] ??= []).push(timing);
         }
         uploads.push([line, schedule] as const);
     }

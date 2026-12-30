@@ -17,8 +17,8 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
 import groups from "../../assets/stations.json";
 import { compareNumeric, slugifyStation } from "../../lib/format";
-import { formatClock, formatSgtTime, getDayType, getSgtMidnight } from "../../lib/time";
-import { lightTrainLines, trainCrowdMap, trainLineMap } from "../../lib/train";
+import { formatClock, getDayType, getSgtMidnight } from "../../lib/time";
+import { lightTrainLines, trainLoadMap, trainThemeMap } from "../../lib/train";
 import StationCaplet from "../StationCaplet";
 import Toggle from "../Toggle";
 
@@ -92,7 +92,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
             </Stack>
             <Box tabIndex={0} sx={{ overflow: "auto", px: 1 }}>
                 {schedules.map(({ code, day, entries: daily }) => {
-                    const entries = weekly ? daily : daily.filter(row => row.times.length);
+                    const entries = weekly ? daily.filter(row => !row.terminating && !row.hidden) : daily.filter(row => row.times.length);
                     const date = new Date(day + 28_800_000), current = getDayType(day);
                     if (weekly) {
                         for (const row of station.weekly.filter(item => item.code === code)) {
@@ -103,11 +103,13 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                             if (match) match.week = row;
                             else entries.push({ ...row, day, first: 0, last: 0, trains: [], times: [], week: row });
                         }
+                        const ending = (row: typeof entries[number]) => {
+                            if (row.last) return (Math.floor((row.last - day) / 60_000) + 1260) % 1440;
+                            const value = row.week?.[current]?.[1] ?? columns.map(key => row.week?.[key]?.[1]).find(Boolean);
+                            return value ? (Number(value.slice(0, 2)) * 60 + Number(value.slice(2)) + 1260) % 1440 : Infinity;
+                        };
                         entries.sort((a, b) =>
-                            compareNumeric(a.platform, b.platform)
-                            || Number(!["Anticlockwise", "Clockwise"].includes(a.destination))
-                                - Number(!["Anticlockwise", "Clockwise"].includes(b.destination))
-                            || Number(!a.to) - Number(!b.to) || compareNumeric(a.to ?? "", b.to ?? "") || a.destination.localeCompare(b.destination)
+                            compareNumeric(a.platform, b.platform) || ending(a) - ending(b) || a.destination.localeCompare(b.destination)
                         );
                     } else {
                         entries.sort((a, b) =>
@@ -119,7 +121,8 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                     const departures = weekly ? entries.map(({ first, last, regular, week }) =>
                         [first, last].map((value, i) => {
                             if (!i && !regular) return;
-                            const original = week?.[current]?.[i].replace(/^(..)(..)$/, "$1:$2"), actual = value ? formatSgtTime(value) : undefined;
+                            const original = week?.[current]?.[i].replace(/^(..)(..)$/, "$1:$2");
+                            const actual = value ? new Date(value + 28_800_000).toISOString().slice(11, 16) : undefined;
                             if (!comparable || original === actual) return { actual };
                             const minutes = original ? Number(original.slice(0, 2)) * 60 + Number(original.slice(3)) : 0;
                             const delta = (Math.floor((value - day) / 60_000) - minutes + 2160) % 1440 - 720;
@@ -128,7 +131,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                     ) : [];
                     const rows: number[] = [];
                     for (let i = entries.length - 1; i >= 0; i--) rows[i] = entries[i].platform === entries[i + 1]?.platform ? rows[i + 1] + 1 : 1;
-                    const { light } = trainLineMap[code.slice(0, 2)], level = crowd[code]?.CrowdLevel ?? "NA";
+                    const { light } = trainThemeMap[code.slice(0, 2)], level = crowd[code]?.CrowdLevel ?? "NA";
                     return (
                         <Box key={code} sx={{ py: 1, textAlign: "center" }}>
                             <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
@@ -160,7 +163,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                     <StationCaplet code={code} />
                                     <Chip
                                         size="small" sx={{ height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 } }}
-                                        label={level === "NA" ? "Crowd Unavailable" : `${trainCrowdMap[level].label} Crowd`}
+                                        label={level === "NA" ? "Crowd Unavailable" : `${trainLoadMap[level].label} Crowd`}
                                         color={level === "l" ? "success" : level === "m" ? "warning" : level === "h" ? "error" : "default"}
                                     />
                                 </Stack>
@@ -187,7 +190,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {entries.map(({ platform, destination, to, via, terminating, times, first, last, regular, week }, index) => (
+                                        {entries.map(({ platform, destination, to, via, terminating, hidden, times, first, last, regular, week }, index) => (
                                             <TableRow key={`${platform}-${destination}-${via}-${terminating ?? false}`}>
                                                 {entries[index - 1]?.platform !== platform && (
                                                     <TableCell rowSpan={rows[index]} sx={{ verticalAlign: "middle" }}>
@@ -237,10 +240,9 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                 )) : [0, 1, 2].map(i => {
                                                     const train = times[i];
                                                     if (!train) return <TableCell key={i}>—</TableCell>;
-                                                    const front = platform
-                                                        ? !entries.some(other =>
-                                                            other.platform === platform && other.times.some(item => item.departure < train.departure)
-                                                        ) : i === 0;
+                                                    const front = !platform ? i === 0 : platform.includes("/") || !entries.some(other =>
+                                                        other.platform === platform && other.times.some(item => item.departure < train.departure)
+                                                    );
                                                     const status = !terminating && (
                                                         train.departure <= time
                                                         || (front && (train.arrival === train.departure || train.arrival + 6000 <= time))
@@ -261,8 +263,8 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                         >
                                                             <Typography component="div" variant="caption">{status}</Typography>
                                                             <Box sx={{ minWidth: "3.5rem", textAlign: "center" }}>
-                                                                {((seconds - 1) % 4 + 4) % 4 >= 2 && regular
-                                                                    && (train.departure === last && "Last" || train.departure === first && "First")
+                                                                {((seconds - 1) % 4 + 4) % 4 >= 2 && !terminating && !hidden
+                                                                    && (train.departure === last && "Last" || regular && train.departure === first && "First")
                                                                     || (seconds <= 0 ? "Now" : formatClock(seconds, true))}
                                                             </Box>
                                                         </TableCell>

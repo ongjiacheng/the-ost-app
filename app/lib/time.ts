@@ -10,10 +10,6 @@ export function formatClock(seconds: number, pad = false): string {
     return pad ? text.padStart(5, "0") : text;
 }
 
-export function formatSgtTime(ms: number): string {
-    return new Date(ms + OFFSET * 1000).toISOString().slice(11, 16);
-}
-
 export function getDayType(ms: number, cutoff = 0): "WD" | "SAT" | "SUN" {
     const day = new Date(ms + (8 - cutoff) * 3_600_000);
     if (!day.getUTCDay() || holidays.includes(day.toISOString().slice(0, 10))) return "SUN";
@@ -34,16 +30,4 @@ export function getActiveServices(calendar: TrainScheduleType["calendar"], midni
         if (service.exceptions[day] ?? (day >= service.start && day <= service.end && service.days[weekday])) active.add(id);
     }
     return active;
-}
-
-export function getPeriodDays(period: string): [number, number] {
-    const year = Number(period.slice(0, 4));
-    const month = Number(period.slice(4));
-    const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    let off = 0;
-    for (let day = 1; day <= total; day++) {
-        const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-        if (!dow || dow === 6 || holidays.includes(`${period.slice(0, 4)}-${period.slice(4)}-${String(day).padStart(2, "0")}`)) off++;
-    }
-    return [total - off, off];
 }

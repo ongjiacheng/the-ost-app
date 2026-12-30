@@ -76,7 +76,7 @@ export async function buildMap(bucket: Bucket, root: number, emit?: (message: st
     let saved = 0;
     emit?.(`Uploading (0/${files.size})...`);
     await Promise.all([...files].map(async ([name, features]) => {
-        const tracks = root === 3149676 ? buildTrainTracks(features, getTrainLine(name)?.stations ?? []) : undefined;
+        const tracks = root === 3149676 ? buildTrainTracks([{ features, stations: getTrainLine(name)?.stations ?? [] }]) : undefined;
         for (const feature of features) if (feature.geometry.type === "Point") delete feature.properties?.node;
         await saveJson(bucket, `map/${name}.geojson`, { type: "FeatureCollection", features, tracks, directionalTracks: tracks ? true : undefined });
         emit?.(`Uploading (${++saved}/${files.size})...`);

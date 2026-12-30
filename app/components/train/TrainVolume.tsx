@@ -8,43 +8,57 @@ import Select from "@mui/material/Select";
 import StationCaplet from "../StationCaplet";
 import VolumeTable from "../VolumeTable";
 import { slugifyStation } from "../../lib/format";
-import { trainLines } from "../../lib/train";
-import { getDestTrainStations } from "../../lib/volume";
+import { getTrainLine, trainLines } from "../../lib/train";
+import { getVolumeScale, groupTrainVolumes } from "../../lib/volume";
 
 import type { VolumeStateType } from "../../hooks/useVolumeData";
-import type { TrainStationType } from "../../types";
 
 export default function TrainVolume({
-    line, target, onTarget, stations, state,
+    from, to, onFrom, onTo, state,
 }: {
-    line: string;
-    target: string;
-    onTarget: (line: string) => void;
-    stations: TrainStationType[];
+    from: string;
+    to: string;
+    onFrom: (line: string) => void;
+    onTo: (line: string) => void;
     state: VolumeStateType;
 }) {
-    const origins = useMemo(() => stations.map(station => {
-        const id = station.code.split(" ")[0];
-        return {
-            key: station.code, id, code: id, name: station.english,
-            caplet: <StationCaplet code={station.code} to={`/station/${encodeURIComponent(slugifyStation(station.english))}`} />,
-        };
-    }), [stations]);
-    const dests = useMemo(() => (target === line ? stations : getDestTrainStations(line, target)).map(station => {
-        const id = station.code.split(" ")[0];
-        return {
-            key: station.code, id, code: id, name: station.english,
-            caplet: <StationCaplet code={station.code} to={`/station/${encodeURIComponent(slugifyStation(station.english))}`} />,
-        };
-    }), [line, stations, target]);
+    const rows = (line: string) => line === "ALL"
+        ? Object.keys(trainLines).map(id => ({
+            key: id, id, code: id, name: (getTrainLine(id)?.line ?? id).replace(/ (?:MRT|LRT) Line$/, ""),
+            caplet: <StationCaplet code={id} to={`/train/${id.toLowerCase()}`} />,
+        }))
+        : (getTrainLine(line)?.stations ?? []).map(station => {
+            const id = station.code.split(" ")[0];
+            return {
+                key: station.code, id, code: id, name: station.english,
+                caplet: <StationCaplet code={station.code} to={`/station/${encodeURIComponent(slugifyStation(station.english))}`} />,
+            };
+        });
+    const origins = useMemo(() => rows(from), [from]);
+    const dests = useMemo(() => rows(to), [to]);
+    const data = useMemo(() => (state.data ? groupTrainVolumes(state.data, from, to) : undefined), [from, state.data, to]);
+    const both = from === "ALL" && to === "ALL";
+    const scale = getVolumeScale("train", state.day) * (both ? 50 : from === "ALL" || to === "ALL" ? 5 : 1);
+    const options = [
+        <MenuItem key="ALL" value="ALL">All</MenuItem>,
+        ...Object.keys(trainLines).map(id => <MenuItem key={id} value={id}>{id}</MenuItem>),
+    ];
     const controls = (
-        <FormControl size="small">
-            <InputLabel>To</InputLabel>
-            <Select value={target} label="To" onChange={e => onTarget(e.target.value)}>
-                <MenuItem value="ALL">All</MenuItem>
-                {Object.keys(trainLines).map(id => <MenuItem key={id} value={id}>{id}</MenuItem>)}
-            </Select>
-        </FormControl>
+        <>
+            <FormControl size="small">
+                <InputLabel>From</InputLabel>
+                <Select value={from} label="From" onChange={e => onFrom(e.target.value)}>{options}</Select>
+            </FormControl>
+            <FormControl size="small">
+                <InputLabel>To</InputLabel>
+                <Select value={to} label="To" onChange={e => onTo(e.target.value)}>{options}</Select>
+            </FormControl>
+        </>
     );
-    return <VolumeTable mode="train" origins={origins} dests={dests} controls={controls} state={state} />;
+    return (
+        <VolumeTable
+            mode="train" origins={origins} dests={dests} self={both} scale={scale} controls={controls}
+            state={{ ...state, data }}
+        />
+    );
 }

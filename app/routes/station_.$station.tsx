@@ -15,7 +15,7 @@ import StationMap from "../components/station/StationMap";
 import StationStops from "../components/station/StationStops";
 import StationTimings from "../components/station/StationTimings";
 import { groupBusServices } from "../lib/bus";
-import { buildStationNetwork, buildTrainTracks, fillTrainTracks } from "../lib/map";
+import { buildTrainTracks } from "../lib/map";
 import { buildTrainTimings, getTrainLine, trainLines, trainStations } from "../lib/train";
 import { fetchJson } from "../server/storage";
 
@@ -34,17 +34,15 @@ export async function loader({ params }: Route.LoaderArgs) {
     const { exits = [], stops, stations, ...station } = (await fetchJson<StationIndexType>(
         `station/${params.station}.json`, { error: "Failed to fetch station" }
     ))!;
-    const tracks: Record<string, Position[]> = {}, segments: Feature[] = [];
+    const segments: Feature[] = [], maps: Parameters<typeof buildTrainTracks>[0] = [];
     const fetched = await Promise.all(station.lines.map(async line => {
         const [map, schedule] = await Promise.all([
-            fetchJson<FeatureCollection & { tracks?: typeof tracks; directionalTracks?: boolean }>(`map/${line}.geojson`, { optional: true }),
+            fetchJson<FeatureCollection & { tracks?: Record<string, Position[]>; directionalTracks?: boolean }>(
+                `map/${line}.geojson`, { optional: true }
+            ),
             fetchJson<TrainScheduleType>(`train/${line}.json`, { optional: true }),
         ]);
-        if (map && schedule) {
-            Object.assign(
-                tracks, map.directionalTracks && map.tracks ? map.tracks : buildTrainTracks(map.features, getTrainLine(line)?.stations ?? [])
-            );
-        }
+        if (map && schedule) maps.push({ ...map, stations: getTrainLine(line)?.stations ?? [] });
         for (const { geometry } of map?.features ?? []) {
             if (geometry.type === "LineString") segments.push({ type: "Feature", geometry, properties: { lineCode: trainLines[line].prefixes[0] } });
         }
@@ -53,13 +51,36 @@ export async function loader({ params }: Route.LoaderArgs) {
     const { weekly, timings, trips, locations, platformGroups } = buildTrainTimings(
         station.codes, fetched.filter((item): item is NonNullable<typeof item> => Boolean(item)), now
     );
-    fillTrainTracks(tracks, trips);
+    const tracks = buildTrainTracks(maps, trips);
+    const features: Feature[] = [
+        ...exits.map(({ code, coordinates }): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates }, properties: { exit: code } })),
+        ...segments,
+        ...stops.map((stop): Feature => ({
+            type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name },
+        })),
+    ];
+    for (const [slug, rows] of trainStations) {
+        if (slug === params.station) continue;
+        const ids = [...new Set(rows.flatMap(row => row.code.split(" ")))];
+        for (const code of ids) {
+            const point = locations.get(code);
+            if (!point) continue;
+            const shared = ids.filter(id => locations.get(id)?.coordinates.join() === point.coordinates.join());
+            features.push({
+                type: "Feature", geometry: { type: "Point", coordinates: point.coordinates },
+                properties: {
+                    station: code, slug, stationCodes: ids.join(" "), name: rows[0].english, lineCode: point.lineCode,
+                    offset: [0, (shared.indexOf(code) - (shared.length - 1) / 2) * 24],
+                },
+            });
+        }
+    }
     return {
         station: {
             ...station, chinese: names.chinese, malay: names.malay, tamil: names.tamil, weekly, timings, platformGroups,
             coordinates: station.codes.map(code => locations.get(code)?.coordinates).find(Boolean),
         },
-        network: buildStationNetwork(params.station, exits, stops, segments, locations, trainStations),
+        network: { type: "FeatureCollection" as const, features },
         now, tracks, trips,
         stops: stops.map(stop => ({ ...stop, services: groupBusServices(stop.services) })),
         stations: stations.map(row => ({ ...row, services: groupBusServices(row.services) })),

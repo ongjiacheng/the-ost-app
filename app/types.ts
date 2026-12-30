@@ -102,6 +102,7 @@ export type TrainTimingType = {
     platform: string;
     destination: string;
     terminating?: boolean;
+    hidden?: boolean;
     first: number;
     last: number;
     trains: { arrival: number; departure: number }[];

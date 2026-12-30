@@ -17,10 +17,10 @@ import StopMap from "../components/stop/StopMap";
 import StopTimings from "../components/stop/StopTimings";
 import { groupBusServices } from "../lib/bus";
 import { expandRoadName, slugifyStation } from "../lib/format";
-import { buildStopNetwork } from "../lib/map";
+import { buildBusTracks } from "../lib/map";
 import { fetchJson } from "../server/storage";
 
-import type { FeatureCollection, LineString } from "geojson";
+import type { Feature, FeatureCollection, LineString, Position } from "geojson";
 import type { BusArrivalType, StopIndexType } from "../types";
 import type { Route } from "./+types/stop_.$stop";
 
@@ -40,8 +40,36 @@ export async function loader({ params }: Route.LoaderArgs) {
             service, await fetchJson<FeatureCollection<LineString>>(`map/${service}.geojson`, { optional: true }),
         ] as const)
     ));
+    const features: Feature[] = [{
+        type: "Feature", geometry: { type: "Point", coordinates: stop.coordinates }, properties: { stop: stop.code, name: stop.name },
+    }];
+    const points = new Map<string, { name: string; coordinates: Position }>();
+    for (const { name, points: list } of [...nearby, ...stations]) {
+        for (const { code, coordinates } of list ?? []) if (!points.has(code)) points.set(code, { name, coordinates });
+    }
+    for (const [code, { name, coordinates }] of points) {
+        const shared = [...points].filter(([, point]) => point.coordinates.join() === coordinates.join());
+        features.push({
+            type: "Feature", geometry: { type: "Point", coordinates },
+            properties: {
+                station: code, name, lineCode: code.slice(0, 2),
+                offset: [0, (shared.findIndex(([id]) => id === code) - (shared.length - 1) / 2) * 24],
+            },
+        });
+    }
+    const [lng, lat] = stop.coordinates;
+    for (const { service, direction, distance, origin, endpoint } of routes) {
+        const lines = (maps.get(service)?.features ?? []).filter(feature => Number(feature.properties?.direction) === direction);
+        const tracks = buildBusTracks(lines, endpoint ? [] : [{ lng, lat, distance }], origin);
+        for (const [index, coordinates] of tracks.entries()) {
+            features.push({
+                type: "Feature", geometry: { type: "LineString", coordinates },
+                properties: { service, name: `Bus ${service}`, beforeStop: endpoint ? endpoint === "end" : index === 0 },
+            });
+        }
+    }
     return {
-        stop, network: buildStopNetwork(stop, nearby, stations, routes, maps), now: Date.now(), nearby,
+        stop, network: { type: "FeatureCollection" as const, features }, now: Date.now(), nearby,
         roads: roads.map(row => ({ ...row, services: groupBusServices(row.services) })),
         stations: stations.map(({ name, code, services: list }) => ({ name, code, services: groupBusServices(list) })),
     };

@@ -16,8 +16,9 @@ import Typography from "@mui/material/Typography";
 
 import Toggle from "../Toggle";
 import { useBusArrival } from "../../hooks/useBusArrival";
-import { busOccupancyMap, busTypeMap, formatBusArrival, formatBusTime, getBusDayType } from "../../lib/bus";
+import { busLoadMap, busTypeMap, formatBusArrival } from "../../lib/bus";
 import { compareNumeric } from "../../lib/format";
+import { getDayType } from "../../lib/time";
 
 import type { BusArrivalType, StopIndexType } from "../../types";
 
@@ -36,7 +37,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
     const available = services?.some(service =>
         [service.NextBus, service.NextBus2, service.NextBus3].some(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival)))
     );
-    const weekly = selection ?? (services !== undefined && !available), current = getBusDayType(time);
+    const weekly = selection ?? (services !== undefined && !available), current = getDayType(time, 3);
 
     useEffect(() => { const timer = setInterval(() => setTime(Date.now()), 1000); return () => clearInterval(timer); }, []);
     useBusArrival(code, Math.floor((time - now) / 20_000), onRefresh);
@@ -102,9 +103,10 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                             key={key}
                                             sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}
                                         >
-                                            {(["First", "Last"] as const).map(label => (
-                                                <Box key={label}>{formatBusTime(row[`${key}_${label}Bus`])}</Box>
-                                            ))}
+                                            {(["First", "Last"] as const).map(label => {
+                                                const clock = row[`${key}_${label}Bus`]?.replace(":", "") ?? "";
+                                                return <Box key={label}>{/^\d{4}$/.test(clock) ? `${clock.slice(0, 2)}:${clock.slice(2)}` : "—"}</Box>;
+                                            })}
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -146,7 +148,7 @@ export default function StopTimings({ stop, now, services, onRefresh }: StopTimi
                                         {label && <Typography component="div" variant="caption">{label}</Typography>}
                                     </TableCell>
                                     {arrivals.map(({ bus, schedule }, i) => {
-                                        const load = busOccupancyMap[bus?.Load];
+                                        const load = busLoadMap[bus?.Load];
                                         return (
                                             <TableCell key={i} sx={{ p: 0.5 }}>
                                                 <Stack

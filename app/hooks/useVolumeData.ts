@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { getPeriodDays } from "../lib/time";
+import holidays from "../assets/holidays.json";
 
 import type { VolumeMapType, VolumeModeType } from "../types";
 
@@ -28,7 +28,17 @@ export function useVolumeData({
     const key = period ? `${period}|${scope}` : "";
     const entry = key ? cache[key] : undefined;
     const loading = active && (!ready || Boolean(key && !entry));
-    const days = period ? getPeriodDays(period)[weekday ? 0 : 1] : 1;
+    let days = 1;
+    if (period) {
+        const year = Number(period.slice(0, 4)), month = Number(period.slice(4));
+        const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        let off = 0;
+        for (let date = 1; date <= total; date++) {
+            const dow = new Date(Date.UTC(year, month - 1, date)).getUTCDay();
+            if (!dow || dow === 6 || holidays.includes(`${period.slice(0, 4)}-${period.slice(4)}-${String(date).padStart(2, "0")}`)) off++;
+        }
+        days = weekday ? total - off : off;
+    }
 
     useEffect(() => {
         if (!active || (key && cache[key])) return;

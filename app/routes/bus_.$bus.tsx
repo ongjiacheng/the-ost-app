@@ -19,7 +19,8 @@ import BusVolume from "../components/bus/BusVolume";
 import { useVolumeData } from "../hooks/useVolumeData";
 import { useYouTube } from "../hooks/useYouTube";
 import { estimateBusDuration } from "../lib/bus";
-import { computeBusVolumes, sliceBusSegments } from "../lib/volume";
+import { buildBusTracks } from "../lib/map";
+import { buildBusVolumes } from "../lib/volume";
 import { fetchJson } from "../server/storage";
 
 import type { FeatureCollection, LineString } from "geojson";
@@ -80,11 +81,14 @@ export default function Bus({
         () => ({ ...maps, features: maps.features.filter(feature => String(feature.properties?.direction) === String(direction)) }),
         [maps, direction]
     );
-    const paths = useMemo(() => sliceBusSegments(map, route), [map, route]);
+    const paths = useMemo(
+        () => buildBusTracks(map.features, route.map(stop => ({ lng: stop.Longitude, lat: stop.Latitude, distance: stop.Distance }))),
+        [map, route]
+    );
     const origins = useMemo(() => route.slice(0, -1).map(stop => ({ code: stop.BusStopCode })), [route]);
     const dests = useMemo(() => route.slice(1).map(stop => ({ code: stop.BusStopCode })), [route]);
     const volume = useVolumeData({ active: journey, mode: "bus", origins, dests, service: code, direction });
-    const overlay = useMemo(() => journey && volume.data ? computeBusVolumes(
+    const overlay = useMemo(() => journey && volume.data ? buildBusVolumes(
         route, paths, volume.data, { weekday: volume.weekday, day: volume.day, hour: volume.hour, days: volume.days },
         typeof volume.selected === "number" ? volume.selected : null, volume.flow,
         volume.estimated && Array.isArray(volume.capacity) ? volume.capacity : undefined

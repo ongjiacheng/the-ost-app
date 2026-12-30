@@ -29,15 +29,16 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 type Row = { key: string | number; id: string | number; code: string; name: string; caplet: ReactNode };
 
 export default function VolumeTable({
-    mode, origins, dests = origins, directed, controls, state,
+    mode, origins, dests = origins, directed, self, scale: custom, controls, state,
 }: {
-    mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; controls?: ReactNode; state: VolumeStateType;
+    mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; self?: boolean; scale?: number;
+    controls?: ReactNode; state: VolumeStateType;
 }) {
     const {
         periods, period, setPeriod, day, setDay, hour, setHour, weekday, setWeekday,
         estimated, setEstimated, canEstimate, loading, days, data, selected, setSelected, flow, setFlow,
     } = state;
-    const scale = getVolumeScale(mode, day);
+    const scale = custom ?? getVolumeScale(mode, day);
     const pick = (id: string | number, next: "from" | "to") => {
         if (selected === id && flow === next) setSelected(null);
         else { setSelected(id); setFlow(next); }
@@ -47,7 +48,7 @@ export default function VolumeTable({
         backgroundColor: "background.paper",
         ...(on && { backgroundImage: `linear-gradient(${theme.palette.action.selected}, ${theme.palette.action.selected})` }),
     });
-    const rows = data ? origins.map((origin, i) => dests.map((dest, j) => (directed ? i <= j : origin.code !== dest.code)
+    const rows = data ? origins.map((origin, i) => dests.map((dest, j) => (directed ? i <= j : self || origin.code !== dest.code)
         ? getVolumeCount(data[origin.code]?.[dest.code]?.[weekday ? 0 : 1], { day, hour, days })
         : null)) : [];
     const rsums = rows.map(list => list.reduce<number>((sum, val) => sum + (val ?? 0), 0));

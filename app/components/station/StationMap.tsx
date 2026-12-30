@@ -7,9 +7,9 @@ import * as maplibre from "maplibre-gl";
 
 import MapView from "../MapView";
 import { useMapLibre } from "../../hooks/useMapLibre";
-import { addCapletShape, addTrainShape, createStationCaplet, createStopCaplet, interpolateTrainLocation, popupStyle } from "../../lib/map";
+import { addCapletShape, addTrainShape, buildTrainFeatures, createCaplet, popupStyle } from "../../lib/map";
 import { formatClock } from "../../lib/time";
-import { lightTrainLines, trainLineMap } from "../../lib/train";
+import { lightTrainLines, trainThemeMap } from "../../lib/train";
 
 import type { FeatureCollection, Position } from "geojson";
 
@@ -30,7 +30,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
     const { container } = useMapLibre({
         center: station.coordinates as [number, number] | undefined, zoom: 17, disabled: !station.coordinates, dep: station.name,
         onLoad: (map, mode) => {
-            const colors = Object.fromEntries(Object.entries(trainLineMap).map(([code, value]) => [code, value[mode]]));
+            const colors = Object.fromEntries(Object.entries(trainThemeMap).map(([code, value]) => [code, value[mode]]));
             const content = document.createElement("div"), identifier = document.createElement("strong"), detail = document.createElement("em");
             const popup = new maplibre.Popup({ closeButton: false, closeOnClick: false }).setDOMContent(content);
             detail.style.display = "block";
@@ -88,7 +88,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
                                 const x = i * 40 + 18;
                                 badge.beginPath();
                                 badge.arc(x, 18, 18, 0, 2 * Math.PI);
-                                badge.fillStyle = trainLineMap[prefix]?.light ?? palette.primary.main;
+                                badge.fillStyle = trainThemeMap[prefix]?.light ?? palette.primary.main;
                                 badge.fill();
                                 badge.fillStyle = lightTrainLines.has(prefix) ? "#222" : "#FFF";
                                 badge.fillText(label, x, 18, 30);
@@ -130,7 +130,7 @@ export default function StationMap({ station, network, tracks, trips }: StationM
                         popup.setOffset(8);
                     } else if (data?.stop || data?.station) {
                         content.style.cssText = "color:#222";
-                        content.replaceChildren(...(data.stop ? [createStopCaplet(data.stop)] : createStationCaplet(data.stationCodes)), data.name);
+                        content.replaceChildren(...createCaplet(data.stop ? "stop" : "station", data.stop ?? data.stationCodes), data.name);
                         popup.setOffset(10);
                     } else return popup.remove();
                     popup.setLngLat(event.lngLat).addTo(map);
@@ -151,20 +151,10 @@ export default function StationMap({ station, network, tracks, trips }: StationM
     useEffect(() => {
         if (!source || !trips.length) return;
         const runs = trips
-            .flatMap(({ runs, stops, lineCode: prefix, name }) => runs.map(([start, run]) => ({ start, run, name, stops, prefix })))
+            .flatMap(({ runs, stops, lineCode, name }) => runs.map(([start, run]) => ({ start, run, name, stops, lineCode })))
             .sort((a, b) => a.start - b.start);
         const timer = setInterval(() => {
-            const now = Date.now() / 1000, features: FeatureCollection["features"] = [];
-            for (const { start, run, name, prefix, stops } of runs) {
-                if (start > now) break;
-                const pos = interpolateTrainLocation(stops, tracks, now - start);
-                if (!pos) continue;
-                features.push({
-                    type: "Feature", geometry: { type: "Point", coordinates: pos.coordinates },
-                    properties: { run, name, lineCode: prefix, departure: start + pos.departure, arrival: start + pos.arrival, bearing: pos.bearing },
-                });
-            }
-            source.setData({ type: "FeatureCollection", features });
+            source.setData({ type: "FeatureCollection", features: buildTrainFeatures(runs, tracks, Date.now() / 1000) });
         }, 100);
         return () => clearInterval(timer);
     }, [source, trips, tracks]);
