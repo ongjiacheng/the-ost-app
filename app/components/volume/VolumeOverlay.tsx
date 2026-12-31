@@ -5,11 +5,11 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
-import StationCaplet from "./StationCaplet";
-import StopCaplet from "./StopCaplet";
-import Toggle from "./Toggle";
+import StationCaplet from "../StationCaplet";
+import StopCaplet from "../StopCaplet";
+import Toggle from "../Toggle";
 
-import type { VolumeMapDataType } from "../lib/volume";
+import type { VolumeMapDataType } from "../../lib/volume";
 
 export default function VolumeOverlay({
     volume, onFlow, onClear, lockFlow,

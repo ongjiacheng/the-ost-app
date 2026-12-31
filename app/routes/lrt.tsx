@@ -1,7 +1,7 @@
 import Train from "../components/train/Train";
 import type { Route } from "./+types/lrt";
 
-export { loader } from "./train_.$train";
+export { clientLoader, loader } from "./train_.$train";
 
 export function meta() {
     return [{ title: "LRT Stations | One Stop Transport" }];

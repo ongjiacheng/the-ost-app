@@ -6,7 +6,7 @@ import { buildVolumes, uploadVolumes } from "../server/pipelines/od-volume";
 import { buildMap } from "../server/pipelines/osm-map";
 import { buildSiteIndex } from "../server/pipelines/site-index";
 import { buildTrainSchedules } from "../server/pipelines/train-schedules";
-import { base, saveJson, type Bucket } from "../server/storage";
+import { base, dropCache, saveJson, type Bucket } from "../server/storage";
 
 import type { Route } from "./+types/api.update";
 
@@ -99,8 +99,10 @@ export async function action({ request }: Route.ActionArgs) {
                 let done = 0;
                 emit(`Uploading (0/${files.length})...`);
                 await Promise.all(files.map(async file => {
-                    await bucket.file(`timecodes/${file.name}`)
+                    const target = `timecodes/${file.name}`;
+                    await bucket.file(target)
                         .save(Buffer.from(await file.arrayBuffer()), { gzip: true, metadata: { cacheControl: "no-cache" } });
+                    dropCache(target);
                     emit(`Uploading (${++done}/${files.length})...`);
                 }));
                 return files.length === 1 ? `Uploaded ${files[0].name} to timecodes.` : `Uploaded ${files.length} timecode files.`;
@@ -115,11 +117,12 @@ export async function action({ request }: Route.ActionArgs) {
                 emit(`Uploading (0/${files.length})...`);
                 for (let i = 0; i < files.length; i += 50) {
                     await Promise.all(files.slice(i, i + 50).map(async file => {
-                        const geo = file.name === "bikethrough.geojson";
-                        await bucket.file(geo ? file.name : `bikethrough/${file.name}`).save(Buffer.from(await file.arrayBuffer()), {
+                        const geo = file.name === "bikethrough.geojson", target = geo ? file.name : `bikethrough/${file.name}`;
+                        await bucket.file(target).save(Buffer.from(await file.arrayBuffer()), {
                             gzip: true, resumable: false,
                             metadata: { contentType: geo ? "application/geo+json" : "application/json", cacheControl: "no-cache" },
                         });
+                        dropCache(target);
                         emit(`Uploading (${++done}/${files.length})...`);
                     }));
                 }

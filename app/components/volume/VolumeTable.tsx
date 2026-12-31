@@ -2,15 +2,7 @@ import type { ReactNode } from "react";
 
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
-import FormControl from "@mui/material/FormControl";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
-import Select from "@mui/material/Select";
-import Slider from "@mui/material/Slider";
-import Stack from "@mui/material/Stack";
-import Switch from "@mui/material/Switch";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -19,13 +11,13 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
-import { getVolumeCount, getVolumeScale } from "../lib/volume";
+import VolumeControls from "./VolumeControls";
+import { getVolumeCount, getVolumeScale } from "../../lib/volume";
 
 import type { Theme } from "@mui/material/styles";
-import type { VolumeStateType } from "../hooks/useVolumeData";
-import type { VolumeModeType } from "../types";
+import type { VolumeStateType } from "../../hooks/useVolumeData";
+import type { VolumeModeType } from "../../types";
 
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 type Row = { key: string | number; id: string | number; code: string; name: string; caplet: ReactNode };
 
 export default function VolumeTable({
@@ -34,10 +26,7 @@ export default function VolumeTable({
     mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; self?: boolean; scale?: number;
     controls?: ReactNode; state: VolumeStateType;
 }) {
-    const {
-        periods, period, setPeriod, day, setDay, hour, setHour, weekday, setWeekday,
-        estimated, setEstimated, canEstimate, loading, days, data, selected, setSelected, flow, setFlow,
-    } = state;
+    const { periods, day, hour, weekday, loading, days, data, selected, setSelected, flow, setFlow } = state;
     const scale = custom ?? getVolumeScale(mode, day);
     const pick = (id: string | number, next: "from" | "to") => {
         if (selected === id && flow === next) setSelected(null);
@@ -59,45 +48,7 @@ export default function VolumeTable({
         <Container sx={{ maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             {loading ? "Loading" : !periods.length ? "No passenger volume data available." : (
                 <>
-                    <Stack
-                        direction="row" spacing={2}
-                        sx={{ justifyContent: "center", flexWrap: "wrap", rowGap: 1, mb: day ? 1 : 0, flexShrink: 0 }}
-                    >
-                        <FormControl size="small">
-                            <InputLabel>Period</InputLabel>
-                            <Select value={period} label="Period" onChange={e => setPeriod(e.target.value)}>
-                                {periods.map(item => (
-                                    <MenuItem key={item} value={item}>{`${months[Number(item.slice(4)) - 1]} ${item.slice(0, 4)}`}</MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                        {controls}
-                        <FormControlLabel
-                            control={<Switch checked={weekday} onChange={e => setWeekday(e.target.checked)} />}
-                            label={weekday ? "Weekday" : "Weekend"}
-                        />
-                        <FormControlLabel
-                            control={<Switch checked={day} onChange={e => setDay(e.target.checked)} />}
-                            label={day ? "By Day" : "By Hour"}
-                        />
-                        {canEstimate && (
-                            <FormControlLabel
-                                control={<Switch checked={estimated} onChange={e => setEstimated(e.target.checked)} />}
-                                label={estimated ? "Estimated" : "Raw"}
-                            />
-                        )}
-                    </Stack>
-                    {!day && (
-                        <Stack direction="row" spacing={2} sx={{ px: 2, pt: 0.5, pb: 0, alignItems: "center", flexShrink: 0 }}>
-                            <Typography id="hour-slider" sx={{ whiteSpace: "nowrap" }}>
-                                {`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}
-                            </Typography>
-                            <Slider
-                                aria-labelledby="hour-slider" value={hour} max={23} marks valueLabelDisplay="auto"
-                                onChange={(_, value) => setHour(value as number)}
-                            />
-                        </Stack>
-                    )}
+                    <VolumeControls state={state} controls={controls} />
                     <TableContainer
                         component={Paper} tabIndex={0} role="region" aria-label="Origin-Destination Volumes"
                         sx={{ flex: 1, minHeight: 0, overflow: "auto" }}

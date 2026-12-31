@@ -1,18 +1,12 @@
-import { useNavigate, type LoaderFunctionArgs } from "react-router";
-
-import Box from "@mui/material/Box";
-import Container from "@mui/material/Container";
-
-import Header from "../components/Header";
-import Toggle from "../components/Toggle";
-import TrainMap from "../components/train/TrainMap";
-import TrainTable from "../components/train/TrainTable";
+import Train from "../components/train/Train";
+import { getCache, GTFS_TTL, loadCache } from "../lib/cache";
 import { slugifyStation } from "../lib/format";
 import { buildTrainTracks } from "../lib/map";
 import { buildTrainTrips, getTrainLine, trainLines, trainStations } from "../lib/train";
 import { fetchJson } from "../server/storage";
 
 import type { Feature, FeatureCollection, Position } from "geojson";
+import type { ClientLoaderFunctionArgs, LoaderFunctionArgs } from "react-router";
 import type { TrainScheduleType } from "../types";
 import type { Route } from "./+types/train_.$train";
 
@@ -51,7 +45,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
                     },
                 };
             });
-            if (!line) lines[id] = { type: "FeatureCollection", features: built };
+            lines[id] = { type: "FeatureCollection", features: built };
             maps.push({ ...map, stations: group ?? [] });
             if (!line || id === line) network.features.push(...built);
         }
@@ -60,28 +54,19 @@ export async function loader({ params }: LoaderFunctionArgs) {
     return { network, line, tracks: buildTrainTracks(maps, trips), trips, lines };
 }
 
+type TrainData = Awaited<ReturnType<typeof loader>>;
+
+export async function clientLoader({ params, serverLoader }: ClientLoaderFunctionArgs): Promise<TrainData> {
+    const line = params.train?.toUpperCase(), all = line ? getCache<TrainData>("train:ALL") : undefined;
+    if (line && all?.lines[line]) {
+        return {
+            network: all.lines[line], line, tracks: all.tracks, lines: all.lines,
+            trips: all.trips.filter(trip => trip.lineCode === trainLines[line].prefixes[0]),
+        };
+    }
+    return loadCache(`train:${line ?? "ALL"}`, () => serverLoader() as Promise<TrainData>, GTFS_TTL);
+}
+
 export default function TrainLine({ loaderData }: Route.ComponentProps) {
-    const navigate = useNavigate(), line = loaderData.line!, lrt = line.endsWith("LRT"), group = getTrainLine(line)!;
-    return (
-        <Container sx={{ pb: 2 }}>
-            <Header
-                breadcrumbs={[{ label: "Home", to: "/" }, { label: lrt ? "LRT" : "MRT", to: lrt ? "/lrt" : "/mrt" }, { label: line }]}
-                title={group.line.replace(lrt ? " Line" : " MRT", "")} variant="h3"
-                action={
-                    <Toggle
-                        ariaLabel="Line" value={line}
-                        options={[
-                            { value: "all", label: "All" },
-                            ...Object.keys(trainLines).filter(code => code.endsWith("LRT") === lrt).map(code => ({ value: code, label: code })),
-                        ]}
-                        onChange={code => navigate(code === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${code.toLowerCase()}`, { preventScrollReset: true })}
-                    />
-                }
-            />
-            <TrainMap key={line} {...loaderData} />
-            <Box sx={{ mt: 2 }}>
-                <TrainTable table={group.stations} lrt={lrt} />
-            </Box>
-        </Container>
-    );
+    return <Train key={loaderData.line} mode={loaderData.line!.endsWith("LRT") ? "lrt" : "mrt"} mapData={loaderData} />;
 }

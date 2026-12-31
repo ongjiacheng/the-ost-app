@@ -16,6 +16,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
 import groups from "../../assets/stations.json";
+import { CROWD_TTL, fetchTrainCrowd } from "../../lib/cache";
 import { compareNumeric, slugifyStation } from "../../lib/format";
 import { formatClock, getDayType, getSgtMidnight } from "../../lib/time";
 import { lightTrainLines, trainLoadMap, trainThemeMap } from "../../lib/train";
@@ -52,7 +53,7 @@ export type StationTimingsProps = {
 export default function StationTimings({ station, now }: StationTimingsProps) {
     const [time, setTime] = useState(now), [selection, setWeekly] = useState<boolean>();
     const [crowd, setCrowd] = useState<Record<string, TrainCrowdType>>({});
-    const midnight = getSgtMidnight(time / 1000) * 1000, { lines, codes } = station, refresh = Math.floor(time / 600_000);
+    const midnight = getSgtMidnight(time / 1000) * 1000, { lines, codes } = station, refresh = Math.floor(time / CROWD_TTL);
     const schedules = codes.map(code => {
         const timings = station.timings.filter(row => row.code === code);
         const day = timings.find(row => row.day < midnight && row.last + 6000 > time)?.day ?? midnight;
@@ -67,15 +68,12 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
     useEffect(() => { const timer = setInterval(() => setTime(Date.now()), 1000); return () => clearInterval(timer); }, []);
     useEffect(() => {
         if (!lines.length) return;
-        const query = new URLSearchParams(lines.map(code => ["Line", code]));
-        for (const code of codes) query.append("Station", code);
-        const controller = new AbortController(), { signal } = controller;
-        fetch(`/api/train-crowd?${query}`, { signal })
-            .then(response => { if (!response.ok) throw new Error(`Train crowd request failed: ${response.status}`); return response.json(); })
-            .then(data => { if (!signal.aborted) setCrowd(data); })
-            .catch(() => { if (!signal.aborted) setCrowd({}); });
+        const controller = new AbortController();
+        fetchTrainCrowd(lines, controller.signal)
+            .then(data => { if (!controller.signal.aborted) setCrowd(data); })
+            .catch(() => { if (!controller.signal.aborted) setCrowd({}); });
         return () => controller.abort();
-    }, [lines, codes, refresh]);
+    }, [lines, refresh]);
 
     return (
         <Paper

@@ -14,6 +14,7 @@ import Video from "../components/Video";
 import TrackMap from "../components/pc/TrackMap";
 import TrackTable from "../components/pc/TrackTable";
 import { useYouTube } from "../hooks/useYouTube";
+import { loadCache, setCache } from "../lib/cache";
 import { fetchJson } from "../server/storage";
 
 import type { FeatureCollection } from "geojson";
@@ -72,7 +73,11 @@ export async function loader({ params }: Route.LoaderArgs) {
     return { track, linked, description, network: network! };
 }
 
-export default function ParkConnector({ loaderData: { track, linked, description, network } }: Route.ComponentProps) {
+export function clientLoader({ params, serverLoader }: Route.ClientLoaderArgs) { return loadCache(`pc:${params.pcn}`, serverLoader); }
+
+export default function ParkConnector({ loaderData, params }: Route.ComponentProps) {
+    const { track, linked, description, network } = loaderData;
+    useEffect(() => { setCache(`pc:${params.pcn}`, loaderData); }, [loaderData, params.pcn]);
     const location = useLocation(), navigate = useNavigate();
     const state = location.state as { time?: number; autoplay?: boolean; position?: [number, number]; bound?: string } | null;
     const ended = useRef(false);

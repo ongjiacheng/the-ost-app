@@ -353,3 +353,61 @@ export function buildTrainVolumes(
         "train", filter, percent, focused ? selected : null, focused ? nodes.get(selected!) : undefined, dir, [...nodes.values()], segments, arcs
     );
 }
+
+export type VolumeMetaType = { codes?: string; name: string; coordinates: Position };
+
+export type NodeVolumeDataType = VolumeMapDataType & { hourly: [number[], number[]] };
+
+export function buildNodeVolumes(
+    mode: VolumeModeType, anchor: { code: string; codes?: string; name: string; coordinates?: Position },
+    data: VolumeMapType | undefined, meta: Record<string, VolumeMetaType> | undefined, filter: VolumeFilterType, flow: "from" | "to"
+): NodeVolumeDataType {
+    const day = filter.weekday ? 0 : 1, board = Array<number>(24).fill(0), alight = Array<number>(24).fill(0);
+    const add = (target: number[], counts: number[] | undefined) => {
+        if (!counts?.length) return;
+        for (let i = 1; i < counts.length; i++) target[counts[0] + i - 1] += counts[i];
+    };
+    let boardings = 0, alightings = 0;
+    const peers: VolumeNodeType[] = [];
+    if (data) {
+        for (const [dest, pair] of Object.entries(data[anchor.code] ?? {})) {
+            if (dest === anchor.code) continue;
+            add(board, pair[day]);
+            const count = getVolumeCount(pair[day], filter);
+            boardings += count;
+            if (flow === "from" && count > 0) {
+                const info = meta?.[dest];
+                peers.push({
+                    id: dest, code: dest, codes: info?.codes, name: info?.name ?? dest, coordinates: info?.coordinates ?? [],
+                    boardings: 0, alightings: count, value: count,
+                });
+            }
+        }
+        for (const [origin, entries] of Object.entries(data)) {
+            if (origin === anchor.code || !entries[anchor.code]) continue;
+            const pair = entries[anchor.code];
+            add(alight, pair[day]);
+            const count = getVolumeCount(pair[day], filter);
+            alightings += count;
+            if (flow === "to" && count > 0) {
+                const info = meta?.[origin];
+                peers.push({
+                    id: origin, code: origin, codes: info?.codes, name: info?.name ?? origin, coordinates: info?.coordinates ?? [],
+                    boardings: count, alightings: 0, value: count,
+                });
+            }
+        }
+    }
+    const total = flow === "from" ? boardings : alightings;
+    peers.sort((a, b) => b.value - a.value);
+    if (total) for (const peer of peers) peer.share = peer.value / total;
+    const head: VolumeNodeType = {
+        id: anchor.code, code: anchor.code, codes: anchor.codes, name: anchor.name,
+        coordinates: anchor.coordinates ?? meta?.[anchor.code]?.coordinates ?? [],
+        boardings, alightings, value: total,
+    };
+    return {
+        ...finalizeVolumes(mode, filter, false, anchor.code, head, flow, [head, ...peers], []),
+        hourly: [board.map(v => Math.round(v / filter.days)), alight.map(v => Math.round(v / filter.days))],
+    };
+}

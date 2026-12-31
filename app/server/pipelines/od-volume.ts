@@ -51,8 +51,10 @@ async function saveVolumes(bucket: Bucket, items: { mode: VolumeModeType; period
         if (mode === "train") uploads.push([`pv/train/${period}.json`, od]);
         else {
             const shards: Record<string, VolumeMapType> = {};
-            for (const [origin, dests] of Object.entries(od)) (shards[origin.slice(0, 2)] ??= {})[origin] = dests;
-            for (const [prefix, data] of Object.entries(shards)) uploads.push([`pv/bus/${period}/${prefix}.json`, data]);
+            for (const [origin, dests] of Object.entries(od)) {
+                for (const [dest, pair] of Object.entries(dests)) ((shards[`${origin[0]}-${dest[0]}`] ??= {})[origin] ??= {})[dest] = pair;
+            }
+            for (const [tile, data] of Object.entries(shards)) uploads.push([`pv/bus/${period}/${tile}.json`, data]);
         }
         periods[mode] = [...new Set([...periods[mode], period])].sort();
     }

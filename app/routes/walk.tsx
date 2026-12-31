@@ -1,8 +1,11 @@
+import { useEffect } from "react";
+
 import Container from "@mui/material/Container";
 import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
 
 import Header from "../components/Header";
 import VideoTable from "../components/VideoTable";
+import { loadCache, setCache } from "../lib/cache";
 import { fetchJson } from "../server/storage";
 
 import type { VideoType } from "../types";
@@ -16,7 +19,11 @@ export async function loader() {
     return { videos: (await fetchJson<VideoType[]>("walking_tours.json", { error: "Failed to fetch walking tours" }))! };
 }
 
-export default function Walk({ loaderData: { videos } }: Route.ComponentProps) {
+export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return loadCache("walk", serverLoader); }
+
+export default function Walk({ loaderData }: Route.ComponentProps) {
+    const { videos } = loaderData;
+    useEffect(() => { setCache("walk", loaderData); }, [loaderData]);
     return (
         <Container sx={{ pb: 2 }}>
             <Header

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import Container from "@mui/material/Container";
@@ -14,6 +15,7 @@ import Header from "../components/Header";
 import MapView from "../components/MapView";
 import Toggle from "../components/Toggle";
 import { useMapLibre } from "../hooks/useMapLibre";
+import { loadCache, setCache } from "../lib/cache";
 import { createCaplet, popupStyle } from "../lib/map";
 import { fetchJson } from "../server/storage";
 
@@ -28,10 +30,13 @@ export async function loader() {
     };
 }
 
+export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return loadCache("bus", serverLoader); }
+
 const views = [{ value: "type", label: "Type / Number" }, { value: "package", label: "Package / Operator" }];
 
-export default function Buses({ loaderData: { stops } }: Route.ComponentProps) {
-    const [params, setParams] = useSearchParams();
+export default function Buses({ loaderData }: Route.ComponentProps) {
+    const { stops } = loaderData, [params, setParams] = useSearchParams();
+    useEffect(() => { setCache("bus", loaderData); }, [loaderData]);
     const view = params.get("view") === "package" ? "package" : "type", operator = params.get("operator");
     return (
         <Container sx={{ pb: 2 }}>

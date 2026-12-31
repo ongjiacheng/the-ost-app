@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
 
 import Box from "@mui/material/Box";
@@ -10,6 +10,7 @@ import TramIcon from "@mui/icons-material/Tram";
 
 import stations from "../../assets/stations.json";
 import { useVolumeData } from "../../hooks/useVolumeData";
+import { GTFS_TTL, setCache } from "../../lib/cache";
 import { getTrainLine, trainLines } from "../../lib/train";
 import { buildTrainVolumes } from "../../lib/volume";
 import Header from "../Header";
@@ -63,8 +64,10 @@ const toNodes = (input: FeatureCollection | (FeatureCollection | undefined)[] | 
 };
 
 export default function Train({ mode, mapData }: TrainProps) {
-    const navigate = useNavigate(), lrt = mode === "lrt", label = lrt ? "LRT" : "MRT";
-    const [journey, setJourney] = useState(false), [pick, setPick] = useState({ from: "ALL", to: "ALL" });
+    const navigate = useNavigate(), lrt = mode === "lrt", label = lrt ? "LRT" : "MRT", line = mapData.line;
+    const group = line ? getTrainLine(line) : undefined;
+    useEffect(() => { setCache(`train:${line ?? "ALL"}`, mapData, GTFS_TTL, true); }, [line, mapData]);
+    const [journey, setJourney] = useState(false), [pick, setPick] = useState({ from: line ?? "ALL", to: line ?? "ALL" });
     const orig = pick.from, dest = pick.to, same = orig !== "ALL" && orig === dest;
     const origins = useMemo(() => pickStations(orig, dest).map(s => ({ code: s.code.split(" ")[0] })), [dest, orig]);
     const dests = useMemo(() => pickStations(dest, orig).map(s => ({ code: s.code.split(" ")[0] })), [dest, orig]);
@@ -80,13 +83,15 @@ export default function Train({ mode, mapData }: TrainProps) {
         }));
     }, [dest, mapData.tracks, orig]);
     const target = useMemo<FeatureCollection | null>(() => {
-        if (orig === "ALL" || dest === "ALL") return null;
+        if (orig === "ALL" || dest === "ALL") {
+            return line ? { type: "FeatureCollection", features: Object.values(mapData.lines).flatMap(item => item.features) } : null;
+        }
         if (same) return mapData.lines[orig] ?? null;
         return {
             type: "FeatureCollection",
             features: [...(mapData.lines[orig]?.features ?? []), ...(mapData.lines[dest]?.features ?? [])],
         };
-    }, [dest, mapData.lines, orig, same]);
+    }, [dest, line, mapData.lines, orig, same]);
     const overlay = useMemo(() => journey && volume.data ? buildTrainVolumes(
         from, to, same, tracks, volume.data,
         { weekday: volume.weekday, day: volume.day, hour: volume.hour, days: volume.days },
@@ -104,20 +109,26 @@ export default function Train({ mode, mapData }: TrainProps) {
     return (
         <Container sx={{ pb: 2 }}>
             <Header
-                breadcrumbs={[{ label: "Home", to: "/" }, { label }]}
-                title={label}
-                icon={lrt
+                breadcrumbs={line
+                    ? [{ label: "Home", to: "/" }, { label, to: lrt ? "/lrt" : "/mrt" }, { label: line }]
+                    : [{ label: "Home", to: "/" }, { label }]}
+                title={group ? group.line.replace(lrt ? " Line" : " MRT", "") : label}
+                variant={line ? "h3" : undefined}
+                icon={line ? undefined : lrt
                     ? <TramIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                     : <SubwayIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
                 action={
                     <Toggle
                         ariaLabel="Line"
-                        value="all"
+                        value={line ?? "all"}
                         options={[
                             { value: "all", label: "All" },
                             ...Object.keys(trainLines).filter(id => id.endsWith("LRT") === lrt).map(id => ({ value: id, label: id })),
                         ]}
-                        onChange={id => { if (id !== "all") navigate(`/train/${id.toLowerCase()}`); }}
+                        onChange={id => {
+                            if (id === (line ?? "all")) return;
+                            navigate(id === "all" ? (lrt ? "/lrt" : "/mrt") : `/train/${id.toLowerCase()}`, { preventScrollReset: Boolean(line) });
+                        }}
                     />
                 }
             />
@@ -132,18 +143,28 @@ export default function Train({ mode, mapData }: TrainProps) {
                     onChange={value => { setJourney(value); if (!value) volume.setSelected(null); }}
                 />
             </Box>
-            {!journey && stations.filter(group => group.line.endsWith(` ${label} Line`)).map(group => (
-                <Stack component="section" key={group.line} sx={{ mt: 3, textAlign: "left" }}>
-                    <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>{group.line}</Typography>
+            {!journey && (group ? (
+                <Box sx={{ mt: 2 }}>
                     <TrainTable table={group.stations} lrt={lrt} />
+                </Box>
+            ) : stations.filter(item => item.line.endsWith(` ${label} Line`)).map(item => (
+                <Stack component="section" key={item.line} sx={{ mt: 3, textAlign: "left" }}>
+                    <Typography component="h2" variant="h5" sx={{ mb: 1, textAlign: "center" }}>{item.line}</Typography>
+                    <TrainTable table={item.stations} lrt={lrt} />
                 </Stack>
-            ))}
+            )))}
             {journey && (
                 <Box sx={{ mt: 2 }}>
                     <TrainVolume
                         from={orig} to={dest} state={volume}
-                        onFrom={next => { setPick(prev => ({ ...prev, from: next })); volume.setSelected(null); }}
-                        onTo={next => { setPick(prev => ({ ...prev, to: next })); volume.setSelected(null); }}
+                        onFrom={next => {
+                            setPick(prev => ({ from: next, to: line && next !== line ? line : prev.to }));
+                            volume.setSelected(null);
+                        }}
+                        onTo={next => {
+                            setPick(prev => ({ from: line && next !== line ? line : prev.from, to: next }));
+                            volume.setSelected(null);
+                        }}
                     />
                 </Box>
             )}

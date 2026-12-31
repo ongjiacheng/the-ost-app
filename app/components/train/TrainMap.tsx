@@ -4,8 +4,9 @@ import { useTheme } from "@mui/material/styles";
 import * as maplibre from "maplibre-gl";
 
 import MapView from "../MapView";
-import VolumeOverlay from "../VolumeOverlay";
+import VolumeOverlay from "../volume/VolumeOverlay";
 import { SINGAPORE_BOUNDS, useMapLibre } from "../../hooks/useMapLibre";
+import { clearCache, CROWD_TTL, fetchTrainCrowd, GTFS_TTL } from "../../lib/cache";
 import { addTrainShape, buildTrainFeatures, createCaplet, popupStyle } from "../../lib/map";
 import { formatClock } from "../../lib/time";
 import { trainLines, trainLoadMap, trainThemeMap } from "../../lib/train";
@@ -37,20 +38,22 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
     useEffect(() => {
         if (volume) return;
         const controller = new AbortController();
-        const query = new URLSearchParams((line ? [line] : Object.keys(trainLines)).map(code => ["Line", code]));
         let timer: ReturnType<typeof setTimeout>;
         async function refresh() {
             try {
-                const response = await fetch(`/api/train-crowd?${query}`, { signal: controller.signal });
-                if (!controller.signal.aborted) setCrowd(response.ok ? await response.json() : {});
+                const data = await fetchTrainCrowd(line ? [line] : Object.keys(trainLines), controller.signal);
+                if (!controller.signal.aborted) setCrowd(data);
             } catch { if (!controller.signal.aborted) setCrowd({}); }
-            if (!controller.signal.aborted) timer = setTimeout(refresh, 600_000 - Date.now() % 600_000);
+            if (!controller.signal.aborted) timer = setTimeout(refresh, CROWD_TTL - Date.now() % CROWD_TTL);
         }
         refresh();
         return () => { controller.abort(); clearTimeout(timer); };
     }, [line, volume]);
 
-    useEffect(() => { const timer = setInterval(revalidate, 55 * 60_000); return () => clearInterval(timer); }, [revalidate]);
+    useEffect(() => {
+        const timer = setInterval(() => { clearCache("train:"); revalidate(); }, GTFS_TTL);
+        return () => clearInterval(timer);
+    }, [revalidate]);
 
     const { container, map, mode } = useMapLibre({
         onLoad: (instance, scheme) => {
@@ -246,18 +249,25 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
         sync.current?.(volume);
     }, [map, mode, volume, network, target, palette]);
 
-    const active = Boolean(volume), zoomed = useRef(false);
+    const active = Boolean(volume), picked = volume?.selected ?? null, zoomed = useRef(false);
     useEffect(() => {
-        if (!map || line) return;
-        if (active && target) {
+        if (!map || picked === null) return;
+        const node = latest()?.selectedNode;
+        if (node) map.easeTo({ center: node.coordinates as [number, number], duration: 400 });
+    }, [map, picked]);
+    useEffect(() => {
+        if (!map) return;
+        const fit = (collection: FeatureCollection) => {
             const bounds = new maplibre.LngLatBounds();
-            for (const { geometry } of target.features) if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
-            if (!bounds.isEmpty()) { zoomed.current = true; map.fitBounds(bounds, { padding: 32, duration: 500 }); }
-        } else if (zoomed.current) {
+            for (const { geometry } of collection.features) if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
+            if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 32, duration: 500 });
+        };
+        if (active && target) { zoomed.current = true; fit(target); }
+        else if (zoomed.current) {
             zoomed.current = false;
-            map.fitBounds(SINGAPORE_BOUNDS, { padding: 20, duration: 500 });
+            if (line) fit(network); else map.fitBounds(SINGAPORE_BOUNDS, { padding: 20, duration: 500 });
         }
-    }, [map, line, target, active]);
+    }, [map, line, network, target, active]);
 
     useEffect(() => {
         if (!map?.getStyle()?.sources?.network) return;

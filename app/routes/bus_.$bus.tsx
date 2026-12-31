@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router";
 
 import Box from "@mui/material/Box";
@@ -19,6 +19,7 @@ import BusVolume from "../components/bus/BusVolume";
 import { useVolumeData } from "../hooks/useVolumeData";
 import { useYouTube } from "../hooks/useYouTube";
 import { estimateBusDuration } from "../lib/bus";
+import { loadCache, setCache } from "../lib/cache";
 import { buildBusTracks } from "../lib/map";
 import { buildBusVolumes } from "../lib/volume";
 import { fetchJson } from "../server/storage";
@@ -61,9 +62,11 @@ export async function loader({ params }: Route.LoaderArgs) {
     return { code, pack, category, description, routes, services, hyperlapses, maps, timecodes };
 }
 
-export default function Bus({
-    loaderData: { code, pack, category, description, routes, services, hyperlapses, maps, timecodes },
-}: Route.ComponentProps) {
+export function clientLoader({ params, serverLoader }: Route.ClientLoaderArgs) { return loadCache(`bus:${params.bus}`, serverLoader); }
+
+export default function Bus({ loaderData }: Route.ComponentProps) {
+    const { code, pack, category, description, routes, services, hyperlapses, maps, timecodes } = loaderData;
+    useEffect(() => { setCache(`bus:${code}`, loaderData); }, [code, loaderData]);
     const type = busType.find(item => item.services.flat().includes(code))?.name;
     const [params] = useSearchParams();
     const target = routes.filter(stop => stop.BusStopCode === params.get("stop"))[Math.max(0, Number(params.get("visit") || 1) - 1)];

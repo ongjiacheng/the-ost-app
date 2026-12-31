@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link as RouterLink, useNavigate } from "react-router";
 
 import Container from "@mui/material/Container";
@@ -19,6 +20,7 @@ import Header from "../components/Header";
 import MapView from "../components/MapView";
 import VideoTable from "../components/VideoTable";
 import { useMapLibre } from "../hooks/useMapLibre";
+import { loadCache, setCache } from "../lib/cache";
 import { compareNumeric } from "../lib/format";
 import { popupStyle } from "../lib/map";
 import { fetchJson } from "../server/storage";
@@ -37,7 +39,11 @@ export async function loader() {
     return { videos: videos!, network: network! };
 }
 
-export default function Cycle({ loaderData: { network, videos } }: Route.ComponentProps) {
+export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return loadCache("cycle", serverLoader); }
+
+export default function Cycle({ loaderData }: Route.ComponentProps) {
+    const { network, videos } = loaderData;
+    useEffect(() => { setCache("cycle", loaderData); }, [loaderData]);
     return (
         <Container sx={{ pb: 2 }}>
             <Header

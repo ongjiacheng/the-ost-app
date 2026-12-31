@@ -6,7 +6,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 
 import StationCaplet from "../StationCaplet";
-import VolumeTable from "../VolumeTable";
+import VolumeTable from "../volume/VolumeTable";
 import { slugifyStation } from "../../lib/format";
 import { getTrainLine, trainLines } from "../../lib/train";
 import { getVolumeScale, groupTrainVolumes } from "../../lib/volume";

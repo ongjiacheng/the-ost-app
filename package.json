@@ -18,6 +18,8 @@
     "@google-cloud/storage": "^9.1.0",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
+    "@mui/x-charts": "^9.20.0",
+    "@mui/x-data-grid": "^9.20.0",
     "approve": "^0.0.12",
     "csv-parser": "^3.2.1",
     "dotenv": "^18.0.10",

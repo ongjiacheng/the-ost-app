@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import StopCaplet from "../StopCaplet";
-import VolumeTable from "../VolumeTable";
+import VolumeTable from "../volume/VolumeTable";
 
 import type { VolumeStateType } from "../../hooks/useVolumeData";
 import type { BusStopType } from "../../types";

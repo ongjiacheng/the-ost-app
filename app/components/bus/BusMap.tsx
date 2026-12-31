@@ -3,7 +3,7 @@ import { useTheme } from "@mui/material/styles";
 import * as maplibre from "maplibre-gl";
 
 import MapView from "../MapView";
-import VolumeOverlay from "../VolumeOverlay";
+import VolumeOverlay from "../volume/VolumeOverlay";
 import { useMapLibre } from "../../hooks/useMapLibre";
 import { busLoadMap, busThemeMap, formatBusArrival, formatBusMeta, getBusPositions } from "../../lib/bus";
 import { addBusShape, createCaplet, popupStyle } from "../../lib/map";
@@ -188,12 +188,18 @@ export default function BusMap({ service, network: collection, route, timecodes,
         sync.current?.(volume);
     }, [map, ref, mode, volume, palette]);
 
-    const active = Boolean(volume);
+    const active = Boolean(volume), picked = volume?.selected ?? null;
     useEffect(() => {
         if (!map || ref.current !== map || bounds.isEmpty()) return;
         const frame = requestAnimationFrame(() => { map.resize(); map.fitBounds(bounds, { padding: 50, duration: 300 }); });
         return () => cancelAnimationFrame(frame);
     }, [map, ref, bounds, active]);
+
+    useEffect(() => {
+        if (!map || ref.current !== map || picked === null) return;
+        const node = latest()?.selectedNode;
+        if (node) map.easeTo({ center: node.coordinates as [number, number], duration: 400 });
+    }, [map, ref, picked]);
 
     useEffect(() => {
         if (!map || ref.current !== map) return;

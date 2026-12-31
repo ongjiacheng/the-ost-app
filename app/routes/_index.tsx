@@ -14,15 +14,16 @@ import YouTubeIcon from "@mui/icons-material/YouTube";
 
 import StationCaplet from "../components/StationCaplet";
 import StopCaplet from "../components/StopCaplet";
+import { getCache, setCache } from "../lib/cache";
 
 export function meta() {
     return [{ title: "About | One Stop Transport" }];
 }
 
 export default function Home() {
-    const navigate = useNavigate();
-    const [options, setOptions] = useState<[string, string][]>([]);
-    const [status, setStatus] = useState("idle");
+    const navigate = useNavigate(), saved = getCache<[string, string][]>("index");
+    const [options, setOptions] = useState<[string, string][]>(() => saved ?? []);
+    const [status, setStatus] = useState(() => saved ? "ready" : "idle");
     const [search, setSearch] = useState("");
     const [open, setOpen] = useState(false);
 
@@ -61,7 +62,7 @@ export default function Home() {
                     try {
                         const response = await fetch("/index.json");
                         if (!response.ok) throw new Error("Search unavailable");
-                        setOptions(await response.json());
+                        setOptions(setCache("index", await response.json()));
                         setStatus("ready");
                     } catch {
                         setStatus("error");
