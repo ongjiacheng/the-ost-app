@@ -96,8 +96,13 @@ export type TrainTripType = {
     stops: [code: string, arrival: number, departure: number, platform: string][];
 };
 
+export type TrainRunType = [
+    start: number, run: number, arrived?: number | null,
+    prev?: [trip: number, run: number] | null, next?: [trip: number, run: number] | null,
+];
+
 export type TrainPatternType = {
-    lineCode: string; name: string; stops: TrainTripType["stops"]; runs: [number, number, number?][];
+    lineCode: string; name: string; stops: TrainTripType["stops"]; runs: TrainRunType[];
 };
 
 export type TrainTimingType = {

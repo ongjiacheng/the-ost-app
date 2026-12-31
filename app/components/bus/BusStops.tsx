@@ -23,9 +23,9 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import SyncIcon from "@mui/icons-material/Sync";
 
-import ExitCaplet from "../ExitCaplet";
-import StationCaplet from "../StationCaplet";
-import StopCaplet from "../StopCaplet";
+import ExitCaplet from "../caplet/ExitCaplet";
+import StationCaplet from "../caplet/StationCaplet";
+import StopCaplet from "../caplet/StopCaplet";
 import { busLoadMap, busTypeMap, formatBusArrival, groupBusServices } from "../../lib/bus";
 import { slugifyStation } from "../../lib/format";
 

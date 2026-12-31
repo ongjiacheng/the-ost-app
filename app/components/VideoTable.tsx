@@ -8,7 +8,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import ArrowOutwardIcon from "@mui/icons-material/ArrowOutward";
 
-import StationCaplet from "./StationCaplet";
+import StationCaplet from "./caplet/StationCaplet";
 import { trainThemeMap } from "../lib/train";
 
 import type { SxProps, Theme } from "@mui/material/styles";

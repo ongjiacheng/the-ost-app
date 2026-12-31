@@ -8,7 +8,7 @@ import Stack from "@mui/material/Stack";
 
 import ConnectionGrid from "../components/ConnectionGrid";
 import Header from "../components/Header";
-import StationCaplet from "../components/StationCaplet";
+import StationCaplet from "../components/caplet/StationCaplet";
 import Toggle from "../components/Toggle";
 import StationMap from "../components/station/StationMap";
 import StationStops from "../components/station/StationStops";

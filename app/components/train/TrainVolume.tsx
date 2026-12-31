@@ -5,7 +5,7 @@ import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 
-import StationCaplet from "../StationCaplet";
+import StationCaplet from "../caplet/StationCaplet";
 import VolumeTable from "../volume/VolumeTable";
 import { slugifyStation } from "../../lib/format";
 import { getTrainLine, trainLines } from "../../lib/train";

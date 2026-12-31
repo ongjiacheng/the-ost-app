@@ -6,7 +6,7 @@ import Link from "@mui/material/Link";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 
 import { slugifyStation } from "../lib/format";
-import StationCaplet from "./StationCaplet";
+import StationCaplet from "./caplet/StationCaplet";
 
 export type ConnectionRow = { name: string; code?: string; services: string[][]; };
 

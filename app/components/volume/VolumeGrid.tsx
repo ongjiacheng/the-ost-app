@@ -9,8 +9,8 @@ import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 
-import StationCaplet from "../StationCaplet";
-import StopCaplet from "../StopCaplet";
+import StationCaplet from "../caplet/StationCaplet";
+import StopCaplet from "../caplet/StopCaplet";
 import Toggle from "../Toggle";
 import VolumeControls from "./VolumeControls";
 import { slugifyStation } from "../../lib/format";

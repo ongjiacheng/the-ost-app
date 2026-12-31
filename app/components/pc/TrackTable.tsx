@@ -17,7 +17,7 @@ import stations from "../../assets/stations.json";
 import { slugifyStation } from "../../lib/format";
 import { formatClock } from "../../lib/time";
 import { trainThemeMap } from "../../lib/train";
-import StationCaplet from "../StationCaplet";
+import StationCaplet from "../caplet/StationCaplet";
 
 import type { PCTrackType, StatusType } from "../../types";
 

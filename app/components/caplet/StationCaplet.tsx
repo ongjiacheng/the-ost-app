@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 
-import { lightTrainLines, separateStations, trainLines, trainThemeMap } from "../lib/train";
+import { lightTrainLines, separateStations, trainLines, trainThemeMap } from "../../lib/train";
 import Caplet from "./Caplet";
 
 export default function StationCaplet({ code, large, to, vertical }: {

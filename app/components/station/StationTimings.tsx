@@ -21,10 +21,10 @@ import { CROWD_TTL, fetchTrainCrowd } from "../../lib/cache";
 import { compareNumeric, slugifyStation } from "../../lib/format";
 import { formatClock, getDayType, getSgtMidnight } from "../../lib/time";
 import { trainLoadMap } from "../../lib/train";
-import PlatformCaplet from "../PlatformCaplet";
-import StationCaplet from "../StationCaplet";
+import PlatformCaplet from "../caplet/PlatformCaplet";
+import StationCaplet from "../caplet/StationCaplet";
 import Toggle from "../Toggle";
-import TripDrawer from "./TripDrawer";
+import StationTripDrawer from "./StationTripDrawer";
 
 import type { Theme } from "@mui/material/styles";
 import type { TrainCrowdType, TrainPatternType, TrainScheduleType, TrainTimingType } from "../../types";
@@ -62,8 +62,7 @@ export type StationTimingsProps = {
 export default function StationTimings({ station, trips, now }: StationTimingsProps) {
     const [time, setTime] = useState(now), [selection, setWeekly] = useState<boolean>();
     const [crowd, setCrowd] = useState<Record<string, TrainCrowdType>>({});
-    const [selected, setSelected] = useState<{ code: string; trip: number; run: number } | null>(null);
-    const active = selected ? trips[selected.trip] : undefined;
+    const [selected, setSelected] = useState<{ code: string; trip: number; run: number; departure: number } | null>(null);
     const midnight = getSgtMidnight(time / 1000) * 1000, { lines, codes } = station, refresh = Math.floor(time / CROWD_TTL);
     const schedules = codes.map(code => {
         const timings = station.timings.filter(row => row.code === code);
@@ -267,7 +266,7 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
                                                         >
                                                             <ButtonBase
                                                                 onClick={() => trips[train.trip]?.runs[train.run] && setSelected({
-                                                                    code, trip: train.trip, run: train.run,
+                                                                    code, trip: train.trip, run: train.run, departure: train.departure,
                                                                 })}
                                                                 sx={{
                                                                     display: "block", width: "100%", borderRadius: 1, px: 0.5, py: 0.25,
@@ -294,9 +293,8 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
                     );
                 })}
             </Box>
-            <TripDrawer
-                code={selected?.code} trip={active} visit={active && selected ? active.runs[selected.run] : undefined}
-                time={time} names={graph} onClose={() => setSelected(null)}
+            <StationTripDrawer
+                selected={selected} trips={trips} time={time} names={graph} onClose={() => setSelected(null)}
             />
         </Paper>
     );

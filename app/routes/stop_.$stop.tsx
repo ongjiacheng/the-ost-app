@@ -8,10 +8,10 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 
 import ConnectionGrid from "../components/ConnectionGrid";
-import ExitCaplet from "../components/ExitCaplet";
+import ExitCaplet from "../components/caplet/ExitCaplet";
 import Header from "../components/Header";
-import StationCaplet from "../components/StationCaplet";
-import StopCaplet from "../components/StopCaplet";
+import StationCaplet from "../components/caplet/StationCaplet";
+import StopCaplet from "../components/caplet/StopCaplet";
 import Toggle from "../components/Toggle";
 import StopMap from "../components/stop/StopMap";
 import StopTimings from "../components/stop/StopTimings";

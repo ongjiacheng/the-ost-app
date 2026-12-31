@@ -9,7 +9,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
-import StationCaplet from "../StationCaplet";
+import StationCaplet from "../caplet/StationCaplet";
 import { slugifyStation } from "../../lib/format";
 
 import type { TrainStationType } from "../../types";

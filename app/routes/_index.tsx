@@ -14,8 +14,8 @@ import LinkedInIcon from "@mui/icons-material/LinkedIn";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
 import YouTubeIcon from "@mui/icons-material/YouTube";
 
-import StationCaplet from "../components/StationCaplet";
-import StopCaplet from "../components/StopCaplet";
+import StationCaplet from "../components/caplet/StationCaplet";
+import StopCaplet from "../components/caplet/StopCaplet";
 import { getCache, setCache } from "../lib/cache";
 
 type Option = [string, string, ([number, number] | [number, number][])?];

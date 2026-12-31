@@ -1,7 +1,7 @@
 import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 
-import { lightTrainLines, trainThemeMap } from "../lib/train";
+import { lightTrainLines, trainThemeMap } from "../../lib/train";
 
 export default function PlatformCaplet({ code, platform }: { code: string; platform: string }) {
     if (!platform) return "—";

@@ -6,8 +6,8 @@ import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 
-import ExitCaplet from "../ExitCaplet";
-import StopCaplet from "../StopCaplet";
+import ExitCaplet from "../caplet/ExitCaplet";
+import StopCaplet from "../caplet/StopCaplet";
 
 type StopRow = { code: string; name: string; exits: string[]; services: string[][] };
 
