@@ -109,7 +109,7 @@ export function useNodeVolumeMap({
                 const first = vol.flow === "from" ? vol.selectedNode.code : code;
                 const second = vol.flow === "from" ? code : vol.selectedNode.code;
                 const pct = Number(props.share) >= 0 ? ` (${Math.round(Number(props.share) * 100)}%)` : "";
-                detail.textContent = `${Number(props.value).toLocaleString()} commuters${pct}`;
+                detail.textContent = `${Number(props.value).toLocaleString()}${pct}`;
                 content.replaceChildren(...createCaplet(kind, first), "→ ", ...createCaplet(kind, second), `\n${name}`, detail);
             } else {
                 detail.textContent = `${vol.flow === "from" ? "Board" : "Alight"}: ${Number(props.value).toLocaleString()}`;

@@ -285,7 +285,7 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                     const first = vol.flow === "from" ? vol.selectedNode.code : code;
                     const second = vol.flow === "from" ? code : vol.selectedNode.code;
                     const pct = Number(props.share) >= 0 ? ` (${Math.round(Number(props.share) * 100)}%)` : "";
-                    detail.textContent = `${Number(props.value).toLocaleString()} commuters${pct}`;
+                    detail.textContent = `${Number(props.value).toLocaleString()}${pct}`;
                     content.replaceChildren(
                         ...createCaplet("station", first), "→ ", ...createCaplet("station", second), `\n${name}`, detail
                     );
@@ -319,7 +319,7 @@ export default function TrainMap({ line, network, tracks, trips, volume, target,
                     content.replaceChildren(top, bot);
                 }
             } else {
-                detail.textContent = `${Number(props.value).toLocaleString()} commuters`;
+                detail.textContent = Number(props.value).toLocaleString();
                 content.replaceChildren(...createCaplet("station", String(props.from)), "→ ", ...createCaplet("station", String(props.to)), detail);
             }
         };

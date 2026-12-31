@@ -15,6 +15,7 @@ import { lightTrainLines, trainThemeMap } from "../../lib/train";
 
 import type { FeatureCollection, Position } from "geojson";
 import type { VolumeMapDataType } from "../../lib/volume";
+import type { TrainPatternType } from "../../types";
 
 const hide = ["exits", "stops", "stations", "platforms", "trains"], dim = { id: "network", base: 0.82 };
 
@@ -27,7 +28,7 @@ export type StationMapProps = {
     };
     network: FeatureCollection;
     tracks: Record<string, Position[]>;
-    trips: { lineCode: string; name: string; stops: [string, number, number][]; runs: [number, number][] }[];
+    trips: TrainPatternType[];
     volume?: VolumeMapDataType | null;
     focus?: string | null;
     onFlow?: (flow: "from" | "to") => void;
@@ -138,7 +139,8 @@ export default function StationMap({ station, network, tracks, trips, volume, fo
                         content.style.cssText = popupStyle;
                         identifier.textContent = String(run);
                         detail.textContent = `${departing ? "Departs" : "Arrives"} ${formatClock(seconds)}`;
-                        content.replaceChildren(identifier, ` to ${name}`, detail);
+                        const match = /^([A-Z]{2}(?:\d+|[A-Z]))\s+(.+)$/.exec(name);
+                        content.replaceChildren(identifier, "\nto ", ...(match ? [...createCaplet("station", match[1]), match[2]] : [name]), detail);
                         popup.setOffset(8);
                     } else if (data?.stop || data?.station) {
                         content.style.cssText = "color:#222";

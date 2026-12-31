@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { Link as RouterLink } from "react-router";
 
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
+import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -18,7 +20,7 @@ import type { Theme } from "@mui/material/styles";
 import type { VolumeStateType } from "../../hooks/useVolumeData";
 import type { VolumeModeType } from "../../types";
 
-type Row = { key: string | number; id: string | number; code: string; name: string; caplet: ReactNode };
+type Row = { key: string | number; id: string | number; code: string; name: string; to: string; caplet: ReactNode };
 
 export default function VolumeTable({
     mode, origins, dests = origins, directed, self, scale: custom, controls, state,
@@ -64,27 +66,27 @@ export default function VolumeTable({
                                     </TableCell>
                                     {dests.map(dest => (
                                         <TableCell
-                                            align="center" key={dest.key} onClick={() => pick(dest.id, "to")}
+                                            align="center" key={dest.key}
                                             sx={{
                                                 ...cell,
                                                 backgroundColor: selected === dest.id && flow === "to" ? "action.selected" : undefined,
-                                                cursor: "pointer", verticalAlign: "bottom", overflow: "visible",
+                                                verticalAlign: "bottom", overflow: "visible",
                                             }}
                                         >
                                             {mode === "train" ? (
                                                 <Box sx={{ position: "relative", width: "1.5rem", height: "1.5rem", mx: "auto" }}>
-                                                    <Typography
-                                                        variant="caption"
+                                                    <Link
+                                                        component={RouterLink} to={dest.to} underline="hover"
                                                         sx={{
                                                             position: "absolute", bottom: 0, right: "50%", zIndex: 2, display: "inline-flex",
-                                                            alignItems: "center", gap: "0.5em", whiteSpace: "nowrap",
+                                                            alignItems: "center", gap: "0.5em", whiteSpace: "nowrap", typography: "caption",
                                                             transform: "rotate(30deg)", transformOrigin: "100% 100%",
                                                         }}
                                                     >
                                                         {dest.name}{dest.caplet}
-                                                    </Typography>
+                                                    </Link>
                                                 </Box>
-                                            ) : dest.caplet}
+                                            ) : <Link component={RouterLink} to={dest.to} underline="none">{dest.caplet}</Link>}
                                         </TableCell>
                                     ))}
                                     <TableCell
@@ -102,15 +104,18 @@ export default function VolumeTable({
                                 {data && origins.map((origin, i) => (
                                     <TableRow key={origin.key}>
                                         <TableCell
-                                            align="right" onClick={() => pick(origin.id, "from")}
+                                            align="right"
                                             sx={[
                                                 tint(selected === origin.id && flow === "from"),
-                                                { cursor: "pointer", position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 },
+                                                { position: "sticky", whiteSpace: "nowrap", left: 0, zIndex: 1 },
                                             ]}
                                         >
-                                            <Typography variant="caption" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}>
+                                            <Link
+                                                component={RouterLink} to={origin.to} underline="hover"
+                                                sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em", typography: "caption" }}
+                                            >
                                                 {origin.name}{origin.caplet}
-                                            </Typography>
+                                            </Link>
                                         </TableCell>
                                         {dests.map((dest, j) => {
                                             const commuters = rows[i][j];
@@ -129,10 +134,10 @@ export default function VolumeTable({
                                             );
                                         })}
                                         <TableCell
-                                            align="right"
+                                            align="right" onClick={() => pick(origin.id, "from")}
                                             sx={[
                                                 tint(selected === origin.id && flow === "from"),
-                                                { borderLeft: 1, borderColor: "divider", position: "sticky", right: 0, zIndex: 1 },
+                                                { cursor: "pointer", borderLeft: 1, borderColor: "divider", position: "sticky", right: 0, zIndex: 1 },
                                             ]}
                                         >
                                             <Typography variant="body2" sx={{ fontWeight: 600, color: rsums[i] ? "text.primary" : "text.disabled" }}>
@@ -154,10 +159,13 @@ export default function VolumeTable({
                                         </TableCell>
                                         {dests.map((dest, j) => (
                                             <TableCell
-                                                align="right" key={dest.key}
+                                                align="right" key={dest.key} onClick={() => pick(dest.id, "to")}
                                                 sx={[
                                                     tint(selected === dest.id && flow === "to"),
-                                                    { ...cell, borderTop: 1, borderColor: "divider", bottom: 0, position: "sticky", zIndex: 2 },
+                                                    {
+                                                        ...cell, cursor: "pointer", borderTop: 1, borderColor: "divider",
+                                                        bottom: 0, position: "sticky", zIndex: 2,
+                                                    },
                                                 ]}
                                             >
                                                 <Typography

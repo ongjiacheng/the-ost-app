@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import { Link as RouterLink } from "react-router";
 
 import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 
+import ExitCaplet from "../ExitCaplet";
 import StopCaplet from "../StopCaplet";
 
 type StopRow = { code: string; name: string; exits: string[]; services: string[][] };
@@ -31,19 +31,7 @@ export default function StationStops({ stops }: StationStopsProps) {
         {
             field: "exits", headerName: "Exit", width: 80, sortable: false,
             valueGetter: (_, row) => row.exits.join(" "),
-            renderCell: ({ row }) => (
-                <Stack direction="row" sx={{ flexWrap: "wrap", gap: "0.25em", py: 0.75 }}>
-                    {row.exits.flatMap(exit => exit.split("/")).map(exit => (
-                        <Chip
-                            key={exit} size="small" label={exit}
-                            sx={{
-                                fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "0.25em",
-                                "& .MuiChip-label": { px: 0 }, bgcolor: "#F8D45E", color: "#222",
-                            }}
-                        />
-                    ))}
-                </Stack>
-            ),
+            renderCell: ({ row }) => <Box sx={{ py: 0.75 }}><ExitCaplet exit={row.exits} /></Box>,
         },
         {
             field: "services", headerName: "Bus Services", flex: 1, minWidth: 140, sortable: false,

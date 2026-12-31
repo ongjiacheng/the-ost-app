@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
 
 import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
 import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
@@ -19,11 +20,14 @@ import groups from "../../assets/stations.json";
 import { CROWD_TTL, fetchTrainCrowd } from "../../lib/cache";
 import { compareNumeric, slugifyStation } from "../../lib/format";
 import { formatClock, getDayType, getSgtMidnight } from "../../lib/time";
-import { lightTrainLines, trainLoadMap, trainThemeMap } from "../../lib/train";
+import { trainLoadMap } from "../../lib/train";
+import PlatformCaplet from "../PlatformCaplet";
 import StationCaplet from "../StationCaplet";
 import Toggle from "../Toggle";
+import TripDrawer from "./TripDrawer";
 
-import type { TrainCrowdType, TrainScheduleType, TrainTimingType } from "../../types";
+import type { Theme } from "@mui/material/styles";
+import type { TrainCrowdType, TrainPatternType, TrainScheduleType, TrainTimingType } from "../../types";
 
 const graph = new Map(groups.flatMap(group => group.stations.flatMap(({ english, code }) =>
     code.split(" ").map(id => [id, { name: english, previous: [] as string[], next: [] as string[] }] as const)
@@ -39,6 +43,10 @@ for (const [from, to, side] of [["CC34", "CC4", "previous"], ["BP13", "BP6", "ne
 }
 
 const columns = ["WD", "SAT", "SUN"] as const;
+const tone = (depart: boolean) => (theme: Theme) => ({
+    color: depart ? "secondary.main" : "primary.main",
+    ...theme.applyStyles("dark", { color: depart ? "secondary.light" : "primary.light" }),
+});
 
 export type StationTimingsProps = {
     station: {
@@ -47,12 +55,15 @@ export type StationTimingsProps = {
         weekly: (NonNullable<TrainScheduleType["timings"]>[string][number] & { code: string; to?: string; regular: boolean })[];
         timings: (TrainTimingType & { to?: string; via?: string; regular: boolean })[];
     };
+    trips: TrainPatternType[];
     now: number;
 };
 
-export default function StationTimings({ station, now }: StationTimingsProps) {
+export default function StationTimings({ station, trips, now }: StationTimingsProps) {
     const [time, setTime] = useState(now), [selection, setWeekly] = useState<boolean>();
     const [crowd, setCrowd] = useState<Record<string, TrainCrowdType>>({});
+    const [selected, setSelected] = useState<{ code: string; trip: number; run: number } | null>(null);
+    const active = selected ? trips[selected.trip] : undefined;
     const midnight = getSgtMidnight(time / 1000) * 1000, { lines, codes } = station, refresh = Math.floor(time / CROWD_TTL);
     const schedules = codes.map(code => {
         const timings = station.timings.filter(row => row.code === code);
@@ -138,7 +149,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                     ) : [];
                     const rows: number[] = [];
                     for (let i = entries.length - 1; i >= 0; i--) rows[i] = entries[i].platform === entries[i + 1]?.platform ? rows[i + 1] + 1 : 1;
-                    const { light } = trainThemeMap[code.slice(0, 2)], level = crowd[code]?.CrowdLevel ?? "NA";
+                    const level = crowd[code]?.CrowdLevel ?? "NA";
                     return (
                         <Box key={code} sx={{ py: 1, textAlign: "center" }}>
                             <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
@@ -197,34 +208,27 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {entries.map(({ platform, destination, to, via, terminating, hidden, times, first, last, regular, week }, index) => (
+                                        {entries.map(({
+                                            platform, destination, to, via, terminating, hidden, times, first, last, regular, week,
+                                        }, index) => (
                                             <TableRow key={`${platform}-${destination}-${via}-${terminating ?? false}-${index}`}>
                                                 {entries[index - 1]?.platform !== platform && (
                                                     <TableCell rowSpan={rows[index]} sx={{ verticalAlign: "middle" }}>
-                                                        {platform ? (
-                                                            <Stack direction="row" sx={{ justifyContent: "center", flexWrap: "wrap", gap: "0.25em" }}>
-                                                                {platform.split("/").map(letter => (
-                                                                    <Chip
-                                                                        key={letter} size="small" label={letter.trim()}
-                                                                        sx={{
-                                                                            fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "50%",
-                                                                            "& .MuiChip-label": { px: 0 }, bgcolor: light,
-                                                                            color: lightTrainLines.has(code.slice(0, 2)) ? "#222" : "#FFF",
-                                                                        }}
-                                                                    />
-                                                                ))}
-                                                            </Stack>
-                                                        ) : "—"}
+                                                        <PlatformCaplet code={code} platform={platform} />
                                                     </TableCell>
                                                 )}
                                                 <TableCell component="th" scope="row">
-                                                    {terminating ? "Do Not Board" : (
+                                                    {terminating ? <Box component="span" sx={tone(true)}>Do Not Board</Box> : (
                                                         <>
                                                             {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
                                                             {to ? (
                                                                 <Link
                                                                     component={RouterLink} to={`/station/${slugifyStation(graph.get(to)!.name)}`}
-                                                                    underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}
+                                                                    underline="hover"
+                                                                    sx={{
+                                                                        display: "inline-flex", flexWrap: "wrap", alignItems: "center",
+                                                                        justifyContent: "center", columnGap: "0.5em", rowGap: "0.25em",
+                                                                    }}
                                                                 >
                                                                     <StationCaplet code={to} />{via ? graph.get(via)!.name : destination}
                                                                 </Link>
@@ -259,20 +263,25 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                     return (
                                                         <TableCell
                                                             key={i}
-                                                            sx={theme => ({
-                                                                fontFamily: "monospace", whiteSpace: "pre",
-                                                                color: status === "Departs" ? "secondary.main" : "primary.main",
-                                                                ...theme.applyStyles("dark", {
-                                                                    color: status === "Departs" ? "secondary.light" : "primary.light",
-                                                                }),
-                                                            })}
+                                                            sx={[{ p: 0.5, fontFamily: "monospace", whiteSpace: "pre" }, tone(status === "Departs")]}
                                                         >
-                                                            <Typography component="div" variant="caption">{status}</Typography>
-                                                            <Box sx={{ minWidth: "3.5rem", textAlign: "center" }}>
-                                                                {((seconds - 1) % 4 + 4) % 4 >= 2 && !terminating && !hidden
-                                                                    && (train.departure === last && "Last" || regular && train.departure === first && "First")
-                                                                    || (seconds <= 0 ? "Now" : formatClock(seconds, true))}
-                                                            </Box>
+                                                            <ButtonBase
+                                                                onClick={() => trips[train.trip]?.runs[train.run] && setSelected({
+                                                                    code, trip: train.trip, run: train.run,
+                                                                })}
+                                                                sx={{
+                                                                    display: "block", width: "100%", borderRadius: 1, px: 0.5, py: 0.25,
+                                                                    color: "inherit", font: "inherit", "&:hover": { bgcolor: "action.hover" },
+                                                                }}
+                                                            >
+                                                                <Typography component="div" variant="caption">{status}</Typography>
+                                                                <Box sx={{ minWidth: "3.5rem", textAlign: "center" }}>
+                                                                    {((seconds - 1) % 4 + 4) % 4 >= 2 && !terminating && !hidden && (
+                                                                        train.departure === last && "Last"
+                                                                        || regular && train.departure === first && "First"
+                                                                    ) || (seconds <= 0 ? "Now" : formatClock(seconds, true))}
+                                                                </Box>
+                                                            </ButtonBase>
                                                         </TableCell>
                                                     );
                                                 })}
@@ -285,6 +294,10 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                     );
                 })}
             </Box>
+            <TripDrawer
+                code={selected?.code} trip={active} visit={active && selected ? active.runs[selected.run] : undefined}
+                time={time} names={graph} onClose={() => setSelected(null)}
+            />
         </Paper>
     );
 }

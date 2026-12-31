@@ -3,7 +3,7 @@ import { slugifyStation } from "./format";
 import { getActiveServices, getSgtMidnight } from "./time";
 
 import type { Position } from "geojson";
-import type { ThemeColorsType, TrainScheduleType, TrainStationType, TrainTimingType } from "../types";
+import type { ThemeColorsType, TrainPatternType, TrainScheduleType, TrainStationType, TrainTimingType } from "../types";
 
 export const trainLines: Record<string, { prefixes: string[]; crowd: string[] }> = {
     EWL: { prefixes: ["EW", "CG"], crowd: ["EWL", "CGL"] },
@@ -208,7 +208,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
     const midnight = getSgtMidnight(now / 1000);
     const weekly: (NonNullable<TrainScheduleType["timings"]>[string][number] & { code: string; to?: string; regular: boolean })[] = [];
     const timings = new Map<string, TrainTimingType & { to?: string; via?: string; regular: boolean }>();
-    const patterns = new Map<string, { lineCode: string; name: string; stops: [string, number, number][]; runs: [number, number][] }>();
+    const patterns = new Map<string, number>(), trips: TrainPatternType[] = [];
     const locations = new Map<string, { coordinates: Position; lineCode: string }>();
     const platforms = new Map<string, { coordinates: Position; letters: Map<string, Set<string>> }>();
 
@@ -273,6 +273,24 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                 const [id, service, index, base] = schedule.runs[r];
                 if (!active.has(service)) continue;
                 const [, list] = schedule.patterns[index];
+                let slot: { trip: number; run: number } | undefined;
+                const assign = () => {
+                    if (slot) return slot;
+                    const { destination: dest, label } = getTrainJourney(line, r, 0, schedule.runs, schedule.patterns, group?.stations, linked);
+                    const key = `${line}:${index}:${dest}`;
+                    const trip = patterns.get(key) ?? patterns.set(key, trips.push({
+                        lineCode: prefix, name: label, runs: [],
+                        stops: list.map(([code, a, d, raw = ""]): [string, number, number, string] => [
+                            code, a, d, merged.get(`${code}\0${raw}`) ?? raw,
+                        ]),
+                    }) - 1).get(key)!;
+                    const number = Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2));
+                    return slot = {
+                        trip, run: trips[trip].runs.push(
+                            arrivals.has(r) ? [start + base, number, start + arrivals.get(r)!] : [start + base, number]
+                        ) - 1,
+                    };
+                };
                 for (let i = 0; i < (links[r] !== undefined ? list.length - 1 : list.length); i++) {
                     const [code, arrival, departure, raw = ""] = list[i], platform = merged.get(`${code}\0${raw}`) ?? raw;
                     if (!codes.includes(code)) continue;
@@ -301,16 +319,12 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                     row.last = Math.max(row.last, value);
                     if (value + 6000 > now) {
                         row.trains.push({
-                            arrival: (start + (i === 0 && arrivals.has(r) ? arrivals.get(r)! : base + arrival)) * 1000, departure: value,
+                            arrival: (start + (i === 0 && arrivals.has(r) ? arrivals.get(r)! : base + arrival)) * 1000,
+                            departure: value, ...assign(),
                         });
                     }
                 }
-                if (start + base + list.at(-1)![1] < now / 1000) continue;
-                const { destination: dest, label } = getTrainJourney(line, r, 0, schedule.runs, schedule.patterns, group?.stations, linked);
-                const key = `${line}:${index}:${dest}`;
-                (patterns.get(key) ?? patterns.set(key, {
-                    lineCode: prefix, name: label, stops: list.map(([code, a, d]): [string, number, number] => [code, a, d]), runs: [],
-                }).get(key)!).runs.push([start + base, Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2))]);
+                if (start + base + list.at(-1)![1] >= now / 1000) assign();
             }
         }
         for (const items of daily.values()) {
@@ -324,7 +338,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
     }
     for (const row of timings.values()) row.trains.sort((a, b) => a.departure - b.departure);
     return {
-        weekly, timings: [...timings.values()], trips: [...patterns.values()], locations,
+        weekly, timings: [...timings.values()], trips, locations,
         platformGroups: [...platforms.values()].map(({ coordinates, letters }) => ({
             coordinates,
             labels: [...letters].flatMap(([prefix, values]) => [...values].map(label => ({ lineCode: prefix, label })))

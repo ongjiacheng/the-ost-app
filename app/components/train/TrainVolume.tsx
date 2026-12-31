@@ -25,13 +25,13 @@ export default function TrainVolume({
     const rows = (line: string) => line === "ALL"
         ? Object.keys(trainLines).map(id => ({
             key: id, id, code: id, name: (getTrainLine(id)?.line ?? id).replace(/ (?:MRT|LRT) Line$/, ""),
-            caplet: <StationCaplet code={id} to={`/train/${id.toLowerCase()}`} />,
+            to: `/train/${id.toLowerCase()}`, caplet: <StationCaplet code={id} />,
         }))
         : (getTrainLine(line)?.stations ?? []).map(station => {
             const id = station.code.split(" ")[0];
             return {
                 key: station.code, id, code: id, name: station.english,
-                caplet: <StationCaplet code={station.code} to={`/station/${encodeURIComponent(slugifyStation(station.english))}`} />,
+                to: `/station/${encodeURIComponent(slugifyStation(station.english))}`, caplet: <StationCaplet code={station.code} />,
             };
         });
     const origins = useMemo(() => rows(from), [from]);

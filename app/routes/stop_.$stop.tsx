@@ -8,6 +8,7 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 
 import ConnectionGrid from "../components/ConnectionGrid";
+import ExitCaplet from "../components/ExitCaplet";
 import Header from "../components/Header";
 import StationCaplet from "../components/StationCaplet";
 import StopCaplet from "../components/StopCaplet";
@@ -102,7 +103,7 @@ export default function Stop({ loaderData }: Route.ComponentProps) {
                 {nearby.flatMap(row => row.exits.map(exit => (
                     <Chip
                         key={row.code + exit} clickable component={RouterLink} to={`/station/${slugifyStation(row.name)}`}
-                        label={<><StationCaplet code={row.code} />{row.name} Exit {exit}</>}
+                        label={<><StationCaplet code={row.code} />{row.name} Exit <ExitCaplet exit={exit} /></>}
                         sx={{
                             borderRadius: 1, fontSize: "1rem", height: "auto", minHeight: 32,
                             "& > .MuiChip-label": { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" },

@@ -1,6 +1,8 @@
 import { useMemo } from "react";
+import { Link as RouterLink } from "react-router";
 
 import Box from "@mui/material/Box";
+import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
 import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
@@ -36,14 +38,18 @@ export default function VolumeGrid({
             getApplyQuickFilterFn: value => (_, row) =>
                 `${row.codes ?? row.code} ${row.name}`.toLowerCase().includes(String(value).trim().toLowerCase()),
             renderCell: ({ row }) => (
-                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", height: "100%", overflow: "hidden" }}>
-                    <Box onClick={e => e.stopPropagation()} sx={{ display: "inline-flex", flexShrink: 0 }}>
-                        {mode === "bus"
-                            ? <StopCaplet code={row.code} to={`/stop/${encodeURIComponent(row.code)}`} />
-                            : <StationCaplet code={row.codes ?? row.code} to={`/station/${encodeURIComponent(slugifyStation(row.name))}`} />}
-                    </Box>
-                    <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis" }}>{row.name}</Box>
-                </Stack>
+                <Box sx={{ display: "flex", alignItems: "center", height: "100%", overflow: "hidden" }}>
+                    <Link
+                        component={RouterLink} underline="hover" onClick={e => e.stopPropagation()}
+                        to={mode === "bus"
+                            ? `/stop/${encodeURIComponent(row.code)}`
+                            : `/station/${encodeURIComponent(slugifyStation(row.name))}`}
+                        sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, minWidth: 0, maxWidth: "100%" }}
+                    >
+                        {mode === "bus" ? <StopCaplet code={row.code} /> : <StationCaplet code={row.codes ?? row.code} />}
+                        <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</Box>
+                    </Link>
+                </Box>
             ),
         },
         {
@@ -87,11 +93,11 @@ export default function VolumeGrid({
                     xAxis={[{ data: hours, scaleType: "point", valueFormatter: (v: number) => `${String(v).padStart(2, "0")}:00` }]}
                     series={[
                         {
-                            data: board, label: `Board (${sum(board).toLocaleString()} / day)`,
+                            data: board, label: `Board (${sum(board).toLocaleString()}/day)`,
                             color: theme.palette.primary.main, area: true, showMark: false,
                         },
                         {
-                            data: alight, label: `Alight (${sum(alight).toLocaleString()} / day)`,
+                            data: alight, label: `Alight (${sum(alight).toLocaleString()}/day)`,
                             color: theme.palette.secondary.main, area: true, showMark: false,
                         },
                     ]}

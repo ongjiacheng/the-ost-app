@@ -96,6 +96,10 @@ export type TrainTripType = {
     stops: [code: string, arrival: number, departure: number, platform: string][];
 };
 
+export type TrainPatternType = {
+    lineCode: string; name: string; stops: TrainTripType["stops"]; runs: [number, number, number?][];
+};
+
 export type TrainTimingType = {
     code: string;
     day: number;
@@ -105,7 +109,7 @@ export type TrainTimingType = {
     hidden?: boolean;
     first: number;
     last: number;
-    trains: { arrival: number; departure: number }[];
+    trains: { arrival: number; departure: number; trip: number; run: number }[];
 };
 
 export type TrainScheduleType = {

@@ -23,6 +23,7 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import SyncIcon from "@mui/icons-material/Sync";
 
+import ExitCaplet from "../ExitCaplet";
 import StationCaplet from "../StationCaplet";
 import StopCaplet from "../StopCaplet";
 import { busLoadMap, busTypeMap, formatBusArrival, groupBusServices } from "../../lib/bus";
@@ -202,7 +203,7 @@ function BusAltRoutes({ stop }: { stop: BusStopType }) {
                                 component={RouterLink} to={`/station/${slugifyStation(stop.StnName[i])}`} variant="body2" underline="hover"
                                 sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 0.5 }}
                             >
-                                <StationCaplet code={codes} />{`${stop.StnName[i]} Exit ${stop.StnExit[i]}`}
+                                <StationCaplet code={codes} />{`${stop.StnName[i]} Exit`}<ExitCaplet exit={stop.StnExit[i]} />
                             </Link>
                             {i < list.length - 1 && "\n"}
                         </Box>

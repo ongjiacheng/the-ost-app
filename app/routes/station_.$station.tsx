@@ -131,7 +131,7 @@ export default function Station({ loaderData, params }: Route.ComponentProps) {
                         onClose={() => { setTab("stops"); setFocus(null); }}
                     />
                     <Box sx={{ display: tab === "volume" ? { xs: "none", md: "block" } : undefined }}>
-                        <StationTimings key={station.name} station={station} now={now} />
+                        <StationTimings key={station.name} station={station} trips={trips} now={now} />
                     </Box>
                 </Stack>
                 <Paper sx={{
