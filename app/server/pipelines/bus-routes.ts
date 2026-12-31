@@ -84,7 +84,6 @@ export async function buildBusRoutes(bucket: Bucket, emit?: (message: string) =>
 }
 
 export async function buildStopIndexes(bucket: Bucket, emit?: (message: string) => void) {
-    emit?.("Downloading (0/1)...");
     const [[data], [list]] = await Promise.all([bucket.file("bus.geojson").download(), bucket.getFiles({ prefix: "bus/" })]);
     const stops: BusGeoJsonType = JSON.parse(data.toString());
     const targets = list.filter(file => /^bus\/\d+[A-Za-z]?\.json$/.test(file.name));

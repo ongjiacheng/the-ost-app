@@ -7,6 +7,8 @@ import { ThemeProvider, createTheme } from "@mui/material/styles";
 import Toolbar from "@mui/material/Toolbar";
 import { Link } from "react-router";
 
+import type {} from "@mui/x-data-grid/themeAugmentation";
+
 import bus from "../assets/bus.png";
 import cycle from "../assets/cycle.png";
 import lrt from "../assets/lrt.png";
@@ -40,6 +42,27 @@ const theme = createTheme({
             },
         },
         MuiContainer: { styleOverrides: { root: { paddingTop: 8, paddingBottom: 8, paddingLeft: 0, paddingRight: 0, textAlign: "center" } } },
+        MuiDataGrid: {
+            defaultProps: {
+                density: "compact", disableColumnMenu: true, disableColumnFilter: true, disableColumnSelector: true,
+                disableDensitySelector: true, showToolbar: true, pageSizeOptions: [25, 50, 100],
+                initialState: { pagination: { paginationModel: { pageSize: 100 } } },
+                slotProps: { toolbar: { csvOptions: { disableToolbarButton: true }, printOptions: { disableToolbarButton: true } } },
+            },
+            styleOverrides: {
+                root: {
+                    border: 0,
+                    "&&": { "--DataGrid-t-color-background-base": "transparent", "--DataGrid-t-header-background-base": "transparent" },
+                    "& .MuiDataGrid-container--top [role=row]": {
+                        backgroundColor: "var(--mui-palette-background-paper)", backgroundImage: "var(--Paper-overlay)",
+                    },
+                    "& .MuiDataGrid-toolbarDivider": { display: "none" },
+                    "& .MuiDataGrid-toolbarQuickFilter": { flex: 1 },
+                    "& .MuiDataGrid-toolbarQuickFilterTrigger": { display: "none" },
+                    "& .MuiDataGrid-toolbarQuickFilterControl": { width: "100%", opacity: 1 },
+                },
+            },
+        },
         MuiTableCell: { styleOverrides: { root: { paddingTop: 6, paddingBottom: 6, paddingLeft: 6, paddingRight: 6, whiteSpace: "pre-wrap" } } },
         MuiToggleButton: { styleOverrides: { root: { textTransform: "none" }, sizeSmall: { fontSize: "1rem" } } },
         MuiTypography: {

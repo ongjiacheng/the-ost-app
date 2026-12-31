@@ -87,11 +87,11 @@ export default function VolumeGrid({
                     xAxis={[{ data: hours, scaleType: "point", valueFormatter: (v: number) => `${String(v).padStart(2, "0")}:00` }]}
                     series={[
                         {
-                            data: board, label: `Board (${sum(board).toLocaleString()}/d)`,
+                            data: board, label: `Board (${sum(board).toLocaleString()} / day)`,
                             color: theme.palette.primary.main, area: true, showMark: false,
                         },
                         {
-                            data: alight, label: `Alight (${sum(alight).toLocaleString()}/d)`,
+                            data: alight, label: `Alight (${sum(alight).toLocaleString()} / day)`,
                             color: theme.palette.secondary.main, area: true, showMark: false,
                         },
                     ]}
@@ -105,19 +105,10 @@ export default function VolumeGrid({
             </Box>
             <Box sx={{ flex: 1, minHeight: { xs: 340, md: 0 } }}>
                 <DataGrid
-                    rows={peers} columns={cols} density="compact" showToolbar
-                    disableColumnMenu disableColumnSelector disableDensitySelector hideFooterSelectedRowCount
-                    slotProps={{ toolbar: { csvOptions: { disableToolbarButton: true }, printOptions: { disableToolbarButton: true } } }}
+                    rows={peers} columns={cols} hideFooterSelectedRowCount hideFooter={peers.length <= 100}
                     rowSelectionModel={selection} onRowClick={p => onFocus(focus === String(p.id) ? null : String(p.id))}
-                    initialState={{ pagination: { paginationModel: { pageSize: 100 } } }} pageSizeOptions={[25, 50, 100]}
-                    hideFooter={peers.length <= 100} localeText={{ noRowsLabel: "No trips recorded for this time." }}
-                    sx={{
-                        border: 0,
-                        "&&": { "--DataGrid-t-color-background-base": "transparent", "--DataGrid-t-header-background-base": "transparent" },
-                        "& .MuiDataGrid-container--top [role=row]": { bgcolor: "background.paper", backgroundImage: "var(--Paper-overlay)" },
-                        "& .MuiDataGrid-toolbar": { minHeight: 40, py: 0.25 },
-                        "& .MuiDataGrid-row": { cursor: "pointer" },
-                    }}
+                    localeText={{ noRowsLabel: "No trips recorded for this time." }}
+                    sx={{ "& .MuiDataGrid-row": { cursor: "pointer" } }}
                 />
             </Box>
         </Stack>

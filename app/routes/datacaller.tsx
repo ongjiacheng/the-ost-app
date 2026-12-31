@@ -112,6 +112,7 @@ function useUpdate() {
                     if (event.download) {
                         const anchor = document.createElement("a");
                         anchor.href = event.download;
+                        anchor.target = "_blank";
                         anchor.download = "";
                         anchor.rel = "noopener noreferrer";
                         document.body.append(anchor);

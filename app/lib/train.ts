@@ -34,7 +34,7 @@ export const lightTrainLines = new Set(["CC", "CR", "CP"]);
 export const separateStations = new Set(["BP6", "DT1", "EW2", "DT32", "NS21", "DT11"]);
 
 export const trainLoadMap = {
-    l: { label: "Low", color: "#288447" }, m: { label: "Moderate", color: "#d78100" },
+    l: { label: "Low", color: "#288447" }, m: { label: "Medium", color: "#d78100" },
     h: { label: "High", color: "#cf3535" }, NA: { label: "Unavailable", color: "#81878d" },
 };
 
@@ -278,7 +278,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                     if (!codes.includes(code)) continue;
                     const terminating = i === list.length - 1;
                     const { destination: dest, route, via } = getTrainJourney(line, r, i, schedule.runs, schedule.patterns, group?.stations, linked);
-                    const key = JSON.stringify([start, code, platform, dest, via, terminating || undefined]);
+                    const key = JSON.stringify(terminating ? [start, code, platform] : [start, code, platform, dest, via]);
                     const value = (start + base + (terminating ? arrival : departure)) * 1000;
                     let row = timings.get(key);
                     if (!row) {

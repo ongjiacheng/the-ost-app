@@ -25,7 +25,6 @@ export async function* fetchOpenStreetMap(ids: number[]) {
 }
 
 export async function buildMap(bucket: Bucket, root: number, emit?: (message: string) => void) {
-    emit?.("Downloading (0/1)...");
     let items: OpenStreetMapType[] = [];
     for await (const { elements } of fetchOpenStreetMap([root])) items = elements;
     const routes = new Set(items

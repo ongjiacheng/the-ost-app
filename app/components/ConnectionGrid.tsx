@@ -52,31 +52,9 @@ export default function ConnectionGrid({ heading, ariaLabel, rows, serviceHref }
     return (
         <Box component="section" sx={{ flex: 1, minHeight: { xs: 320, md: 0 } }}>
             <DataGrid
-                aria-label={ariaLabel}
-                rows={rows}
-                columns={cols}
-                getRowId={row => row.name}
-                getRowHeight={() => "auto"}
-                density="compact"
-                disableColumnMenu
-                disableColumnSelector
-                disableDensitySelector
-                disableRowSelectionOnClick
-                showToolbar
-                slotProps={{ toolbar: { csvOptions: { disableToolbarButton: true }, printOptions: { disableToolbarButton: true } } }}
-                initialState={{ pagination: { paginationModel: { pageSize: 100 } } }}
-                pageSizeOptions={[25, 50, 100]}
-                hideFooter={rows.length <= 100}
-                localeText={{ noRowsLabel: "—" }}
-                sx={{
-                    border: 0,
-                    "&&": {
-                        "--DataGrid-t-color-background-base": "transparent",
-                        "--DataGrid-t-header-background-base": "transparent",
-                    },
-                    "& .MuiDataGrid-container--top [role=row]": { bgcolor: "background.paper", backgroundImage: "var(--Paper-overlay)" },
-                    "& .MuiDataGrid-cell": { display: "flex", alignItems: "center" },
-                }}
+                aria-label={ariaLabel} rows={rows} columns={cols} getRowId={row => row.name} getRowHeight={() => "auto"}
+                disableRowSelectionOnClick hideFooter={rows.length <= 100} localeText={{ noRowsLabel: "—" }}
+                sx={{ "& .MuiDataGrid-cell": { display: "flex", alignItems: "center" } }}
             />
         </Box>
     );

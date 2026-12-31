@@ -59,7 +59,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
         const day = timings.find(row => row.day < midnight && row.last + 6000 > time)?.day ?? midnight;
         const entries = timings.filter(row => row.day === day).map(row => ({
             week: undefined as typeof station.weekly[number] | undefined, ...row,
-            times: row.trains.filter(train => train.departure + 6000 > time && train.arrival <= time + 3_600_000).slice(0, 3),
+            times: row.trains.filter(train => train.departure + 6000 > time && train.arrival <= time + 3_600_000),
         }));
         return { code, day, entries };
     });
@@ -90,7 +90,16 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
             </Stack>
             <Box tabIndex={0} sx={{ overflow: "auto", px: 1 }}>
                 {schedules.map(({ code, day, entries: daily }) => {
-                    const entries = weekly ? daily.filter(row => !row.terminating && !row.hidden) : daily.filter(row => row.times.length);
+                    const entries = weekly ? daily.filter(row => !row.terminating && !row.hidden) : daily.flatMap(row => {
+                        if (!row.times.length) return [];
+                        if (!row.platform.includes("/")) return [{ ...row, times: row.times.slice(0, 3) }];
+                        const lanes: typeof row.times[] = [];
+                        for (const train of row.times) {
+                            const lane = lanes.find(slot => slot.at(-1)!.departure <= train.arrival);
+                            if (lane) lane.push(train); else lanes.push([train]);
+                        }
+                        return lanes.filter(lane => row.times.indexOf(lane[0]) < 3).map(lane => ({ ...row, times: lane.slice(0, 3) }));
+                    });
                     const date = new Date(day + 28_800_000), current = getDayType(day);
                     if (weekly) {
                         for (const row of station.weekly.filter(item => item.code === code)) {
@@ -189,7 +198,7 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                     </TableHead>
                                     <TableBody>
                                         {entries.map(({ platform, destination, to, via, terminating, hidden, times, first, last, regular, week }, index) => (
-                                            <TableRow key={`${platform}-${destination}-${via}-${terminating ?? false}`}>
+                                            <TableRow key={`${platform}-${destination}-${via}-${terminating ?? false}-${index}`}>
                                                 {entries[index - 1]?.platform !== platform && (
                                                     <TableCell rowSpan={rows[index]} sx={{ verticalAlign: "middle" }}>
                                                         {platform ? (
@@ -209,15 +218,19 @@ export default function StationTimings({ station, now }: StationTimingsProps) {
                                                     </TableCell>
                                                 )}
                                                 <TableCell component="th" scope="row">
-                                                    {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
-                                                    {to ? (
-                                                        <Link
-                                                            component={RouterLink} to={`/station/${slugifyStation(graph.get(to)!.name)}`}
-                                                            underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}
-                                                        >
-                                                            <StationCaplet code={to} />{via ? graph.get(via)!.name : destination}
-                                                        </Link>
-                                                    ) : destination}
+                                                    {terminating ? "Do Not Board" : (
+                                                        <>
+                                                            {via && <Typography component="div" variant="inherit">{destination} via</Typography>}
+                                                            {to ? (
+                                                                <Link
+                                                                    component={RouterLink} to={`/station/${slugifyStation(graph.get(to)!.name)}`}
+                                                                    underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}
+                                                                >
+                                                                    <StationCaplet code={to} />{via ? graph.get(via)!.name : destination}
+                                                                </Link>
+                                                            ) : destination}
+                                                        </>
+                                                    )}
                                                 </TableCell>
                                                 {weekly ? columns.map(key => (
                                                     <TableCell

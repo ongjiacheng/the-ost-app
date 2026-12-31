@@ -68,30 +68,9 @@ export default function StationStops({ stops }: StationStopsProps) {
     return (
         <Box component="section" sx={{ flex: 1, minHeight: { xs: 320, md: 0 } }}>
             <DataGrid
-                aria-label="Nearby bus stops"
-                rows={stops}
-                columns={cols}
-                getRowId={row => row.code}
-                getRowHeight={() => "auto"}
-                density="compact"
-                disableColumnMenu
-                disableColumnSelector
-                disableDensitySelector
-                disableRowSelectionOnClick
-                showToolbar
-                slotProps={{ toolbar: { csvOptions: { disableToolbarButton: true }, printOptions: { disableToolbarButton: true } } }}
-                initialState={{ pagination: { paginationModel: { pageSize: 100 } } }}
-                pageSizeOptions={[25, 50, 100]}
-                hideFooter={stops.length <= 100}
-                sx={{
-                    border: 0,
-                    "&&": {
-                        "--DataGrid-t-color-background-base": "transparent",
-                        "--DataGrid-t-header-background-base": "transparent",
-                    },
-                    "& .MuiDataGrid-container--top [role=row]": { bgcolor: "background.paper", backgroundImage: "var(--Paper-overlay)" },
-                    "& .MuiDataGrid-cell": { display: "flex", alignItems: "center" },
-                }}
+                aria-label="Nearby bus stops" rows={stops} columns={cols} getRowId={row => row.code} getRowHeight={() => "auto"}
+                disableRowSelectionOnClick hideFooter={stops.length <= 100}
+                sx={{ "& .MuiDataGrid-cell": { display: "flex", alignItems: "center" } }}
             />
         </Box>
     );

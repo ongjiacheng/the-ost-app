@@ -21,6 +21,7 @@ import { useYouTube } from "../hooks/useYouTube";
 import { estimateBusDuration } from "../lib/bus";
 import { loadCache, setCache } from "../lib/cache";
 import { buildBusTracks } from "../lib/map";
+import { getDayType } from "../lib/time";
 import { buildBusVolumes } from "../lib/volume";
 import { fetchJson } from "../server/storage";
 
@@ -28,10 +29,11 @@ import type { FeatureCollection, LineString } from "geojson";
 import type { BusRouteType, HyperlapseType, StatusType, TimecodeType } from "../types";
 import type { Route } from "./+types/bus_.$bus";
 
-export function meta({ loaderData }: Route.MetaArgs) {
+export function meta({ loaderData, location }: Route.MetaArgs) {
+    const dir = Number(new URLSearchParams(location.search).get("direction"));
     return [
         { title: [loaderData.pack?.operator, loaderData.category, `Bus Service ${loaderData.code} | One Stop Transport`].filter(Boolean).join(" ") },
-        { name: "description", content: loaderData.description },
+        { name: "description", content: loaderData.descriptions[dir] ?? loaderData.description },
     ];
 }
 
@@ -50,29 +52,46 @@ export async function loader({ params }: Route.LoaderArgs) {
     const { stops: routes, services } = bus;
     const pack = busPackage.find(item => item.services.flat().includes(code));
     const category = busType.find(type => type.services.flat().includes(code))?.type;
-    const service = services.find(item => item.Direction === 1) ?? services[0];
-    const route = routes.filter(stop => stop.Direction === (service?.Direction ?? 1)).sort((a, b) => a.StopSequence - b.StopSequence);
-    const distance = route.length ? Number((route.at(-1)!.Distance - route[0].Distance).toFixed(1)) : 0;
-    const duration = route.length ? Math.max(5, Math.round(estimateBusDuration(route.length, distance) / 5) * 5) : 0;
-    const description = [pack?.operator, category, "Bus Service", code].filter(Boolean).join(" ")
-        + (service?.OriginName && (service.LoopDesc || service.DestinationName)
-            ? ` connects ${service.OriginName} with ${service.LoopDesc || service.DestinationName}${service.LoopDesc ? " in a loop" : ""}`
-            : " operates in Singapore")
-        + (route.length ? `, covering ${route.length} stops and ${distance} km in about ${duration} mins.` : ".");
-    return { code, pack, category, description, routes, services, hyperlapses, maps, timecodes };
+    const base = [pack?.operator, category, "Bus Service", code].filter(Boolean).join(" ");
+    const descriptions: Record<number, string> = Object.fromEntries(services.map(item => {
+        const stops = routes.filter(s => s.Direction === item.Direction).sort((a, b) => a.StopSequence - b.StopSequence);
+        const distance = stops.length ? Number((stops.at(-1)!.Distance - stops[0].Distance).toFixed(1)) : 0;
+        const duration = stops.length ? Math.max(5, Math.round(estimateBusDuration(stops.length, distance) / 5) * 5) : 0;
+        return [
+            item.Direction,
+            base
+                + (item.OriginName && (item.LoopDesc || item.DestinationName)
+                    ? ` connects ${item.OriginName} with ${item.LoopDesc || item.DestinationName}${item.LoopDesc ? " in a loop" : ""}`
+                    : " operates in Singapore")
+                + (stops.length ? `, covering ${stops.length} stops and ${distance} km in about ${duration} mins.` : "."),
+        ];
+    }));
+    const description = descriptions[1] ?? descriptions[services[0]?.Direction] ?? `${base} operates in Singapore.`;
+    return { code, pack, category, description, descriptions, now: Date.now(), routes, services, hyperlapses, maps, timecodes };
 }
 
 export function clientLoader({ params, serverLoader }: Route.ClientLoaderArgs) { return loadCache(`bus:${params.bus}`, serverLoader); }
 
 export default function Bus({ loaderData }: Route.ComponentProps) {
-    const { code, pack, category, description, routes, services, hyperlapses, maps, timecodes } = loaderData;
+    const { code, pack, category, description, descriptions, now, routes, services, hyperlapses, maps, timecodes } = loaderData;
     useEffect(() => { setCache(`bus:${code}`, loaderData); }, [code, loaderData]);
     const type = busType.find(item => item.services.flat().includes(code))?.name;
     const [params] = useSearchParams();
     const target = routes.filter(stop => stop.BusStopCode === params.get("stop"))[Math.max(0, Number(params.get("visit") || 1) - 1)];
-    const [direction, setDirection] = useState(
-        target?.Direction ?? services.find(item => item.Direction === Number(params.get("direction")))?.Direction ?? 1
-    );
+    const [direction, setDirection] = useState(() => {
+        if (target?.Direction) return target.Direction;
+        const param = services.find(item => item.Direction === Number(params.get("direction")))?.Direction;
+        if (param) return param;
+        const prefix = getDayType(now, 3), day = new Date(now + 5 * 3_600_000), mins = day.getUTCHours() * 60 + day.getUTCMinutes();
+        const active = (dir: number) => routes.some(stop => {
+            if (stop.Direction !== dir) return false;
+            const a = stop[`${prefix}_FirstBus`], b = stop[`${prefix}_LastBus`];
+            if (!/^([01]\d|2[0-3])[0-5]\d$/.test(a) || !/^([01]\d|2[0-3])[0-5]\d$/.test(b)) return false;
+            const first = ((+a.slice(0, 2) + 21) % 24) * 60 + +a.slice(2), last = ((+b.slice(0, 2) + 21) % 24) * 60 + +b.slice(2);
+            return first <= last ? mins >= first && mins <= last : mins >= first || mins <= last;
+        });
+        return !active(1) && active(2) ? 2 : 1;
+    });
     const [journey, setJourney] = useState(false);
     const route = useMemo(() => routes.filter(stop => stop.Direction === direction), [routes, direction]);
     const service = services.find(item => item.Direction === direction)!, hyperlapse = hyperlapses.find(item => item.Direction === direction);
@@ -146,7 +165,9 @@ export default function Bus({ loaderData }: Route.ComponentProps) {
                     <Chip key={label} label={label} component={RouterLink} to={to} clickable sx={{ borderRadius: 1, fontSize: "1rem" }} />
                 ))}
             </Header>
-            <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>{description}</Typography>
+            <Typography component="p" sx={{ mt: 1, color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>
+                {descriptions[direction] ?? description}
+            </Typography>
             <Box sx={{ mt: 1 }}><BusInfo service={service} /></Box>
             <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 1, mt: 1 }}>
                 <BusMap
