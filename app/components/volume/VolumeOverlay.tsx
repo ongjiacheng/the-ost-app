@@ -59,7 +59,7 @@ export default function VolumeOverlay({
                     </IconButton>
                 </Paper>
             )}
-            <Paper elevation={2} sx={{ position: "absolute", bottom: 28, left: 8, zIndex: 2, px: 1, py: 0.5, opacity: 0.92, pointerEvents: "none" }}>
+            <Paper elevation={2} sx={{ position: "absolute", bottom: 8, left: 8, zIndex: 2, px: 1, py: 0.5, opacity: 0.92, pointerEvents: "none" }}>
                 <Box sx={{
                     display: "grid", gridTemplateColumns: percent ? "auto 168px" : "168px",
                     columnGap: 1, rowGap: 0.25, alignItems: "center",
