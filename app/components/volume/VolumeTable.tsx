@@ -47,7 +47,7 @@ export default function VolumeTable({
     const grand = rsums.reduce((sum, val) => sum + val, 0);
 
     return (
-        <Container sx={{ maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <Container sx={{ maxHeight: "80dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             {loading ? "Loading" : !periods.length ? "No passenger volume data available." : (
                 <>
                     <VolumeControls state={state} controls={controls} />

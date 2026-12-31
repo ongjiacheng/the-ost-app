@@ -98,7 +98,7 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
                 />
                 <Typography>Train</Typography>
             </Stack>
-            <Box tabIndex={0} sx={{ overflow: "auto", px: 1 }}>
+            <Box tabIndex={0} sx={{ overflowY: "auto", px: 1 }}>
                 {schedules.map(({ code, day, entries: daily }) => {
                     const entries = weekly ? daily.filter(row => !row.terminating && !row.hidden) : daily.flatMap(row => {
                         if (!row.times.length) return [];
@@ -186,10 +186,11 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
                                 </Stack>
                             </Stack>
                             {!entries.length ? <Typography>{weekly ? "Schedule Unavailable" : "Next Train Unavailable"}</Typography> : (
-                                <Table
-                                    size="small" aria-label={`Train timings for ${code}`}
-                                    sx={{ "& .MuiTableCell-root:not(.MuiTableCell-alignLeft)": { textAlign: "center" } }}
-                                >
+                                <Box sx={{ overflowX: "auto" }}>
+                                    <Table
+                                        size="small" aria-label={`Train timings for ${code}`}
+                                        sx={{ "& .MuiTableCell-root:not(.MuiTableCell-alignLeft)": { textAlign: "center" } }}
+                                    >
                                     <TableHead>
                                         <TableRow>
                                             <TableCell>Platform</TableCell>
@@ -286,8 +287,9 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
                                                 })}
                                             </TableRow>
                                         ))}
-                                    </TableBody>
-                                </Table>
+                                        </TableBody>
+                                    </Table>
+                                </Box>
                             )}
                         </Box>
                     );

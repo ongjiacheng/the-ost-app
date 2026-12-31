@@ -19,7 +19,7 @@ export default function Toggle<T extends string | number | boolean>({ ariaLabel,
             size="small"
             exclusive
             sx={[
-                { border: 1, borderColor: "divider", borderRadius: 6, p: 0.25, flexWrap: "wrap", justifyContent: "center" },
+                { border: 1, borderColor: "divider", borderRadius: 6, p: 0.25, flexWrap: "wrap", justifyContent: "center", maxWidth: "100%" },
                 ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
             ]}
             onChange={(_, next: T | null) => { if (next !== null) onChange(next); }}
@@ -30,7 +30,7 @@ export default function Toggle<T extends string | number | boolean>({ ariaLabel,
                     <ToggleButton
                         key={String(option.value)}
                         value={option.value}
-                        sx={{ py: 0.25, px: 1 }}
+                        sx={{ py: 0.25, px: 1, fontSize: { xs: "0.875rem", sm: "1rem" } }}
                         style={{
                             border: 0,
                             borderRadius: 20,

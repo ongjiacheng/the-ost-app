@@ -67,7 +67,6 @@ export default function Home() {
 
     return (
         <Box sx={{ py: 5, textAlign: "center" }}>
-            <Typography variant="h3" sx={{ py: 4 }}>Welcome to One Stop Transport</Typography>
             <Autocomplete
                 sx={{ maxWidth: 640, mx: "auto", mb: 2, textAlign: "left" }}
                 options={options}

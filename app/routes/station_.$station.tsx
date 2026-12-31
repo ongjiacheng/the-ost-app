@@ -135,7 +135,7 @@ export default function Station({ loaderData, params }: Route.ComponentProps) {
                     </Box>
                 </Stack>
                 <Paper sx={{
-                    flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75vh", md: "none" },
+                    flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75dvh", md: "none" },
                     display: "flex", flexDirection: "column", overflow: "hidden",
                 }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>

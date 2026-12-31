@@ -133,7 +133,7 @@ function ParkConnectors({ network }: { network: FeatureCollection }) {
             <Typography component="h2" variant="h5" sx={{ mt: 3, mb: 1, textAlign: "center" }}>Park Connectors</Typography>
             <TableContainer
                 component={Paper} tabIndex={0} role="region" aria-label="Park connectors"
-                sx={{ maxHeight: "80vh", overflowY: "auto", scrollBehavior: "smooth", bgcolor: "action.hover" }}
+                sx={{ maxHeight: "80dvh", overflowY: "auto", scrollBehavior: "smooth", bgcolor: "action.hover" }}
             >
                 <Table aria-label="PCs">
                     <TableBody>

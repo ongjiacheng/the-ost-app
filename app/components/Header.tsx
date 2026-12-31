@@ -42,7 +42,10 @@ export default function Header({ breadcrumbs, title, variant = "h2", icon, actio
                     <Typography
                         component="h1"
                         variant={variant}
-                        sx={{ py: 0, display: "flex", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}
+                        sx={{
+                            py: 0, display: "flex", flexWrap: "wrap", alignItems: "center",
+                            justifyContent: { xs: "center", md: "flex-start" }, gap: 1, overflowWrap: "anywhere",
+                        }}
                     >
                         {title}
                         {icon}

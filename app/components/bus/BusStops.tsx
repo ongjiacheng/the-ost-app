@@ -56,7 +56,7 @@ export default function BusStops({ route, timecodes, onPlay, statuses, target }:
     return (
         <TableContainer
             component={Paper} ref={container} tabIndex={0} role="region"
-            sx={{ maxHeight: "80vh", scrollBehavior: "smooth", bgcolor: "action.hover" }}
+            sx={{ maxHeight: "80dvh", scrollBehavior: "smooth", bgcolor: "action.hover" }}
         >
             <Table>
                 <TableHead>
@@ -83,7 +83,7 @@ export default function BusStops({ route, timecodes, onPlay, statuses, target }:
                     ))}
                 </TableBody>
             </Table>
-            <Box aria-hidden="true" sx={{ height: "80vh" }} />
+            <Box aria-hidden="true" sx={{ height: "80dvh" }} />
         </TableContainer>
     );
 }

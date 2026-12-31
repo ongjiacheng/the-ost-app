@@ -95,7 +95,7 @@ export default function StationTripDrawer({ selected, trips, time, names, onClos
     return (
         <Drawer
             anchor="bottom" open={Boolean(data)} onClose={onClose}
-            slotProps={{ paper: { sx: { maxHeight: "70vh", borderTopLeftRadius: 12, borderTopRightRadius: 12 } } }}
+            slotProps={{ paper: { sx: { maxHeight: "70dvh", borderTopLeftRadius: 12, borderTopRightRadius: 12 } } }}
         >
             {data && (
                 <>

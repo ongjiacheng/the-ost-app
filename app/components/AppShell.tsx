@@ -3,7 +3,7 @@ import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import CssBaseline from "@mui/material/CssBaseline";
 import IconButton from "@mui/material/IconButton";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
+import { ThemeProvider, createTheme, responsiveFontSizes } from "@mui/material/styles";
 import Toolbar from "@mui/material/Toolbar";
 import { Link } from "react-router";
 
@@ -21,7 +21,7 @@ const palette = {
     secondary: { main: "#b64449", light: "#e6949d", dark: "#682f3a" },
 };
 
-const theme = createTheme({
+const theme = responsiveFontSizes(createTheme({
     cssVariables: { colorSchemeSelector: "data-mui-color-scheme" },
     colorSchemes: { light: { palette }, dark: { palette } },
     components: {
@@ -78,7 +78,7 @@ const theme = createTheme({
         },
     },
     typography: { fontFamily: '"Inter", sans-serif' },
-});
+}));
 
 const nav = [
     { to: "/walk", label: "Walk", icon: walk },
@@ -91,13 +91,16 @@ const nav = [
 function NavBar() {
     return (
         <AppBar position="relative">
-            <Toolbar sx={{ bgcolor: "primary.dark" }}>
+            <Toolbar disableGutters sx={{ bgcolor: "primary.dark" }}>
                 <Container sx={{ px: { xs: 1, sm: 2 }, py: 0 }}>
                     <Box component="header" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <IconButton component={Link} to="/" aria-label="Home" sx={{ borderRadius: "10%" }}>
-                            <Box component="img" src={logo} alt="OST Logo" sx={{ width: 120, height: 32 }} />
+                            <Box
+                                component="img" src={logo} alt="OST Logo"
+                                sx={{ width: { xs: 32, sm: 117 }, height: 32, objectFit: "cover", objectPosition: "left" }}
+                            />
                         </IconButton>
-                        <Box>
+                        <Box sx={{ display: "flex", flexShrink: 0 }}>
                             {nav.map(item => (
                                 <IconButton key={item.to} component={Link} to={item.to} aria-label={item.label} sx={{ p: 0.5 }}>
                                     <Box component="img" src={item.icon} alt={item.label} sx={{ width: 32, height: 32 }} />
@@ -115,7 +118,7 @@ export default function AppShell({ children, fullHeight = true }: { children: Re
     return (
         <ThemeProvider theme={theme} defaultMode="system">
             <CssBaseline enableColorScheme />
-            <Box sx={{ ...(fullHeight ? { height: "100vh" } : { minHeight: "100vh" }), display: "flex", flexDirection: "column" }}>
+            <Box sx={{ ...(fullHeight ? { height: "100dvh" } : { minHeight: "100dvh" }), display: "flex", flexDirection: "column" }}>
                 <NavBar />
                 <Container
                     component="main"
