@@ -12,7 +12,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
 import VolumeControls from "./VolumeControls";
-import { getVolumeCount, getVolumeScale } from "../../lib/volume";
+import { getVolumeCount, getVolumeScale, getVolumeTier } from "../../lib/volume";
 
 import type { Theme } from "@mui/material/styles";
 import type { VolumeStateType } from "../../hooks/useVolumeData";
@@ -121,11 +121,7 @@ export default function VolumeTable({
                                                     sx={{ ...cell, ...(active && { backgroundColor: "action.hover" }) }}
                                                 >
                                                     <Typography variant="body2" sx={{
-                                                        fontVariantNumeric: "tabular-nums",
-                                                        color: (commuters === null || commuters === 0) ? "text.disabled"
-                                                            : commuters <= 2 * scale ? "info.main"
-                                                                : commuters <= 10 * scale ? "success.main"
-                                                                    : commuters <= 50 * scale ? "warning.main" : "error.main",
+                                                        fontVariantNumeric: "tabular-nums", color: getVolumeTier(commuters, scale),
                                                     }}>
                                                         {commuters === null ? "-" : commuters}
                                                     </Typography>

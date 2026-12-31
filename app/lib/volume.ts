@@ -71,6 +71,13 @@ export function getVolumeScale(mode: VolumeModeType, day: boolean, aggregate = f
     return (mode === "train" ? 10 : 1) * (day ? 10 : 1) * (aggregate ? 5 : 1);
 }
 
+export function getVolumeTier(count: number | null, scale: number) {
+    return !count ? "text.disabled"
+        : count <= 2 * scale ? "info.main"
+            : count <= 10 * scale ? "success.main"
+                : count <= 50 * scale ? "warning.main" : "error.main";
+}
+
 export function getVolumeColor(colors: VolumeColorsType, scale?: number): maplibre.ExpressionSpecification {
     const prop = scale ? "value" : "pct", stops = scale ? [2 * scale, 10 * scale, 50 * scale] : [33, 67, 100];
     return [
@@ -362,40 +369,32 @@ export function buildNodeVolumes(
     mode: VolumeModeType, anchor: { code: string; codes?: string; name: string; coordinates?: Position },
     data: VolumeMapType | undefined, meta: Record<string, VolumeMetaType> | undefined, filter: VolumeFilterType, flow: "from" | "to"
 ): NodeVolumeDataType {
-    const day = filter.weekday ? 0 : 1, board = Array<number>(24).fill(0), alight = Array<number>(24).fill(0);
+    const day = filter.weekday ? 0 : 1, board = Array<number>(24).fill(0), alight = Array<number>(24).fill(0), peers: VolumeNodeType[] = [];
     const add = (target: number[], counts: number[] | undefined) => {
-        if (!counts?.length) return;
-        for (let i = 1; i < counts.length; i++) target[counts[0] + i - 1] += counts[i];
+        for (let i = 1; i < (counts?.length ?? 0); i++) target[counts![0] + i - 1] += counts![i];
+    };
+    const push = (code: string, count: number, out: boolean) => {
+        const info = meta?.[code];
+        peers.push({
+            id: code, code, codes: info?.codes, name: info?.name ?? code, coordinates: info?.coordinates ?? [],
+            boardings: out ? 0 : count, alightings: out ? count : 0, value: count,
+        });
     };
     let boardings = 0, alightings = 0;
-    const peers: VolumeNodeType[] = [];
     if (data) {
         for (const [dest, pair] of Object.entries(data[anchor.code] ?? {})) {
             if (dest === anchor.code) continue;
             add(board, pair[day]);
             const count = getVolumeCount(pair[day], filter);
             boardings += count;
-            if (flow === "from" && count > 0) {
-                const info = meta?.[dest];
-                peers.push({
-                    id: dest, code: dest, codes: info?.codes, name: info?.name ?? dest, coordinates: info?.coordinates ?? [],
-                    boardings: 0, alightings: count, value: count,
-                });
-            }
+            if (flow === "from" && count > 0) push(dest, count, true);
         }
         for (const [origin, entries] of Object.entries(data)) {
             if (origin === anchor.code || !entries[anchor.code]) continue;
-            const pair = entries[anchor.code];
-            add(alight, pair[day]);
-            const count = getVolumeCount(pair[day], filter);
+            add(alight, entries[anchor.code][day]);
+            const count = getVolumeCount(entries[anchor.code][day], filter);
             alightings += count;
-            if (flow === "to" && count > 0) {
-                const info = meta?.[origin];
-                peers.push({
-                    id: origin, code: origin, codes: info?.codes, name: info?.name ?? origin, coordinates: info?.coordinates ?? [],
-                    boardings: count, alightings: 0, value: count,
-                });
-            }
+            if (flow === "to" && count > 0) push(origin, count, false);
         }
     }
     const total = flow === "from" ? boardings : alightings;
@@ -403,8 +402,7 @@ export function buildNodeVolumes(
     if (total) for (const peer of peers) peer.share = peer.value / total;
     const head: VolumeNodeType = {
         id: anchor.code, code: anchor.code, codes: anchor.codes, name: anchor.name,
-        coordinates: anchor.coordinates ?? meta?.[anchor.code]?.coordinates ?? [],
-        boardings, alightings, value: total,
+        coordinates: anchor.coordinates ?? meta?.[anchor.code]?.coordinates ?? [], boardings, alightings, value: total,
     };
     return {
         ...finalizeVolumes(mode, filter, false, anchor.code, head, flow, [head, ...peers], []),

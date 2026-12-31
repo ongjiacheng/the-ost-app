@@ -3,14 +3,13 @@ import { useEffect, useState } from "react";
 import holidays from "../assets/holidays.json";
 import { getCache, setCache } from "../lib/cache";
 
-import type { Position } from "geojson";
+import type { VolumeMetaType } from "../lib/volume";
 import type { VolumeMapType, VolumeModeType } from "../types";
 
 type Cap = [number[], number[]] | Record<string, [number[], number[]]>;
-type Meta = { codes?: string; name: string; coordinates: Position };
 type Entry = {
     data: VolumeMapType; weighted?: VolumeMapType; segments?: Record<string, [number[], number[]]>;
-    capacity?: Cap; nodes?: Record<string, Meta>;
+    capacity?: Cap; nodes?: Record<string, VolumeMetaType>;
 };
 
 export function useVolumeData({

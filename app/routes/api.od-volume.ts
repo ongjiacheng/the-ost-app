@@ -3,11 +3,12 @@ import { trainLines, trainStations } from "../lib/train";
 import { fetchJson } from "../server/storage";
 import { estimateBusVolume, estimateTrainVolume } from "../server/volume";
 
-import type { FeatureCollection, Point, Position } from "geojson";
+import type { FeatureCollection, Point } from "geojson";
+import type { VolumeMetaType } from "../lib/volume";
 import type { VolumeMapType, VolumeModeType, VolumePeriodsType } from "../types";
 import type { Route } from "./+types/api.od-volume";
 
-type Meta = { codes?: string; name: string; coordinates: Position };
+const digits = [..."0123456789"];
 
 function mergeVolumes(a: number[] | undefined, b: number[]) {
     if (!b.length) return a ?? [];
@@ -25,10 +26,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     const data: VolumeMapType = {};
     if (!period) return { periods, period, data };
     const focus = params.getAll("Node").map(code => code.trim()).filter(Boolean);
-    const digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    const add = (from: string, to: string, pair: [number[], number[]]) => {
+        const cur = data[from]?.[to];
+        (data[from] ??= {})[to] = cur ? [mergeVolumes(cur[0], pair[0]), mergeVolumes(cur[1], pair[1])] : pair;
+    };
     if (mode === "bus" && focus.length) {
-        const code = focus.find(item => /^\d{5}$/.test(item));
-        if (!code) return { periods, period, data, nodes: {} as Record<string, Meta> };
+        const code = focus.find(item => /^\d{5}$/.test(item)), nodes: Record<string, VolumeMetaType> = {};
+        if (!code) return { periods, period, data, nodes };
         const tiles = [...new Set([...digits.map(d => `${code[0]}-${d}`), ...digits.map(d => `${d}-${code[0]}`)])];
         const [shards, map] = await Promise.all([
             Promise.all(tiles.map(tile => fetchJson<VolumeMapType>(`pv/bus/${period}/${tile}.json`, { optional: true }))),
@@ -36,44 +40,37 @@ export async function loader({ request }: Route.LoaderArgs) {
         ]);
         for (const shard of shards) {
             if (!shard) continue;
-            if (shard[code]) for (const [dest, pair] of Object.entries(shard[code])) if (dest !== code) (data[code] ??= {})[dest] = pair;
-            for (const [origin, entries] of Object.entries(shard)) {
-                if (origin !== code && entries[code]) (data[origin] ??= {})[code] = entries[code];
-            }
+            for (const [dest, pair] of Object.entries(shard[code] ?? {})) if (dest !== code) (data[code] ??= {})[dest] = pair;
+            for (const [origin, entries] of Object.entries(shard)) if (origin !== code && entries[code]) (data[origin] ??= {})[code] = entries[code];
         }
-        const used = new Set([code, ...Object.keys(data), ...Object.keys(data[code] ?? {})]), nodes: Record<string, Meta> = {};
+        const used = new Set([code, ...Object.keys(data), ...Object.keys(data[code] ?? {})]);
         for (const { properties, geometry } of map?.features ?? []) {
             if (used.has(properties.code)) nodes[properties.code] = { name: properties.name, coordinates: geometry.coordinates };
         }
         return { periods, period, data, nodes };
     }
     if (mode === "train" && focus.length) {
-        const canon = new Map<string, { id: string; codes: string; name: string }>();
+        const canon = new Map<string, { id: string; codes: string; name: string }>(), nodes: Record<string, VolumeMetaType> = {};
         for (const rows of trainStations.values()) {
-            const ids = [...new Set(rows.flatMap(row => row.code.split(" ")))];
-            const info = { id: ids[0], codes: ids.join(" "), name: rows[0].english };
+            const ids = [...new Set(rows.flatMap(row => row.code.split(" ")))], info = { id: ids[0], codes: ids.join(" "), name: rows[0].english };
             for (const id of ids) canon.set(id, info);
         }
         const anchor = focus.map(code => canon.get(code)).find(Boolean);
-        if (!anchor) return { periods, period, data, nodes: {} as Record<string, Meta> };
+        if (!anchor) return { periods, period, data, nodes };
         const [all, maps] = await Promise.all([
             fetchJson<VolumeMapType>(`pv/train/${period}.json`, { optional: true }),
             Promise.all(Object.keys(trainLines).map(id => fetchJson<FeatureCollection>(`map/${id}.geojson`, { optional: true }))),
         ]);
-        if (all) {
-            const resolve = (key: string) => canon.get(key) ?? key.split(/[-/]/).map(code => canon.get(code)).find(Boolean);
-            for (const [origin, entries] of Object.entries(all)) {
-                const from = resolve(origin)?.id;
-                if (!from) continue;
-                for (const [dest, pair] of Object.entries(entries)) {
-                    const to = resolve(dest)?.id;
-                    if (!to || from === to || (from !== anchor.id && to !== anchor.id)) continue;
-                    const cur = data[from]?.[to];
-                    (data[from] ??= {})[to] = cur ? [mergeVolumes(cur[0], pair[0]), mergeVolumes(cur[1], pair[1])] : pair;
-                }
+        const resolve = (key: string) => canon.get(key) ?? key.split(/[-/]/).map(code => canon.get(code)).find(Boolean);
+        for (const [origin, entries] of Object.entries(all ?? {})) {
+            const from = resolve(origin)?.id;
+            if (!from) continue;
+            for (const [dest, pair] of Object.entries(entries)) {
+                const to = resolve(dest)?.id;
+                if (to && from !== to && (from === anchor.id || to === anchor.id)) add(from, to, pair);
             }
         }
-        const used = new Set([anchor.id, ...Object.keys(data), ...Object.keys(data[anchor.id] ?? {})]), nodes: Record<string, Meta> = {};
+        const used = new Set([anchor.id, ...Object.keys(data), ...Object.keys(data[anchor.id] ?? {})]);
         for (const map of maps) {
             for (const { properties, geometry } of map?.features ?? []) {
                 if (geometry.type !== "Point") continue;
@@ -86,8 +83,6 @@ export async function loader({ request }: Route.LoaderArgs) {
         }
         return { periods, period, data, nodes };
     }
-    const origins = [...new Set(params.getAll("Origin").map(code => code.trim()).filter(Boolean))];
-    const dests = new Set(params.getAll("Destination").map(code => code.trim()).filter(Boolean));
     if (mode === "bus") {
         const service = (params.get("Service") ?? "").trim(), dir = Number(params.get("Direction"));
         const directed = Boolean(service && (dir === 1 || dir === 2));
@@ -103,8 +98,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         }
         const shards = await Promise.all([...tiles].map(tile => fetchJson<VolumeMapType>(`pv/bus/${period}/${tile}.json`, { optional: true })));
         for (const shard of shards) {
-            if (!shard) continue;
-            for (const [origin, entries] of Object.entries(shard)) {
+            for (const [origin, entries] of Object.entries(shard ?? {})) {
                 if (oset.size && !oset.has(origin)) continue;
                 for (const [dest, pair] of Object.entries(entries)) if (!dset.size || dset.has(dest)) (data[origin] ??= {})[dest] = pair;
             }
@@ -114,7 +108,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     }
     const all = await fetchJson<VolumeMapType>(`pv/train/${period}.json`, { optional: true });
     if (all) {
-        const wanted = new Set(origins);
+        const wanted = new Set(params.getAll("Origin").map(code => code.trim()).filter(Boolean));
+        const dests = new Set(params.getAll("Destination").map(code => code.trim()).filter(Boolean));
         const resolve = (key: string, set: Set<string>) =>
             !set.size ? key : set.has(key) ? key : key.split(/[-/]/).find(code => set.has(code));
         for (const [origin, entries] of Object.entries(all)) {
@@ -122,9 +117,7 @@ export async function loader({ request }: Route.LoaderArgs) {
             if (!from) continue;
             for (const [dest, pair] of Object.entries(entries)) {
                 const to = resolve(dest, dests);
-                if (!to) continue;
-                const cur = data[from]?.[to];
-                (data[from] ??= {})[to] = cur ? [mergeVolumes(cur[0], pair[0]), mergeVolumes(cur[1], pair[1])] : pair;
+                if (to) add(from, to, pair);
             }
         }
     }
