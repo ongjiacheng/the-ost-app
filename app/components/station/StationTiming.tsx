@@ -21,7 +21,7 @@ type Props = {
 export default function StationTiming({ arrival, departure, time, terminating, badge, clock, onClick }: Props) {
     const { passed, depart, target, seconds } = getTrainStatus(arrival, departure, time, terminating);
     const dim = Boolean(clock && passed), later = Boolean(clock && seconds > 5999), stamp = clock ? formatTime(target) : "";
-    const top = dim ? "Passed" : `${depart ? "Departs" : "Arrives"}${clock && !later ? ` ${stamp}` : ""}`;
+    const top = dim ? "Departed" : `${depart ? "Departs" : "Arrives"}${clock && !later ? ` ${stamp}` : ""}`;
     const bottom = dim || later ? stamp : badge && ((seconds - 1) % 4 + 4) % 4 >= 2 ? badge : seconds <= 0 ? "Now" : formatClock(seconds, true);
     const inner = (
         <>
