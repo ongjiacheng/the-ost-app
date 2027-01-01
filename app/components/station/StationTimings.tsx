@@ -167,7 +167,8 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
                                             >
                                                 {side === "previous" ? <ArrowBackIcon fontSize="small" /> : <ArrowForwardIcon fontSize="small" />}
                                                 <Stack component="span" sx={{ alignItems: side === "next" ? "flex-end" : "flex-start" }}>
-                                                    <StationCaplet code={id} />{graph.get(id)!.name}
+                                                    <StationCaplet code={id} />
+                                                    <Typography component="span" variant="caption">{graph.get(id)!.name}</Typography>
                                                 </Stack>
                                             </Link>
                                         ))}
