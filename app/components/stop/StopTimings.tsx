@@ -40,7 +40,7 @@ export default function StopTimings({ stop, now, services }: Props) {
                         {schedules.map(([service, rows]) => rows.map((row, index) => (
                             <TableRow key={`${service}-${index}`}>
                                 <TableCell component="th" scope="row">
-                                    <StopCaplet
+                                    <StopCaplet large
                                         to={serviceHref({ mode: "bus", code: service }, code, stop.schedules![service].indexOf(row) + 1)}
                                         code={service} />
                                     {row.label && <Typography component="div" variant="caption">{row.label}</Typography>}
@@ -70,7 +70,7 @@ export default function StopTimings({ stop, now, services }: Props) {
                         {rows.map(({ service, label, arrivals }) => (
                             <TableRow key={`${service.ServiceNo}-${label ?? ""}`}>
                                 <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
-                                    <StopCaplet
+                                    <StopCaplet large
                                         to={serviceHref({ mode: "bus", code: service.ServiceNo }, code, arrivals[0]?.visit ?? 1)}
                                         code={service.ServiceNo} />
                                     {label && <Typography component="div" variant="caption">{label}</Typography>}
