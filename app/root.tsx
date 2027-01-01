@@ -4,6 +4,7 @@ import Typography from "@mui/material/Typography";
 import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
 
 import AppShell from "./components/layout/AppShell";
+import { usePageViews } from "./hooks/usePageViews";
 
 import "@fontsource/inter/300.css";
 import "@fontsource/inter/400.css";
@@ -36,6 +37,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function Root() {
+    usePageViews();
     return <AppShell><Outlet /></AppShell>;
 }
 
