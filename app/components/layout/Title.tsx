@@ -8,9 +8,9 @@ export default function Title({ mode, code, name }: { mode: Mode; code: string; 
     return (
         <>
             <title>{`${code} ${name} | One Stop Transport`}</title>
-            <Box component="span" sx={{ display: "inline-flex", gap: 1, alignItems: "center", minWidth: 0 }}>
-                <Box component="span" sx={{ display: "inline-flex", fontSize: "0.85em" }}><Code code={code} /></Box>
-                <span>{name}</span>
+            <Box component="span" sx={{ display: "block", minWidth: 0 }}>
+                <Box component="span" sx={{ display: "inline-flex", fontSize: "0.85em", mr: 1, verticalAlign: "middle" }}><Code code={code} /></Box>
+                {name}
             </Box>
         </>
     );
