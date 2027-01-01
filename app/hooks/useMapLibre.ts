@@ -1,5 +1,3 @@
-import "maplibre-gl/dist/maplibre-gl.css";
-
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -30,31 +28,52 @@ export function useMapLibre({
     const options = useEffectEvent(() => ({ bounds: bounds ?? SINGAPORE_BOUNDS, center, zoom, fit }));
 
     useEffect(() => {
-        if (!mode || disabled || !container.current) return;
-        const cfg = options();
-        const instance = new maplibre.Map({
-            container: container.current,
-            style: `https://tiles.openfreemap.org/styles/${mode === "dark" ? "dark" : "positron"}`,
-            attributionControl: {
-                compact: true,
-                customAttribution: '© <a href="https://datamall.lta.gov.sg" target="_blank" rel="noopener noreferrer">LTA DataMall</a>',
-            },
-            ...(cfg.center !== undefined ? { center: cfg.center, zoom: cfg.zoom ?? 15 } : { bounds: cfg.bounds, fitBoundsOptions: cfg.fit }),
-        });
-        ref.current = instance;
-        instance.addControl(new maplibre.ScaleControl(), "top-right");
-        instance.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
-        instance.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
-        instance.addControl(new maplibre.FullscreenControl({ container: container.current }), "top-right");
-
-        let cleanup: void | (() => void);
-        const observer = new ResizeObserver(() => instance.resize());
-        observer.observe(container.current);
-        instance.once("load", () => {
-            instance.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
-            if (ref.current === instance) { setMap(instance); cleanup = load(instance, mode); }
-        });
-        return () => { observer.disconnect(); cleanup?.(); ref.current = null; setMap(null); instance.remove(); };
+        const el = container.current;
+        if (!mode || disabled || !el) return;
+        let instance: maplibre.Map | undefined, cleanup: void | (() => void), timer: ReturnType<typeof setTimeout> | undefined;
+        let loaded = false, retried = false;
+        const style = `https://tiles.openfreemap.org/styles/${mode === "dark" ? "dark" : "positron"}`;
+        const init = () => {
+            if (instance || !el.clientWidth || !el.clientHeight) return;
+            const cfg = options();
+            instance = new maplibre.Map({
+                container: el, style,
+                attributionControl: {
+                    compact: true,
+                    customAttribution: '© <a href="https://datamall.lta.gov.sg" target="_blank" rel="noopener noreferrer">LTA DataMall</a>',
+                },
+                ...(cfg.center !== undefined ? { center: cfg.center, zoom: cfg.zoom ?? 15 } : { bounds: cfg.bounds, fitBoundsOptions: cfg.fit }),
+            });
+            ref.current = instance;
+            instance.addControl(new maplibre.ScaleControl(), "top-right");
+            instance.addControl(new maplibre.NavigationControl({ showZoom: false }), "top-right");
+            instance.addControl(
+                new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right"
+            );
+            instance.addControl(new maplibre.FullscreenControl({ container: el }), "top-right");
+            instance.on("error", () => {
+                if (loaded || retried || ref.current !== instance) return;
+                retried = true;
+                timer = setTimeout(() => { if (!loaded && ref.current === instance) instance.setStyle(style); }, 1000);
+            });
+            instance.once("load", () => {
+                loaded = true;
+                clearTimeout(timer);
+                instance!.getContainer().querySelector<HTMLElement>(".maplibregl-compact-show > .maplibregl-ctrl-attrib-button")?.click();
+                if (ref.current === instance) { setMap(instance); cleanup = load(instance, mode); }
+            });
+        };
+        const observer = new ResizeObserver(() => { if (instance) instance.resize(); else init(); });
+        observer.observe(el);
+        init();
+        return () => {
+            observer.disconnect();
+            clearTimeout(timer);
+            cleanup?.();
+            ref.current = null;
+            setMap(null);
+            instance?.remove();
+        };
     }, [mode, disabled, dep]);
 
     return { container, map, ref, mode };
