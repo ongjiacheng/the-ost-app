@@ -102,7 +102,10 @@ export default function StationTripDrawer({ selected, trips, time, names, onClos
                         <IconButton size="small" aria-label="Close" onClick={onClose}><CloseIcon fontSize="small" /></IconButton>
                     </Stack>
                     <Box sx={{ overflow: "auto" }}>
-                        <Table size="small" stickyHeader aria-label="Trip timings">
+                        <Table
+                            size="small" stickyHeader aria-label="Trip timings"
+                            sx={{ "& .MuiTableCell-stickyHeader": { bgcolor: "background.paper", backgroundImage: "var(--Paper-overlay)" } }}
+                        >
                             <TableHead>
                                 <TableRow>
                                     <TableCell align="center">Platform</TableCell>
@@ -117,6 +120,7 @@ export default function StationTripDrawer({ selected, trips, time, names, onClos
                                         <Fragment key={leg.key}>
                                             {data.legs.length > 1 && (
                                                 <TableRow sx={{ bgcolor: "action.hover" }}>
+                                                    <TableCell sx={{ py: 0.5 }} />
                                                     <TableCell sx={{ py: 0.5, fontWeight: 600 }}>
                                                         <Box
                                                             component="span"
@@ -131,7 +135,6 @@ export default function StationTripDrawer({ selected, trips, time, names, onClos
                                                                 : leg.pattern.name}
                                                         </Box>
                                                     </TableCell>
-                                                    <TableCell sx={{ py: 0.5 }} />
                                                     <TableCell
                                                         align="center"
                                                         sx={{ py: 0.5, fontFamily: "monospace", whiteSpace: "nowrap", color: "text.secondary" }}
@@ -147,7 +150,7 @@ export default function StationTripDrawer({ selected, trips, time, names, onClos
                                                 const passed = (last ? arrival : departure) + 6000 <= time;
                                                 const depart = !last && (departure <= time || arrival + 6000 <= time);
                                                 const target = depart ? departure : arrival, seconds = Math.ceil((target - time) / 1000);
-                                                const name = names.get(stop)?.name, stamp = formatTime(target);
+                                                const later = seconds > 5999, name = names.get(stop)?.name, stamp = formatTime(target);
                                                 return (
                                                     <TableRow
                                                         key={`${leg.key}-${stop}-${i}`} ref={i === leg.focus ? anchor : undefined}
@@ -179,9 +182,9 @@ export default function StationTripDrawer({ selected, trips, time, names, onClos
                                                             })}
                                                         >
                                                             <Typography component="div" variant="caption">
-                                                                {passed ? "Passed" : `${depart ? "Departs" : "Arrives"} ${stamp}`}
+                                                                {passed ? "Passed" : `${depart ? "Departs" : "Arrives"}${later ? "" : ` ${stamp}`}`}
                                                             </Typography>
-                                                            <Box>{passed ? stamp : seconds <= 0 ? "Now" : formatClock(seconds, true)}</Box>
+                                                            <Box>{passed || later ? stamp : seconds <= 0 ? "Now" : formatClock(seconds, true)}</Box>
                                                         </TableCell>
                                                     </TableRow>
                                                 );
