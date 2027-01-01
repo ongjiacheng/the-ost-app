@@ -182,7 +182,7 @@ export default function StationTripDrawer({ selected, trips, time, names, onClos
                                                             })}
                                                         >
                                                             <Typography component="div" variant="caption">
-                                                                {passed ? "Passed" : `${depart ? "Departs" : "Arrives"}${later ? "" : ` ${stamp}`}`}
+                                                                {passed ? "Departed" : `${depart ? "Departs" : "Arrives"}${later ? "" : ` ${stamp}`}`}
                                                             </Typography>
                                                             <Box>{passed || later ? stamp : seconds <= 0 ? "Now" : formatClock(seconds, true)}</Box>
                                                         </TableCell>
