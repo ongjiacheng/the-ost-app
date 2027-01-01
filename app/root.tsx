@@ -3,7 +3,7 @@ import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import Typography from "@mui/material/Typography";
 import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
 
-import AppShell from "./components/AppShell";
+import AppShell from "./components/layout/AppShell";
 
 import "@fontsource/inter/300.css";
 import "@fontsource/inter/400.css";

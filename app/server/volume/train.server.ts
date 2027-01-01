@@ -1,0 +1,363 @@
+import type { FeatureCollection } from "geojson";
+import stations from "../../assets/stations.json";
+import { slugifyStation } from "../../lib/format";
+import { getSgtMidnight } from "../../lib/time";
+import { resolveStation, separateStations, trainLines } from "../../lib/train/catalog";
+import { getActiveServices } from "../../lib/train/runs";
+import { trimVolumeHours } from "../../lib/volume/counts";
+import { fetchJson } from "../storage.server";
+import { FALLBACK, WAIT, logit } from "./model.server";
+import type { TrainSchedule } from "../../lib/train/types";
+import type { NodeQuery, TrainQuery, VolumeData, VolumeMeta, VolumeResult } from "../../lib/volume/types";
+
+const GAP = 600;
+const PATHS = 3;
+const XFER = { fast: 120, normal: 240, slow: 360 };
+const FAST = new Set(["EW13", "NS25", "EW14", "NS26", "EW24", "NS1", "EW4", "CG", "CE1", "DT16"]);
+const TRAINCAP: Record<string, number> = {
+    EWL: 1500, NSL: 1500, NEL: 1500, TEL: 1000, CCL: 750, DTL: 750, BPLRT: 175, SKLRT: 175, PGLRT: 175,
+};
+
+type Edge = { from: number; to: number; cost: number; ride: boolean };
+type Graph = {
+    nodes: string[];
+    ids: Map<string, number>;
+    edges: Edge[];
+    dist: Float32Array[];
+    prev: Int16Array[];
+    ride: Uint8Array[];
+    group: Map<string, string[]>;
+    freqs: Record<string, [number[], number[]]>;
+    caps: Record<string, Record<string, [number[], number[]]>>;
+};
+type Path = { cost: number; edges: string[]; legs: string[]; sig: string };
+
+function mergeVolumes(a: number[] | undefined, b: number[]) {
+    if (!b.length) return a ?? [];
+    if (!a?.length) return b;
+    const start = Math.min(a[0], b[0]), end = Math.max(a[0] + a.length - 1, b[0] + b.length - 1), out = Array(end - start).fill(0);
+    for (let i = 1; i < a.length; i++) out[a[0] - start + i - 1] += a[i];
+    for (let i = 1; i < b.length; i++) out[b[0] - start + i - 1] += b[i];
+    return [start, ...out];
+}
+
+export async function loadTrainVolume(query: NodeQuery | TrainQuery, period: string): Promise<VolumeResult<NodeQuery | TrainQuery>> {
+    const data: VolumeData = {};
+    const add = (from: string, to: string, pair: [number[], number[]]) => {
+        const cur = data[from]?.[to];
+        (data[from] ??= {})[to] = cur ? [mergeVolumes(cur[0], pair[0]), mergeVolumes(cur[1], pair[1])] : pair;
+    };
+    if ("node" in query) {
+        const nodes: Record<string, VolumeMeta> = {}, anchor = query.node.map(resolveStation).find(Boolean);
+        if (!anchor) return { data, nodes };
+        const [all, maps] = await Promise.all([
+            fetchJson<VolumeData>(`pv/train/${period}.json`, { optional: true }),
+            Promise.all(Object.keys(trainLines).map(id => fetchJson<FeatureCollection>(`map/${id}.geojson`, { optional: true }))),
+        ]);
+        for (const [origin, entries] of Object.entries(all ?? {})) {
+            const from = resolveStation(origin)?.id;
+            if (!from) continue;
+            for (const [dest, pair] of Object.entries(entries)) {
+                const to = resolveStation(dest)?.id;
+                if (to && from !== to && (from === anchor.id || to === anchor.id)) add(from, to, pair);
+            }
+        }
+        const used = new Set([anchor.id, ...Object.keys(data), ...Object.keys(data[anchor.id] ?? {})]);
+        for (const map of maps) {
+            for (const { properties, geometry } of map?.features ?? []) {
+                if (geometry.type !== "Point") continue;
+                const info = resolveStation(slugifyStation(String(properties?.["name:en"] ?? properties?.name ?? "")));
+                if (info && used.has(info.id) && !nodes[info.id]) {
+                    nodes[info.id] = { codes: info.codes, name: info.name, coordinates: geometry.coordinates };
+                }
+            }
+        }
+        return { data, nodes };
+    }
+    const all = await fetchJson<VolumeData>(`pv/train/${period}.json`, { optional: true });
+    if (all) {
+        const wanted = new Set(query.origins);
+        const dests = new Set(query.dests);
+        const resolve = (key: string, set: Set<string>) =>
+            !set.size ? key : set.has(key) ? key : key.split(/[-/]/).find(code => set.has(code));
+        for (const [origin, entries] of Object.entries(all)) {
+            const from = resolve(origin, wanted);
+            if (!from) continue;
+            for (const [dest, pair] of Object.entries(entries)) {
+                const to = resolve(dest, dests);
+                if (to) add(from, to, pair);
+            }
+        }
+    }
+    const { line } = query;
+    const routed = all && line ? await estimateTrainVolume(line, all) : undefined;
+    return { data, segments: routed?.segments, capacity: routed?.capacity };
+}
+
+function dijkstra(adj: Edge[][], start: number) {
+    const n = adj.length, dist = new Float32Array(n).fill(Infinity), prev = new Int16Array(n).fill(-1), ride = new Uint8Array(n);
+    const heap: [number, number][] = [[0, start]];
+    dist[start] = 0;
+    while (heap.length) {
+        const top = heap[0], last = heap.pop()!;
+        if (heap.length) {
+            heap[0] = last;
+            let i = 0;
+            while (true) {
+                const l = i * 2 + 1, k = l + 1;
+                let best = i;
+                if (l < heap.length && heap[l][0] < heap[best][0]) best = l;
+                if (k < heap.length && heap[k][0] < heap[best][0]) best = k;
+                if (best === i) break;
+                [heap[i], heap[best]] = [heap[best], heap[i]];
+                i = best;
+            }
+        }
+        const [du, u] = top;
+        if (du > dist[u]) continue;
+        for (const edge of adj[u]) {
+            const next = du + edge.cost;
+            if (next >= dist[edge.to]) continue;
+            dist[edge.to] = next;
+            prev[edge.to] = u;
+            ride[edge.to] = edge.ride ? 1 : 0;
+            heap.push([next, edge.to]);
+            let i = heap.length - 1;
+            while (i > 0) {
+                const par = (i - 1) >> 1;
+                if (heap[par][0] <= heap[i][0]) break;
+                [heap[par], heap[i]] = [heap[i], heap[par]];
+                i = par;
+            }
+        }
+    }
+    return { dist, prev, ride };
+}
+
+function getTrainFreqs(schedule: TrainSchedule) {
+    const now = Date.now() / 1000;
+    const end = Object.values(schedule.calendar).map(c => c.end).filter(Boolean).sort().at(-1);
+    const anchor = end ? Date.UTC(+end.slice(0, 4), +end.slice(4, 6) - 1, +end.slice(6, 8)) / 1000 - 28800 : now;
+    const pick = (match: (dow: number) => boolean) => {
+        for (const base of [now, anchor]) {
+            for (let offset = 0; offset < 14; offset++) {
+                const midnight = getSgtMidnight(base, base === now ? offset : -offset);
+                if (!match(new Date((midnight + 28800) * 1000).getUTCDay())) continue;
+                const active = getActiveServices(schedule.calendar, midnight);
+                if (active.size) return active;
+            }
+        }
+        return new Set<string>();
+    };
+    const groups = [[pick(d => d >= 1 && d <= 5)], [pick(d => d === 6), pick(d => d === 0)]].map(list => list.filter(s => s.size));
+    const freqs: Record<string, [number[], number[]]> = {};
+    for (const d of [0, 1] as const) {
+        if (!groups[d].length) continue;
+        const share = 1 / groups[d].length;
+        for (const active of groups[d]) {
+            for (const [, service, index, base] of schedule.runs) {
+                if (!active.has(service)) continue;
+                const [, stops] = schedule.patterns[index];
+                for (let i = 1; i < stops.length; i++) {
+                    const key = `${stops[i - 1][0]}-${stops[i][0]}`;
+                    const h = Math.floor((((base + stops[i - 1][2]) % 86400) + 86400) % 86400 / 3600);
+                    (freqs[key] ??= [Array(24).fill(0), Array(24).fill(0)])[d][h] += share;
+                }
+            }
+        }
+    }
+    return freqs;
+}
+
+async function loadTrainGraph(): Promise<Graph> {
+    const times = new Map<string, number[]>(), freqs: Record<string, [number[], number[]]> = {};
+    const caps: Record<string, Record<string, [number[], number[]]>> = {};
+    const nodes: string[] = [], ids = new Map<string, number>();
+    const id = (code: string) => ids.get(code) ?? (ids.set(code, nodes.length), nodes.push(code) - 1);
+    const raw: { from: string; to: string; cost: number; ride: boolean }[] = [];
+    await Promise.all(Object.keys(trainLines).map(async line => {
+        const schedule = await fetchJson<TrainSchedule>(`train/${line}.json`, { optional: true });
+        if (!schedule) return;
+        const list = getTrainFreqs(schedule), cap = TRAINCAP[line] ?? 1000;
+        Object.assign(freqs, list);
+        caps[line] = Object.fromEntries(Object.entries(list).map(([edge, pair]) => [
+            edge, [trimVolumeHours(pair[0].map(v => v * cap)), trimVolumeHours(pair[1].map(v => v * cap))],
+        ]));
+        for (const [, stops] of schedule.patterns) {
+            for (let i = 1; i < stops.length; i++) {
+                const dt = stops[i][1] - stops[i - 1][1];
+                if (dt <= 0) continue;
+                const key = `${stops[i - 1][0]}-${stops[i][0]}`;
+                (times.get(key) ?? times.set(key, []).get(key)!).push(dt);
+            }
+        }
+    }));
+    for (const [key, list] of times) {
+        const [a, b] = key.split("-"), sorted = [...list].sort((x, y) => x - y), mid = sorted.length >> 1;
+        id(a); id(b);
+        raw.push({ from: a, to: b, cost: sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2, ride: true });
+    }
+    const names = new Map<string, Set<string>>();
+    for (const group of stations) {
+        for (const station of group.stations) {
+            const set = names.get(station.english) ?? names.set(station.english, new Set()).get(station.english)!;
+            for (const code of station.code.split(" ")) set.add(code);
+        }
+    }
+    const group = new Map<string, string[]>();
+    for (const set of names.values()) {
+        const codes = [...set];
+        for (const a of codes) {
+            group.set(a, codes);
+            for (const b of codes) {
+                if (a === b) continue;
+                id(a); id(b);
+                const cost = separateStations.has(a) && separateStations.has(b) ? XFER.slow
+                    : FAST.has(a) && FAST.has(b) ? XFER.fast : XFER.normal;
+                raw.push({ from: a, to: b, cost, ride: false });
+            }
+        }
+    }
+    const n = nodes.length, adj: Edge[][] = Array.from({ length: n }, () => []), edges: Edge[] = [];
+    for (const item of raw) {
+        const edge = { from: id(item.from), to: id(item.to), cost: item.cost, ride: item.ride };
+        adj[edge.from].push(edge);
+        edges.push(edge);
+    }
+    const dist: Float32Array[] = [], prev: Int16Array[] = [], ride: Uint8Array[] = [];
+    for (let s = 0; s < n; s++) {
+        const res = dijkstra(adj, s);
+        dist.push(res.dist); prev.push(res.prev); ride.push(res.ride);
+    }
+    return { nodes, ids, edges, dist, prev, ride, group, freqs, caps };
+}
+
+function buildTrainPath(graph: Graph, s: number, t: number) {
+    const nodes: number[] = [t], rides: boolean[] = [];
+    let cur = t;
+    while (cur !== s) {
+        const p = graph.prev[s][cur];
+        if (p < 0) return null;
+        rides.push(Boolean(graph.ride[s][cur]));
+        nodes.push(p);
+        cur = p;
+    }
+    nodes.reverse();
+    rides.reverse();
+    const edges: string[] = [], legs: string[] = [];
+    for (let i = 0; i < rides.length; i++) {
+        if (!rides[i]) continue;
+        const edge = `${graph.nodes[nodes[i]]}-${graph.nodes[nodes[i + 1]]}`;
+        edges.push(edge);
+        if (!i || !rides[i - 1]) legs.push(edge);
+    }
+    return { nodes, edges, legs, startRide: Boolean(rides[0]), endRide: Boolean(rides.at(-1)) };
+}
+
+function getTrainRoutes(graph: Graph, origin: string, dest: string): Path[] {
+    const expand = (raw: string) => [...new Set(raw.split(/[-/]/).flatMap(c => graph.group.get(c) ?? [c]))]
+        .map(c => graph.ids.get(c)).filter((v): v is number => v !== undefined);
+    const starts = expand(origin), ends = expand(dest);
+    if (!starts.length || !ends.length || starts.some(s => ends.includes(s))) return [];
+    let best = Infinity, bs = -1, bt = -1;
+    for (const s of starts) {
+        for (const t of ends) {
+            if (graph.dist[s][t] < best) { best = graph.dist[s][t]; bs = s; bt = t; }
+        }
+    }
+    const first = Number.isFinite(best) ? buildTrainPath(graph, bs, bt) : null;
+    if (!first || !first.edges.length) return [];
+    const n = graph.nodes.length, used = new Set<number>();
+    for (let i = 1; i < first.nodes.length; i++) used.add(first.nodes[i - 1] * n + first.nodes[i]);
+    const found: Path[] = [{ cost: best, edges: first.edges, legs: first.legs, sig: first.edges.join(",") }];
+    let limit = best + GAP;
+    const keep = (cost: number, edges: string[], legs: string[]) => {
+        if (!edges.length || cost > limit) return;
+        const sig = edges.join(","), prev = found.find(r => r.sig === sig);
+        if (prev) {
+            if (cost < prev.cost) { prev.cost = cost; prev.legs = legs; found.sort((a, b) => a.cost - b.cost); }
+        } else {
+            found.push({ cost, edges, legs, sig });
+            found.sort((a, b) => a.cost - b.cost);
+            if (found.length > PATHS) found.pop();
+        }
+        if (found.length === PATHS) limit = Math.min(limit, found[PATHS - 1].cost);
+    };
+    for (const s of starts) {
+        for (const t of ends) {
+            const cost = graph.dist[s][t];
+            if ((s === bs && t === bt) || cost > limit) continue;
+            const alt = buildTrainPath(graph, s, t);
+            if (alt) keep(cost, alt.edges, alt.legs);
+        }
+    }
+    for (const edge of graph.edges) {
+        if (used.has(edge.from * n + edge.to)) continue;
+        for (const s of starts) {
+            const du = graph.dist[s][edge.from];
+            if (du + edge.cost > limit) continue;
+            for (const t of ends) {
+                const cost = du + edge.cost + graph.dist[edge.to][t];
+                if (cost > limit) continue;
+                const a = buildTrainPath(graph, s, edge.from), b = buildTrainPath(graph, edge.to, t);
+                if (!a || !b) continue;
+                const seen = new Set(a.nodes);
+                if (b.nodes.some(node => seen.has(node))) continue;
+                const mid = `${graph.nodes[edge.from]}-${graph.nodes[edge.to]}`;
+                const edges = [...a.edges, ...(edge.ride ? [mid] : []), ...b.edges];
+                const legs = [
+                    ...a.legs,
+                    ...(edge.ride && !a.endRide ? [mid] : []),
+                    ...(edge.ride && b.startRide ? b.legs.slice(1) : b.legs),
+                ];
+                keep(cost, edges, legs);
+            }
+        }
+    }
+    return found;
+}
+
+async function estimateTrainVolume(line: string, all: VolumeData) {
+    const graph = await loadTrainGraph(), whole = line === "ALL";
+    const prefixes = whole ? null : new Set(trainLines[line]?.prefixes ?? []);
+    const raw: Record<string, [number[], number[]]> = {};
+    for (const [origin, dests] of Object.entries(all)) {
+        for (const [dest, pair] of Object.entries(dests)) {
+            const routes = getTrainRoutes(graph, origin, dest);
+            if (!routes.length) continue;
+            const filtered = routes.map(r => prefixes ? r.edges.filter(e => {
+                const [a, b] = e.split("-");
+                return prefixes.has(a.slice(0, 2)) && prefixes.has(b.slice(0, 2));
+            }) : r.edges);
+            if (!filtered.some(list => list.length)) continue;
+            for (const d of [0, 1] as const) {
+                const list = pair[d];
+                if (!list.length) continue;
+                for (let i = 1; i < list.length; i++) {
+                    const h = list[0] + i - 1, count = list[i];
+                    if (!count) continue;
+                    let shares: number[];
+                    if (routes.length === 1) shares = [1];
+                    else {
+                        const items = routes.map(r => {
+                            const first = graph.freqs[r.legs[0]]?.[d]?.[h] ?? 0;
+                            const wait = r.legs.reduce((s, e) => s + WAIT / (graph.freqs[e]?.[d]?.[h] || 60 / FALLBACK), 0);
+                            return { time: r.cost / 60 + wait, freq: first };
+                        });
+                        shares = logit(items.some(c => c.freq > 0) ? items : items.map(c => ({ ...c, freq: 1 })));
+                    }
+                    for (let r = 0; r < routes.length; r++) {
+                        if (!shares[r]) continue;
+                        for (const edge of filtered[r]) {
+                            (raw[edge] ??= [Array(24).fill(0), Array(24).fill(0)])[d][h] += count * shares[r];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    const segments: Record<string, [number[], number[]]> = {};
+    for (const [edge, pair] of Object.entries(raw)) segments[edge] = [trimVolumeHours(pair[0]), trimVolumeHours(pair[1])];
+    const capacity = whole ? Object.assign({}, ...Object.values(graph.caps)) : (graph.caps[line] ?? {});
+    return { segments, capacity };
+}

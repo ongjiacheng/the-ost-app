@@ -1,24 +1,12 @@
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Typography from "@mui/material/Typography";
+import { Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import type { BusService } from "../../lib/bus/types";
 
-import type { BusServiceType } from "../../types";
-
-export default function BusInfo({ service }: { service: BusServiceType }) {
+export default function BusInfo({ service }: { service: BusService }) {
     return (
         <Table>
             <TableHead>
                 <TableRow>
-                    <TableCell align="center">
-                        <Typography>
-                            {service.LoopDesc
-                                ? `${service.OriginName} ↺ ${service.LoopDesc}`
-                                : `${service.OriginName} → ${service.DestinationName}`}
-                        </Typography>
-                    </TableCell>
+                    <TableCell align="center"><Typography></Typography></TableCell>
                     <TableCell align="center"><Typography>AM Peak</Typography></TableCell>
                     <TableCell align="center"><Typography>AM Off Peak</Typography></TableCell>
                     <TableCell align="center"><Typography>PM Peak</Typography></TableCell>

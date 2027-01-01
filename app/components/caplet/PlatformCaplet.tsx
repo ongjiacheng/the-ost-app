@@ -1,7 +1,6 @@
-import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
-
-import { lightTrainLines, trainThemeMap } from "../../lib/train";
+import { lightTrainLines, trainThemeMap } from "../../lib/train/catalog";
+import Caplet from "./Caplet";
 
 export default function PlatformCaplet({ code, platform }: { code: string; platform: string }) {
     if (!platform) return "—";
@@ -9,12 +8,9 @@ export default function PlatformCaplet({ code, platform }: { code: string; platf
     return (
         <Stack component="span" direction="row" sx={{ justifyContent: "center", flexWrap: "wrap", gap: "0.25em" }}>
             {platform.split("/").map(letter => (
-                <Chip
-                    key={letter} component="span" size="small" label={letter.trim()}
-                    sx={{
-                        fontSize: "1em", width: "1.75em", height: "1.75em", borderRadius: "50%", "& .MuiChip-label": { px: 0 },
-                        bgcolor: trainThemeMap[prefix]?.light, color: lightTrainLines.has(prefix) ? "#222" : "#FFF",
-                    }}
+                <Caplet
+                    key={letter} compact label={letter.trim()} borderRadius="50%"
+                    bgcolor={trainThemeMap[prefix]?.light} color={lightTrainLines.has(prefix) ? "#222" : "#FFF"}
                 />
             ))}
         </Stack>

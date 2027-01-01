@@ -4,13 +4,13 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 
 import type { SxProps, Theme } from "@mui/material/styles";
 
-export type ToggleOption<T extends string | number | boolean> = { value: T; label: React.ReactNode; activeColor?: string; activeTextColor?: string; };
+type ToggleOption<T extends string | number | boolean> = { value: T; label: React.ReactNode; activeColor?: string; activeTextColor?: string; };
 
-export type ToggleProps<T extends string | number | boolean> = {
+type Props<T extends string | number | boolean> = {
     ariaLabel: string; value: T | null; options: ToggleOption<T>[]; onChange: (value: T) => void; sx?: SxProps<Theme>;
 };
 
-export default function Toggle<T extends string | number | boolean>({ ariaLabel, value, options, onChange, sx }: ToggleProps<T>) {
+export default function Toggle<T extends string | number | boolean>({ ariaLabel, value, options, onChange, sx }: Props<T>) {
     const { palette } = useTheme();
     return (
         <ToggleButtonGroup

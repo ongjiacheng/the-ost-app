@@ -1,11 +1,5 @@
 import { Link as RouterLink } from "react-router";
-
-import Link from "@mui/material/Link";
-import Paper from "@mui/material/Paper";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableRow from "@mui/material/TableRow";
+import { Link, Paper, Table, TableBody, TableCell, TableRow } from "@mui/material";
 
 export default function BusTable({ table }: { table: (string | null)[][] }) {
     return (

@@ -1,15 +1,13 @@
 import { useMemo } from "react";
-
+import { nodeHref } from "../../lib/transport";
 import StopCaplet from "../caplet/StopCaplet";
 import VolumeTable from "../volume/VolumeTable";
+import type { VolumeState } from "../../hooks/useVolumeData";
+import type { BusCall } from "../../lib/bus/types";
 
-import type { VolumeStateType } from "../../hooks/useVolumeData";
-import type { BusStopType } from "../../types";
-
-export default function BusVolume({ route, state }: { route: BusStopType[]; state: VolumeStateType }) {
-    const rows = useMemo(() => route.map((stop, i) => ({
-        key: stop.StopSequence, id: i, code: stop.BusStopCode, name: stop.BusStopName,
-        to: `/stop/${encodeURIComponent(stop.BusStopCode)}`, caplet: <StopCaplet code={stop.BusStopCode} />,
+export default function BusVolume({ route, state }: { route: BusCall[]; state: VolumeState }) {
+    const rows = useMemo(() => route.map(({ id, code, name }) => ({
+        key: id, id, code, name, to: nodeHref("stop", code), caplet: <StopCaplet code={code} />,
     })), [route]);
     const origins = useMemo(() => rows.slice(0, -1), [rows]);
     const dests = useMemo(() => rows.slice(1), [rows]);

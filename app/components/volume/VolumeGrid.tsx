@@ -1,54 +1,43 @@
 import { useMemo } from "react";
-import { Link as RouterLink } from "react-router";
-
 import Box from "@mui/material/Box";
-import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
 import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
-
-import StationCaplet from "../caplet/StationCaplet";
-import StopCaplet from "../caplet/StopCaplet";
+import { getVolumeScale, getVolumeTier } from "../../lib/volume/counts";
 import Toggle from "../Toggle";
-import VolumeControls from "./VolumeControls";
-import { slugifyStation } from "../../lib/format";
-import { getVolumeScale, getVolumeTier, type NodeVolumeDataType } from "../../lib/volume";
-
-import type { VolumeStateType } from "../../hooks/useVolumeData";
-import type { VolumeModeType } from "../../types";
+import NodeLink from "../node/NodeLink";
+import VolumeControls, { VolumeStatus } from "./VolumeControls";
+import type { VolumeState } from "../../hooks/useVolumeData";
+import type { Mode } from "../../lib/transport";
+import type { NodeVolume } from "../../lib/volume/types";
 
 const hours = Array.from({ length: 24 }, (_, h) => h);
 
 export default function VolumeGrid({
     mode, volume, state, focus, onFocus,
 }: {
-    mode: VolumeModeType;
-    volume: NodeVolumeDataType | null;
-    state: VolumeStateType;
+    mode: Mode;
+    volume: NodeVolume | null;
+    state: VolumeState;
     focus: string | null;
     onFocus: (code: string | null) => void;
 }) {
-    const theme = useTheme(), { periods, day, setDay, hour, setHour, loading, flow, setFlow } = state;
+    const theme = useTheme(), { periods, day, setDay, hour, setHour, loading, failed, flow, setFlow } = state;
     const scale = getVolumeScale(mode, day);
-    const cols = useMemo<GridColDef<NodeVolumeDataType["nodes"][number]>[]>(() => [
+    const cols = useMemo<GridColDef<NodeVolume["nodes"][number]>[]>(() => [
         {
             field: "name", headerName: flow === "from" ? "Destination" : "Origin", flex: 1, minWidth: 160,
             getApplyQuickFilterFn: value => (_, row) =>
                 `${row.codes ?? row.code} ${row.name}`.toLowerCase().includes(String(value).trim().toLowerCase()),
             renderCell: ({ row }) => (
                 <Box sx={{ display: "flex", alignItems: "center", height: "100%", overflow: "hidden" }}>
-                    <Link
-                        component={RouterLink} underline="hover" onClick={e => e.stopPropagation()}
-                        to={mode === "bus"
-                            ? `/stop/${encodeURIComponent(row.code)}`
-                            : `/station/${encodeURIComponent(slugifyStation(row.name))}`}
-                        sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, minWidth: 0, maxWidth: "100%" }}
-                    >
-                        {mode === "bus" ? <StopCaplet code={row.code} /> : <StationCaplet code={row.codes ?? row.code} />}
-                        <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</Box>
-                    </Link>
+                    <NodeLink
+                        kind={mode === "bus" ? "stop" : "station"} code={row.codes ?? row.code} name={row.name}
+                        onClick={e => e.stopPropagation()} sx={{ flexWrap: "nowrap", maxWidth: "100%", minWidth: 0 }}
+                        label={<Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</Box>}
+                    />
                 </Box>
             ),
         },
@@ -70,8 +59,7 @@ export default function VolumeGrid({
     ], [flow, mode, scale]);
     const selection = useMemo(() => ({ type: "include" as const, ids: new Set(focus ? [focus] : []) }), [focus]);
 
-    if (loading) return <Box sx={{ p: 2, textAlign: "center" }}>Loading</Box>;
-    if (!periods.length) return <Box sx={{ p: 2, textAlign: "center" }}>No passenger volume data available.</Box>;
+    if (failed || loading || !periods.length) return <Box sx={{ p: 2, textAlign: "center" }}><VolumeStatus state={state} /></Box>;
     const [board, alight] = volume?.hourly ?? [Array<number>(24).fill(0), Array<number>(24).fill(0)];
     const peers = volume?.nodes.slice(1) ?? [], sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 

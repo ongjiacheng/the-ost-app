@@ -1,20 +1,17 @@
 import type { ReactNode } from "react";
-
-import FormControl from "@mui/material/FormControl";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Slider from "@mui/material/Slider";
-import Stack from "@mui/material/Stack";
-import Switch from "@mui/material/Switch";
-import Typography from "@mui/material/Typography";
-
-import type { VolumeStateType } from "../../hooks/useVolumeData";
+import { Button, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Slider, Stack, Switch, Typography } from "@mui/material";
+import type { VolumeState } from "../../hooks/useVolumeData";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export default function VolumeControls({ state, controls }: { state: VolumeStateType; controls?: ReactNode }) {
+export function VolumeStatus({ state }: { state: VolumeState }) {
+    if (state.failed) return (
+        <Typography role="alert">Could not load passenger volume. <Button onClick={state.retry}>Retry</Button></Typography>
+    );
+    return state.loading ? "Loading" : "No passenger volume data available.";
+}
+
+export default function VolumeControls({ state, controls }: { state: VolumeState; controls?: ReactNode }) {
     const { periods, period, setPeriod, day, setDay, hour, setHour, weekday, setWeekday, estimated, setEstimated, canEstimate } = state;
     return (
         <>

@@ -1,17 +1,12 @@
 import { useMemo } from "react";
-
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-
+import { FormControl, InputLabel, MenuItem, Select } from "@mui/material";
+import { getTrainLine, trainLines } from "../../lib/train/catalog";
+import { nodeHref, serviceHref } from "../../lib/transport";
+import { getVolumeScale } from "../../lib/volume/counts";
+import { groupTrainVolumes } from "../../lib/volume/train";
 import StationCaplet from "../caplet/StationCaplet";
 import VolumeTable from "../volume/VolumeTable";
-import { slugifyStation } from "../../lib/format";
-import { getTrainLine, trainLines } from "../../lib/train";
-import { getVolumeScale, groupTrainVolumes } from "../../lib/volume";
-
-import type { VolumeStateType } from "../../hooks/useVolumeData";
+import type { VolumeState } from "../../hooks/useVolumeData";
 
 export default function TrainVolume({
     from, to, onFrom, onTo, state,
@@ -20,18 +15,18 @@ export default function TrainVolume({
     to: string;
     onFrom: (line: string) => void;
     onTo: (line: string) => void;
-    state: VolumeStateType;
+    state: VolumeState;
 }) {
     const rows = (line: string) => line === "ALL"
         ? Object.keys(trainLines).map(id => ({
             key: id, id, code: id, name: (getTrainLine(id)?.line ?? id).replace(/ (?:MRT|LRT) Line$/, ""),
-            to: `/train/${id.toLowerCase()}`, caplet: <StationCaplet code={id} />,
+            to: serviceHref({ mode: "train", code: id }), caplet: <StationCaplet code={id} />,
         }))
         : (getTrainLine(line)?.stations ?? []).map(station => {
             const id = station.code.split(" ")[0];
             return {
                 key: station.code, id, code: id, name: station.english,
-                to: `/station/${encodeURIComponent(slugifyStation(station.english))}`, caplet: <StationCaplet code={station.code} />,
+                to: nodeHref("station", station.english), caplet: <StationCaplet code={station.code} />,
             };
         });
     const origins = useMemo(() => rows(from), [from]);

@@ -1,7 +1,5 @@
 import holidays from "../assets/holidays.json";
 
-import type { TrainScheduleType } from "../types";
-
 const OFFSET = 28_800;
 const DAY = 86_400;
 
@@ -20,18 +18,13 @@ export function getDayType(ms: number, cutoff = 0): "WD" | "SAT" | "SUN" {
     return day.getUTCDay() === 6 ? "SAT" : "WD";
 }
 
+export function getSgtHour(ms: number) {
+    return new Date(ms + OFFSET * 1000).getUTCHours();
+}
+
 export function getSgtMidnight(now: number, offset = 0): number {
     return Math.floor((now + OFFSET) / DAY + offset) * DAY - OFFSET;
 }
 
-export function getActiveServices(calendar: TrainScheduleType["calendar"], midnight: number): Set<string> {
-    const date = new Date((midnight + OFFSET) * 1000);
-    const iso = date.toISOString().slice(0, 10);
-    const day = iso.replaceAll("-", "");
-    const weekday = holidays.includes(iso) ? 0 : date.getUTCDay();
-    const active = new Set<string>();
-    for (const [id, service] of Object.entries(calendar)) {
-        if (service.exceptions[day] ?? (day >= service.start && day <= service.end && service.days[weekday])) active.add(id);
-    }
-    return active;
-}
+export const columns = ["WD", "SAT", "SUN"] as const;
+export const weekdays = { WD: "Mon–Fri", SAT: "Sat", SUN: "Sun / PH" };

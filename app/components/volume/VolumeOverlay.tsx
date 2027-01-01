@@ -1,21 +1,16 @@
 import CloseIcon from "@mui/icons-material/Close";
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import Paper from "@mui/material/Paper";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-
+import { Box, IconButton, Paper, Stack, Typography } from "@mui/material";
+import Toggle from "../Toggle";
 import StationCaplet from "../caplet/StationCaplet";
 import StopCaplet from "../caplet/StopCaplet";
-import Toggle from "../Toggle";
-
-import type { VolumeMapDataType } from "../../lib/volume";
+import type { Flow } from "../../lib/transport";
+import type { VolumeMap } from "../../lib/volume/types";
 
 export default function VolumeOverlay({
     volume, onFlow, onClear, lockFlow,
 }: {
-    volume: VolumeMapDataType;
-    onFlow: (flow: "from" | "to") => void;
+    volume: VolumeMap;
+    onFlow: (flow: Flow) => void;
     onClear: () => void;
     lockFlow?: boolean;
 }) {

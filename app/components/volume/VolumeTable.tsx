@@ -1,36 +1,23 @@
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
-
-import Box from "@mui/material/Box";
-import Container from "@mui/material/Container";
-import Link from "@mui/material/Link";
-import Paper from "@mui/material/Paper";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Typography from "@mui/material/Typography";
-
-import VolumeControls from "./VolumeControls";
-import { getVolumeCount, getVolumeScale, getVolumeTier } from "../../lib/volume";
-
+import { Box, Container, Link, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
-import type { VolumeStateType } from "../../hooks/useVolumeData";
-import type { VolumeModeType } from "../../types";
+import { getVolumeCount, getVolumeScale, getVolumeTier } from "../../lib/volume/counts";
+import VolumeControls, { VolumeStatus } from "./VolumeControls";
+import type { VolumeState } from "../../hooks/useVolumeData";
+import type { Flow, Mode } from "../../lib/transport";
 
 type Row = { key: string | number; id: string | number; code: string; name: string; to: string; caplet: ReactNode };
 
 export default function VolumeTable({
     mode, origins, dests = origins, directed, self, scale: custom, controls, state,
 }: {
-    mode: VolumeModeType; origins: Row[]; dests?: Row[]; directed?: boolean; self?: boolean; scale?: number;
-    controls?: ReactNode; state: VolumeStateType;
+    mode: Mode; origins: Row[]; dests?: Row[]; directed?: boolean; self?: boolean; scale?: number;
+    controls?: ReactNode; state: VolumeState;
 }) {
-    const { periods, day, hour, weekday, loading, days, data, selected, setSelected, flow, setFlow } = state;
+    const { periods, day, filter, loading, failed, data, selected, setSelected, flow, setFlow } = state;
     const scale = custom ?? getVolumeScale(mode, day);
-    const pick = (id: string | number, next: "from" | "to") => {
+    const pick = (id: string | number, next: Flow) => {
         if (selected === id && flow === next) setSelected(null);
         else { setSelected(id); setFlow(next); }
     };
@@ -40,7 +27,7 @@ export default function VolumeTable({
         ...(on && { backgroundImage: `linear-gradient(${theme.palette.action.selected}, ${theme.palette.action.selected})` }),
     });
     const rows = data ? origins.map((origin, i) => dests.map((dest, j) => (directed ? i <= j : self || origin.code !== dest.code)
-        ? getVolumeCount(data[origin.code]?.[dest.code]?.[weekday ? 0 : 1], { day, hour, days })
+        ? getVolumeCount(data[origin.code]?.[dest.code]?.[filter.weekday ? 0 : 1], filter)
         : null)) : [];
     const rsums = rows.map(list => list.reduce<number>((sum, val) => sum + (val ?? 0), 0));
     const csums = dests.map((_, j) => rows.reduce((sum, list) => sum + (list[j] ?? 0), 0));
@@ -48,7 +35,7 @@ export default function VolumeTable({
 
     return (
         <Container sx={{ maxHeight: "80dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            {loading ? "Loading" : !periods.length ? "No passenger volume data available." : (
+            {failed || loading || !periods.length ? <VolumeStatus state={state} /> : (
                 <>
                     <VolumeControls state={state} controls={controls} />
                     <TableContainer

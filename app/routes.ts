@@ -3,6 +3,6 @@ import { flatRoutes } from "@react-router/fs-routes";
 
 export default [
     ...await flatRoutes(),
-    route("sitemap.txt", "routes/api.update.ts", { id: "sitemap" }),
-    route("index.json", "routes/api.update.ts", { id: "site-index" }),
+    route("sitemap.txt", "resources/site.ts", { id: "sitemap" }),
+    route("index.json", "resources/site.ts", { id: "site-index" }),
 ] satisfies RouteConfig;

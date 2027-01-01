@@ -1,20 +1,10 @@
 import { Link as RouterLink } from "react-router";
-
-import Link from "@mui/material/Link";
-import Paper from "@mui/material/Paper";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Typography from "@mui/material/Typography";
-
+import { Link, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { nodeHref } from "../../lib/transport";
 import StationCaplet from "../caplet/StationCaplet";
-import { slugifyStation } from "../../lib/format";
+import type { TrainStation } from "../../lib/train/types";
 
-import type { TrainStationType } from "../../types";
-
-export default function TrainTable({ table, lrt }: { table: TrainStationType[]; lrt?: boolean }) {
+export default function TrainTable({ table, lrt }: { table: TrainStation[]; lrt?: boolean }) {
     return (
         <Paper variant="outlined" sx={{ borderRadius: 2, overflowX: "auto" }}>
             <Table aria-label={lrt ? "LRT stations" : "MRT stations"} sx={{ borderColor: "divider", tableLayout: "fixed", minWidth: 650 }}>
@@ -28,7 +18,7 @@ export default function TrainTable({ table, lrt }: { table: TrainStationType[]; 
                 </TableHead>
                 <TableBody>
                     {table.map(station => {
-                        const to = `/station/${encodeURIComponent(slugifyStation(station.english))}`;
+                        const to = nodeHref("station", station.english);
                         return (
                             <TableRow key={station.code}>
                                 <TableCell>
