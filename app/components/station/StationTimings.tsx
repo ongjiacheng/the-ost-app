@@ -19,7 +19,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import groups from "../../assets/stations.json";
 import { CROWD_TTL, fetchTrainCrowd } from "../../lib/cache";
 import { compareNumeric, slugifyStation } from "../../lib/format";
-import { formatClock, getDayType, getSgtMidnight } from "../../lib/time";
+import { formatClock, formatTime, getDayType, getSgtMidnight } from "../../lib/time";
 import { trainLoadMap } from "../../lib/train";
 import PlatformCaplet from "../caplet/PlatformCaplet";
 import StationCaplet from "../caplet/StationCaplet";
@@ -139,7 +139,7 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
                         [first, last].map((value, i) => {
                             if (!i && !regular) return;
                             const original = week?.[current]?.[i].replace(/^(..)(..)$/, "$1:$2");
-                            const actual = value ? new Date(value + 28_800_000).toISOString().slice(11, 16) : undefined;
+                            const actual = value ? formatTime(value) : undefined;
                             if (!comparable || original === actual) return { actual };
                             const minutes = original ? Number(original.slice(0, 2)) * 60 + Number(original.slice(3)) : 0;
                             const delta = (Math.floor((value - day) / 60_000) - minutes + 2160) % 1440 - 720;

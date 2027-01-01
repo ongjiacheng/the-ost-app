@@ -272,12 +272,18 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
             }
         }
         const daily = new Map<string, { row: TrainTimingType & { to?: string; via?: string; regular: boolean }; route: string[] }[]>();
-        const loop = line === "CCL" || line.endsWith("LRT"), prev: (number | undefined)[] = [];
-        const chained = (a: number, b: number) =>
-            checkThroughRun(line, schedule.patterns[schedule.runs[a][2]][1], schedule.patterns[schedule.runs[b][2]][1]);
-        if (loop) for (let r = 0; r < links.length; r++) if (links[r] !== undefined && chained(r, links[r]!)) prev[links[r]!] = r;
+        const lrt = line.endsWith("LRT"), prev: (number | undefined)[] = [];
+        for (let r = 0; r < links.length; r++) if (links[r] !== undefined) prev[links[r]!] = r;
         for (const start of [midnight - 86400, midnight, midnight + 86400]) {
             const active = getActiveServices(schedule.calendar, start), slots = new Map<number, { trip: number; run: number }>();
+            const connected = new Set<number>(), roster = new Map<string, number[]>();
+            if (!lrt) {
+                for (let r = 0; r < schedule.runs.length; r++) {
+                    const [id, service] = schedule.runs[r], key = id.split("_").at(-2);
+                    if (active.has(service) && key) (roster.get(key) ?? roster.set(key, []).get(key)!).push(r);
+                }
+                for (const list of roster.values()) list.sort((a, b) => schedule.runs[a][3] - schedule.runs[b][3]);
+            }
             const assign = (r: number) => {
                 const hit = slots.get(r);
                 if (hit) return hit;
@@ -290,7 +296,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                         code, a, d, merged.get(`${code}\0${raw}`) ?? raw,
                     ]),
                 }) - 1).get(key)!;
-                const number = Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2));
+                const number = Number(id.split("_").at(lrt ? -1 : -2));
                 const slot = {
                     trip, run: trips[trip].runs.push(
                         arrivals.has(r) ? [start + base, number, start + arrivals.get(r)!] : [start + base, number]
@@ -300,16 +306,30 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                 return slot;
             };
             const connect = (r: number) => {
-                for (const dir of [-1, 1] as const) {
-                    let cur = r;
-                    for (let k = 0; k < 2; k++) {
-                        const other = dir < 0 ? prev[cur] : links[cur] !== undefined && chained(cur, links[cur]!) ? links[cur] : undefined;
-                        if (other === undefined) break;
-                        const a = assign(dir < 0 ? other : cur), b = assign(dir < 0 ? cur : other);
+                if (connected.has(r)) return;
+                const chain = !lrt ? roster.get(schedule.runs[r][0].split("_").at(-2) ?? "") : undefined;
+                if (chain?.length) {
+                    for (let k = 0; k < chain.length; k++) {
+                        connected.add(chain[k]);
+                        if (k === 0) continue;
+                        const a = assign(chain[k - 1]), b = assign(chain[k]);
                         trips[a.trip].runs[a.run][4] = [b.trip, b.run];
                         trips[b.trip].runs[b.run][3] = [a.trip, a.run];
-                        cur = other;
                     }
+                    return;
+                }
+                const seen = new Set<number>();
+                let head = r;
+                while (prev[head] !== undefined && !seen.has(prev[head]!) && !connected.has(prev[head]!)) {
+                    seen.add(head);
+                    head = prev[head]!;
+                }
+                for (let cur: number | undefined = head; cur !== undefined && !connected.has(cur); cur = links[cur]) {
+                    connected.add(cur);
+                    if (links[cur] === undefined) break;
+                    const a = assign(cur), b = assign(links[cur]!);
+                    trips[a.trip].runs[a.run][4] = [b.trip, b.run];
+                    trips[b.trip].runs[b.run][3] = [a.trip, a.run];
                 }
             };
             for (let r = 0; r < schedule.runs.length; r++) {
@@ -347,7 +367,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                             arrival: (start + (i === 0 && arrivals.has(r) ? arrivals.get(r)! : base + arrival)) * 1000,
                             departure: value, ...assign(r),
                         });
-                        if (loop) connect(r);
+                        connect(r);
                     }
                 }
                 if (start + base + list.at(-1)![1] >= now / 1000) assign(r);
