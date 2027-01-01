@@ -8,7 +8,7 @@ import { busThemeMap, getBusType } from "../../lib/bus/catalog";
 import { buildBusTracks } from "../../lib/geometry";
 import { buildBusVolume } from "../../lib/volume/bus";
 import Header from "../layout/Header";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import Video from "../video/Video";
 import ServicePage from "../service/ServicePage";
 import BusCalls from "./BusCalls";
@@ -83,7 +83,7 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
                 action={services.length > 1 && (
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                         <Typography>Direction</Typography>
-                        <Toggle
+                        <Tabs
                             ariaLabel="Direction" value={direction}
                             options={services.map(item => ({
                                 value: item.Direction, label: item.Direction, ariaLabel: `Direction ${item.Direction} to ${item.DestinationName}`,

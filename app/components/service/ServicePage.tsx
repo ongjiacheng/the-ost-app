@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Box, Container, Stack } from "@mui/material";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import type { Mode, View } from "../../lib/transport";
 
 type Props = {
@@ -20,7 +20,7 @@ export default function ServicePage({ mode, view, onChange, children, map, media
                 </Stack>
             ) : map}
             <Box sx={{ display: "flex", justifyContent: "center", my: gap }}>
-                <Toggle<View>
+                <Tabs<View>
                     ariaLabel={bus ? "Route view" : "Train view"} value={view} onChange={onChange}
                     options={[{ value: "info", label: bus ? "Route Information" : "Stations" }, { value: "volume", label: "Passenger Volume" }]}
                 />

@@ -12,7 +12,7 @@ import { getTrainLine, trainLines } from "../../lib/train/catalog";
 import { serviceHref, type View } from "../../lib/transport";
 import { buildTrainScope, buildTrainVolume } from "../../lib/volume/train";
 import Header from "../layout/Header";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import ServicePage from "../service/ServicePage";
 import TrainMap from "./TrainMap";
 import TrainTable from "./TrainTable";
@@ -79,7 +79,7 @@ export default function TrainPage({ mode, data }: Props) {
                     ? <TramIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                     : <SubwayIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
                 action={
-                    <Toggle
+                    <Tabs
                         ariaLabel="Line"
                         value={line ?? "all"}
                         options={[

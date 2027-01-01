@@ -4,7 +4,7 @@ import { usePCPlayback } from "../../hooks/usePCPlayback";
 import { buildPCCalls, buildPCLinks, getPCPosition, getPCStatuses } from "../../lib/pc/calls";
 import { pcThemeMap } from "../../lib/pc/catalog";
 import Header from "../layout/Header";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import Video from "../video/Video";
 import PCCalls from "./PCCalls";
 import PCMap from "./PCMap";
@@ -22,7 +22,7 @@ export default function PCPage({ data }: { data: Awaited<ReturnType<typeof loadP
                 title={pc.title}
                 action={pc.direction.length > 1 && (
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                        <Toggle
+                        <Tabs
                             ariaLabel="Direction" value={dir.bound}
                             options={pc.direction.map(({ bound }) => ({ value: bound, label: bound }))}
                             onChange={select}

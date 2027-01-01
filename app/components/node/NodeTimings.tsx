@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Box, Paper, Stack, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 
 type Props = {
     label: "Bus" | "Train"; weekly: boolean; onChange: (next: boolean) => void; refresh?: unknown; children: ReactNode;
@@ -19,7 +19,7 @@ export default function NodeTimings({ label, weekly, onChange, refresh, children
             sx={{ border: 1, borderColor: "transparent", maxHeight: "22em", display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5 }}
         >
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 1 }}>
-                <Toggle
+                <Tabs
                     ariaLabel={title} value={weekly} onChange={onChange}
                     options={[{ value: false, label: "Next" }, { value: true, label: "First / Last" }]}
                 />

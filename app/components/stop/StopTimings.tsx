@@ -41,7 +41,7 @@ export default function StopTimings({ stop, now, services }: Props) {
                             <TableRow key={`${service}-${index}`}>
                                 <TableCell component="th" scope="row">
                                     <Link
-                                        component={RouterLink} variant="h6" underline="hover"
+                                        component={RouterLink} variant="h5" underline="hover"
                                         to={serviceHref({ mode: "bus", code: service }, code, stop.schedules![service].indexOf(row) + 1)}
                                     >
                                         {service}
@@ -74,7 +74,7 @@ export default function StopTimings({ stop, now, services }: Props) {
                             <TableRow key={`${service.ServiceNo}-${label ?? ""}`}>
                                 <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
                                     <Link
-                                        component={RouterLink} variant="h6" underline="hover"
+                                        component={RouterLink} variant="h5" underline="hover"
                                         to={serviceHref({ mode: "bus", code: service.ServiceNo }, code, arrivals[0]?.visit ?? 1)}
                                     >
                                         {service.ServiceNo}

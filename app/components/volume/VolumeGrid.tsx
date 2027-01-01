@@ -6,7 +6,7 @@ import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import { getVolumeScale, getVolumeTier } from "../../lib/volume/counts";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import NodeLink from "../node/NodeLink";
 import VolumeControls, { VolumeStatus } from "./VolumeControls";
 import type { VolumeState } from "../../hooks/useVolumeData";
@@ -68,10 +68,9 @@ export default function VolumeGrid({
             <VolumeControls
                 state={state}
                 controls={
-                    <Toggle
+                    <Tabs
                         ariaLabel="Flow direction" value={flow} onChange={next => { setFlow(next); onFocus(null); }}
                         options={[{ value: "from", label: "From" }, { value: "to", label: "To" }]}
-                        sx={{ "&& .MuiToggleButton-root": { py: 0.25, px: 1 } }}
                     />
                 }
             />

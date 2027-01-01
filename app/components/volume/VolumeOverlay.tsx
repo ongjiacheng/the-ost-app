@@ -1,6 +1,6 @@
 import CloseIcon from "@mui/icons-material/Close";
 import { Box, IconButton, Paper, Stack, Typography } from "@mui/material";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import StationCaplet from "../caplet/StationCaplet";
 import StopCaplet from "../caplet/StopCaplet";
 import type { Flow } from "../../lib/transport";
@@ -41,10 +41,10 @@ export default function VolumeOverlay({
                     }}
                 >
                     {!lockFlow && (
-                        <Toggle
+                        <Tabs
                             ariaLabel="Flow direction" value={flow} onChange={onFlow}
                             options={[{ value: "from", label: "From" }, { value: "to", label: "To" }]}
-                            sx={{ "&& .MuiToggleButton-root": { py: 0, px: 0.75, fontSize: "0.7rem" } }}
+                            sx={{ "&& .MuiTab-root": { py: 0, px: 0.75, fontSize: "0.7rem" } }}
                         />
                     )}
                     {mode === "bus" ? <StopCaplet code={node.code} /> : <StationCaplet code={node.codes ?? node.code} />}
@@ -59,7 +59,7 @@ export default function VolumeOverlay({
                     display: "grid", gridTemplateColumns: percent ? "auto 168px" : "168px",
                     columnGap: 1, rowGap: 0.25, alignItems: "center",
                 }}>
-                    {percent && <>{tag("Load")}{row(["0%", "33%", "67%", "100%"])}</>}
+                    {percent && <>{tag("Load")}{row(["0%", "25%", "50%", "100%"])}</>}
                     <Box sx={theme => ({
                         gridColumn: percent ? 2 : 1, height: 8, borderRadius: 1,
                         background: `linear-gradient(to right, ${theme.palette.info.main} 0%, ${theme.palette.success.main} 33%, `

@@ -35,16 +35,20 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                 <>
                     <Stack
                         direction="row"
-                        sx={{ alignItems: "center", justifyContent: "space-between", px: 2, py: 1, borderBottom: 1, borderColor: "divider" }}
+                        sx={{ position: "relative", alignItems: "center", justifyContent: "center", px: 6, py: 1,
+                            borderBottom: 1, borderColor: "divider" }}
                     >
                         <Typography
                             component="div" variant="subtitle1"
-                            sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 0.75, fontWeight: 600 }}
+                            sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center",
+                                columnGap: 0.75, fontWeight: 700 }}
                         >
                             {Number.isFinite(data.visit[1]) && `${data.visit[1]} to`}
                             <CapletText text={data.pattern.name} />
                         </Typography>
-                        <IconButton size="small" aria-label="Close" onClick={onClose}><CloseIcon fontSize="small" /></IconButton>
+                        <IconButton size="small" aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: 16 }}>
+                            <CloseIcon fontSize="small" />
+                        </IconButton>
                     </Stack>
                     <Box sx={{ overflow: "auto" }}>
                         <Table
@@ -63,8 +67,8 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                                     <Fragment key={leg.key}>
                                         {data.legs.length > 1 && (
                                             <TableRow sx={{ bgcolor: "action.hover" }}>
-                                                <TableCell sx={{ py: 0.5 }} />
-                                                <TableCell sx={{ py: 0.5, fontWeight: 600 }}>
+                                                <TableCell align="center" sx={{ py: 0.5, fontWeight: 700 }}>To</TableCell>
+                                                <TableCell sx={{ py: 0.5, fontWeight: 700 }}>
                                                     <Box
                                                         component="span"
                                                         sx={{
@@ -72,7 +76,7 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                                                             columnGap: "0.5em", rowGap: "0.25em",
                                                         }}
                                                     >
-                                                        To <CapletText text={leg.pattern.name} />
+                                                        <CapletText text={leg.pattern.name} />
                                                     </Box>
                                                 </TableCell>
                                                 <TableCell

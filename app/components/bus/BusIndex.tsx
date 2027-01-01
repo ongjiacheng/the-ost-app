@@ -10,7 +10,7 @@ import { renderNodePopup } from "../../maps/popups";
 import { useMapLibre } from "../../maps/useMapLibre";
 import { useMapPopup } from "../../maps/useMapPopup";
 import Header from "../layout/Header";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import BusTable from "./BusTable";
 import type { loadBusIndex } from "../../server/services.server";
 
@@ -27,7 +27,7 @@ export default function BusIndex({ data }: { data: Awaited<ReturnType<typeof loa
                 action={
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
                         <Typography>By</Typography>
-                        <Toggle ariaLabel="Group bus services by" value={view} options={views} onChange={next => setParams({ view: next })} />
+                        <Tabs ariaLabel="Group bus services by" value={view} options={views} onChange={next => setParams({ view: next })} />
                     </Stack>
                 }
             />

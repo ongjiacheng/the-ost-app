@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Box, Container, Paper, Stack } from "@mui/material";
 import { useVolumeData } from "../../hooks/useVolumeData";
 import { buildNodeVolume } from "../../lib/volume/node";
-import Toggle from "../Toggle";
+import Tabs from "../Tabs";
 import VolumeGrid from "../volume/VolumeGrid";
 import NodeConnections, { type ConnectionProps } from "./NodeConnections";
 import type { Flow, Mode, NodeRef } from "../../lib/transport";
@@ -39,7 +39,7 @@ export default function NodePage({ mode, node, header, map, timings, tabs }: Pro
                     display: "flex", flexDirection: "column", overflow: "hidden",
                 }}>
                     <Stack direction="row" sx={{ justifyContent: "center", my: 1 }}>
-                        <Toggle
+                        <Tabs
                             ariaLabel={mode === "bus" ? "Bus stop details" : "Station details"} value={tab} onChange={select}
                             options={[...tabs.map(({ label }, value) => ({ value, label })), { value: tabs.length, label: "Passenger Volume" }]}
                         />

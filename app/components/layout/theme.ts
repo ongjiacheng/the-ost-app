@@ -49,7 +49,6 @@ export const theme = responsiveFontSizes(createTheme({
             },
         },
         MuiTableCell: { styleOverrides: { root: { paddingTop: 6, paddingBottom: 6, paddingLeft: 6, paddingRight: 6, whiteSpace: "pre-wrap" } } },
-        MuiToggleButton: { styleOverrides: { root: { textTransform: "none" }, sizeSmall: { fontSize: "1rem" } } },
         MuiTypography: {
             styleOverrides: {
                 root: { "&:is(h1)": { fontWeight: 700 } },

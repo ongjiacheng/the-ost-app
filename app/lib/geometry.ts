@@ -1,5 +1,6 @@
 import type { Feature, LineString, Position } from "geojson";
 import { slugifyStation } from "./format";
+import { buildTrainDistance, buildTrainMotion } from "./train/motion";
 import type { TrainStation } from "./train/types";
 
 export function buildBusTracks(
@@ -135,11 +136,8 @@ export function buildTrainFeatures(
         const [[from, , departure], [to, arrival]] = [stops[i - 1], stops[i]], track = tracks[`${from}-${to}`];
         if (!track?.length) continue;
         const duration = arrival - departure, elapsed = Math.max(0, time - departure), total = track.at(-1)![2];
-        const ramp = duration / 2 - Math.sqrt(Math.max(0, duration ** 2 / 4 - total * 111200));
-        const distance = elapsed === 0 ? 0 : total / (duration - ramp) * (
-            elapsed < ramp ? elapsed ** 2 / (2 * ramp) :
-                elapsed > duration - ramp ? duration - ramp - (duration - elapsed) ** 2 / (2 * ramp) : elapsed - ramp / 2
-        );
+        if (duration <= 0 || total <= 0) continue;
+        const distance = buildTrainDistance(buildTrainMotion(total * 111200, duration), elapsed) / 111200;
         const end = track.findIndex(point => point[2] > distance);
         if (end < 1) continue;
         const [[x, y, d], [u, v, length]] = [track[end - 1], track[end]], t = (distance - d) / (length - d);
