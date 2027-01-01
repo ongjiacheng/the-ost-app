@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Box, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router";
+import { Box, Chip, Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 import { useClock } from "../../hooks/useClock";
 import { busLoadMap, busTypeMap } from "../../lib/bus/catalog";
 import { buildStopRows, buildStopSchedule, formatBusArrival } from "../../lib/bus/timings";
 import { columns, getDayType, weekdays } from "../../lib/time";
 import { serviceHref } from "../../lib/transport";
-import StopCaplet from "../caplet/StopCaplet";
 import NodeTimings from "../node/NodeTimings";
 import type { BusArrival, StopIndex } from "../../lib/bus/types";
 
@@ -40,9 +40,12 @@ export default function StopTimings({ stop, now, services }: Props) {
                         {schedules.map(([service, rows]) => rows.map((row, index) => (
                             <TableRow key={`${service}-${index}`}>
                                 <TableCell component="th" scope="row">
-                                    <StopCaplet large
+                                    <Link
+                                        component={RouterLink} variant="h6" underline="hover"
                                         to={serviceHref({ mode: "bus", code: service }, code, stop.schedules![service].indexOf(row) + 1)}
-                                        code={service} />
+                                    >
+                                        {service}
+                                    </Link>
                                     {row.label && <Typography component="div" variant="caption">{row.label}</Typography>}
                                 </TableCell>
                                 {columns.map(key => (
@@ -70,9 +73,12 @@ export default function StopTimings({ stop, now, services }: Props) {
                         {rows.map(({ service, label, arrivals }) => (
                             <TableRow key={`${service.ServiceNo}-${label ?? ""}`}>
                                 <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
-                                    <StopCaplet large
+                                    <Link
+                                        component={RouterLink} variant="h6" underline="hover"
                                         to={serviceHref({ mode: "bus", code: service.ServiceNo }, code, arrivals[0]?.visit ?? 1)}
-                                        code={service.ServiceNo} />
+                                    >
+                                        {service.ServiceNo}
+                                    </Link>
                                     {label && <Typography component="div" variant="caption">{label}</Typography>}
                                 </TableCell>
                                 {arrivals.map(({ bus, schedule }, i) => {

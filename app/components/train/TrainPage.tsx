@@ -14,7 +14,6 @@ import { buildTrainScope, buildTrainVolume } from "../../lib/volume/train";
 import Header from "../layout/Header";
 import Toggle from "../Toggle";
 import ServicePage from "../service/ServicePage";
-import Title from "../layout/Title";
 import TrainMap from "./TrainMap";
 import TrainTable from "./TrainTable";
 import TrainVolume from "./TrainVolume";
@@ -75,7 +74,7 @@ export default function TrainPage({ mode, data }: Props) {
                 breadcrumbs={line
                     ? [{ label: "Home", to: "/" }, { label, to: lrt ? "/lrt" : "/mrt" }, { label: line }]
                     : [{ label: "Home", to: "/" }, { label }]}
-                title={line && group ? <Title mode="train" code={line} name={group.line} /> : label}
+                title={group ? group.line.replace(lrt ? " Line" : " MRT", "") : label}
                 icon={line ? undefined : lrt
                     ? <TramIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />
                     : <SubwayIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}

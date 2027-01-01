@@ -4,14 +4,13 @@ import { Box, Chip, Stack, Typography } from "@mui/material";
 import { useVolumeData } from "../../hooks/useVolumeData";
 import { usePlayback } from "../../hooks/usePlayback";
 import { buildBusCalls, resolveBusCall, selectBusDirection } from "../../lib/bus/calls";
-import { formatBusRoute, getBusType } from "../../lib/bus/catalog";
+import { busThemeMap, getBusType } from "../../lib/bus/catalog";
 import { buildBusTracks } from "../../lib/geometry";
 import { buildBusVolume } from "../../lib/volume/bus";
 import Header from "../layout/Header";
 import Toggle from "../Toggle";
 import Video from "../video/Video";
 import ServicePage from "../service/ServicePage";
-import Title from "../layout/Title";
 import BusCalls from "./BusCalls";
 import BusInfo from "./BusInfo";
 import BusMap from "./BusMap";
@@ -80,7 +79,7 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
         >
             <Header
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus", to: "/bus" }, { label: code }]}
-                title={<Title mode="bus" code={code} name={formatBusRoute(service)} />}
+                title={`Bus Service ${code}`}
                 action={services.length > 1 && (
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                         <Typography>Direction</Typography>
@@ -95,11 +94,23 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
                 )}
             >
                 {[
+                    {
+                        label: pack?.operator, to: `/bus?${new URLSearchParams({ view: "package", operator: pack?.operator ?? "" })}`,
+                        color: busThemeMap[service.Operator],
+                    },
                     { label: category, to: `/bus?view=type#${encodeURIComponent(`type-${type}`)}` },
                     { label: pack?.name, to: `/bus?view=package#${encodeURIComponent(`package-${pack?.name}`)}` },
-                    { label: pack?.operator, to: `/bus?${new URLSearchParams({ view: "package", operator: pack?.operator ?? "" })}` },
-                ].filter(({ label }) => Boolean(label)).map(({ label, to }) => (
-                    <Chip key={label} label={label} component={RouterLink} to={to} clickable sx={{ borderRadius: 1, fontSize: "1rem" }} />
+                ].filter(({ label }) => Boolean(label)).map(({ label, to, color }) => (
+                    <Chip
+                        key={label} label={label} component={RouterLink} to={to} clickable
+                        sx={{
+                            borderRadius: 1, fontSize: "1rem",
+                            ...(color && {
+                                bgcolor: color.light, color: service.Operator === "GAS" ? "#222" : "#FFF",
+                                "&:hover, &.Mui-focusVisible": { bgcolor: color.light },
+                            }),
+                        }}
+                    />
                 ))}
             </Header>
             <Typography component="p" sx={{ color: "text.secondary", textAlign: { xs: "center", md: "left" } }}>

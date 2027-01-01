@@ -42,7 +42,9 @@ export default function Header({ breadcrumbs, title, icon, action, children }: P
                     {!chips && control}
                 </Stack>
                 {chips && (
-                    <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}>
+                    <Stack
+                        direction="row" sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1 }}
+                    >
                         {children}
                         {control}
                     </Stack>
