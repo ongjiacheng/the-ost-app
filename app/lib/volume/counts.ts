@@ -17,7 +17,11 @@ export function getVolumeCount(counts: number[] | undefined, { day, hour, days =
 }
 
 export function getVolumeScale(mode: Mode, day: boolean, aggregate = false) {
-    return (mode === "train" ? 10 : 1) * (day ? 10 : 1) * (aggregate ? 5 : 1);
+    return (mode === "train" ? 20 : 1) * (day ? 10 : 1) * (aggregate ? 5 : 1);
+}
+
+export function getVolumeStops({ mode, selected, scale }: Pick<VolumeMap, "mode" | "selected" | "scale">): [number, number, number] {
+    return mode === "train" && selected === null ? [20 * scale, 50 * scale, 100 * scale] : [2 * scale, 10 * scale, 50 * scale];
 }
 
 export function getVolumeTier(count: number | null, scale: number) {

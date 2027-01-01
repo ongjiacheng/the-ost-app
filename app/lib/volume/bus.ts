@@ -12,7 +12,7 @@ export function buildBusVolume(
     const nodes: VolumeNode[] = route.map(({ id, code, name, coordinates }) => ({
         id, code, name, coordinates, boardings: 0, alightings: 0, value: 0,
     }));
-    const loads = Array<number>(Math.max(0, route.length - 1)).fill(0);
+    const loads = Array<number>(route.length).fill(0);
     if (data) {
         if (!focused) {
             for (let i = 0; i < route.length; i++) {
@@ -23,7 +23,8 @@ export function buildBusVolume(
                     if (!count) continue;
                     nodes[i].boardings += count;
                     nodes[j].alightings += count;
-                    for (let k = i; k < j; k++) loads[k] += count;
+                    loads[i] += count;
+                    loads[j] -= count;
                 }
             }
             for (const node of nodes) node.value = node.boardings + node.alightings;
@@ -34,7 +35,8 @@ export function buildBusVolume(
                 const count = getVolumeCount(row?.[route[j].code]?.[day], filter);
                 nodes[j].value = count;
                 total += count;
-                for (let k = selected; k < j; k++) loads[k] += count;
+                loads[selected] += count;
+                loads[j] -= count;
             }
             nodes[selected].boardings = nodes[selected].value = total;
             if (total) for (let j = selected + 1; j < route.length; j++) nodes[j].share = nodes[j].value / total;
@@ -44,12 +46,14 @@ export function buildBusVolume(
                 const count = getVolumeCount(data[route[i].code]?.[route[selected].code]?.[day], filter);
                 nodes[i].value = count;
                 total += count;
-                for (let k = i; k < selected; k++) loads[k] += count;
+                loads[i] += count;
+                loads[selected] -= count;
             }
             nodes[selected].alightings = nodes[selected].value = total;
             if (total) for (let i = 0; i < selected; i++) nodes[i].share = nodes[i].value / total;
         }
     }
+    for (let i = 1; i < loads.length; i++) loads[i] += loads[i - 1];
     const percent = Boolean(!focused && capacity);
     const cap = percent ? getVolumeCount(capacity![day], { day: filter.day, hour: filter.hour }) : 0;
     const segments: VolumeSegment[] = route.slice(0, -1).map((stop, i) => ({

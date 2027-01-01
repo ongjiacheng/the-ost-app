@@ -3,6 +3,7 @@ import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection } from "geojson";
 import * as maplibre from "maplibre-gl";
 import { addVolumeLayers, getVolumeColor, setLayerVisibility, setVolumeNodes } from "./layers";
+import { getVolumeStops } from "../lib/volume/counts";
 import { createCaplet, popupStyle, renderVolumePopup } from "./popups";
 import type { NodeKind } from "../lib/transport";
 import type { VolumeMap } from "../lib/volume/types";
@@ -70,7 +71,7 @@ export function useServiceVolumeMap({
         setLayerVisibility(map, hide, !active);
         setLayerVisibility(map, ["vol-base", "vol-segments", "vol-arcs", "vol-selected", "vol-nodes"], active);
         if (!volume) return;
-        const ramp = getVolumeColor(palette, mode, volume.scale), dim = volume.selected !== null;
+        const ramp = getVolumeColor(palette, mode, getVolumeStops(volume)), dim = volume.selected !== null;
         if (train && base) {
             map.getSource<maplibre.GeoJSONSource>("vol-base")?.setData({
                 type: "FeatureCollection", features: base.features.filter(f => f.geometry.type === "LineString"),

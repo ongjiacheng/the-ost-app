@@ -100,8 +100,10 @@ export function setVolumeNodes(map: maplibre.Map, volume: VolumeMap, focus?: str
     return points;
 }
 
-export function getVolumeColor(palette: Palette, mode: "light" | "dark", scale?: number): maplibre.ExpressionSpecification {
-    const prop = scale ? "value" : "pct", stops = scale ? [2 * scale, 10 * scale, 50 * scale] : [25, 50, 100];
+export function getVolumeColor(
+    palette: Palette, mode: "light" | "dark", scale?: number | [number, number, number]
+): maplibre.ExpressionSpecification {
+    const prop = scale ? "value" : "pct", stops = Array.isArray(scale) ? scale : scale ? [2 * scale, 10 * scale, 50 * scale] : [33, 67, 100];
     return [
         "case", ["<=", ["get", prop], 0], palette.grey[mode === "dark" ? 700 : 400],
         ["interpolate", ["linear"], ["get", prop], 0, palette.info.main,

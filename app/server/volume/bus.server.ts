@@ -96,6 +96,18 @@ async function estimateBusVolume(code: string, direction: number, raw: VolumeDat
     const loaded = (await Promise.all([...alts].map(async id => [id, await fetchJson<BusRoute>(`bus/${id}.json`, { optional: true })] as const)))
         .filter((entry): entry is [string, BusRoute] => Boolean(entry[1]));
 
+    const freqs = new WeakMap<BusStop, [number[], number[]]>();
+    const frequency = (service: BusService, stop: BusStop) => {
+        let pair = freqs.get(stop);
+        if (!pair) {
+            pair = [
+                Array.from({ length: 24 }, (_, hour) => getBusFreq(service, stop, hour, true)),
+                Array.from({ length: 24 }, (_, hour) => getBusFreq(service, stop, hour, false)),
+            ];
+            freqs.set(stop, pair);
+        }
+        return pair;
+    };
     type Candidate = { id: string; service: BusService; stops: Map<string, BusStop[]> };
     const candidates: Candidate[] = [];
     for (const [id, bus] of loaded) {
@@ -111,7 +123,7 @@ async function estimateBusVolume(code: string, direction: number, raw: VolumeDat
     const self = `${code}:${direction}`, weighted: VolumeData = {};
     for (const [origin, dests] of Object.entries(raw)) {
         for (const [dest, pair] of Object.entries(dests)) {
-            const matches: { id: string; service: BusService; stop: BusStop; time: number }[] = [];
+            const matches: { id: string; freqs: [number[], number[]]; time: number }[] = [];
             for (const cand of candidates) {
                 const olist = cand.stops.get(origin), dlist = cand.stops.get(dest);
                 if (!olist || !dlist) continue;
@@ -124,7 +136,9 @@ async function estimateBusVolume(code: string, direction: number, raw: VolumeDat
                         if (!best || dist < best.dist) best = { stop: o, dist, stops: d.StopSequence - o.StopSequence };
                     }
                 }
-                if (best) matches.push({ id: cand.id, service: cand.service, stop: best.stop, time: estimateBusDuration(best.stops, best.dist) });
+                if (best) matches.push({
+                    id: cand.id, freqs: frequency(cand.service, best.stop), time: estimateBusDuration(best.stops, best.dist),
+                });
             }
             if (!matches.some(m => m.id === self)) { (weighted[origin] ??= {})[dest] = pair; continue; }
             const out: [number[], number[]] = [[], []];
@@ -137,7 +151,7 @@ async function estimateBusVolume(code: string, direction: number, raw: VolumeDat
                     if (!count) continue;
                     const active = matches
                         .map(m => {
-                            const freq = getBusFreq(m.service, m.stop, h, d === 0);
+                            const freq = m.freqs[d][h];
                             return { id: m.id, freq, time: m.time + (freq > 0 ? WAIT / freq : 0) };
                         })
                         .filter(m => m.freq > 0);
@@ -150,11 +164,9 @@ async function estimateBusVolume(code: string, direction: number, raw: VolumeDat
         }
     }
     const cap: [number[], number[]] = [Array(24).fill(0), Array(24).fill(0)];
-    for (const d of [0, 1] as const) {
-        for (let h = 0; h < 24; h++) {
-            const freq = Math.max(0, ...route.map(s => getBusFreq(svc, s, h, d === 0)));
-            if (freq > 0) cap[d][h] = freq * BUSCAP;
-        }
+    for (const stop of route) {
+        const pair = frequency(svc, stop);
+        for (const d of [0, 1] as const) for (let h = 0; h < 24; h++) cap[d][h] = Math.max(cap[d][h], pair[d][h] * BUSCAP);
     }
     return { weighted, capacity: [trimVolumeHours(cap[0]), trimVolumeHours(cap[1])] as [number[], number[]] };
 }

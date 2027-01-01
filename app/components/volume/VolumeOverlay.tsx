@@ -5,6 +5,7 @@ import StationCaplet from "../caplet/StationCaplet";
 import StopCaplet from "../caplet/StopCaplet";
 import type { Flow } from "../../lib/transport";
 import type { VolumeMap } from "../../lib/volume/types";
+import { getVolumeStops } from "../../lib/volume/counts";
 
 export default function VolumeOverlay({
     volume, onFlow, onClear, lockFlow,
@@ -14,7 +15,7 @@ export default function VolumeOverlay({
     onClear: () => void;
     lockFlow?: boolean;
 }) {
-    const { scale, percent, selectedNode: node, flow, mode } = volume;
+    const { percent, selectedNode: node, flow, mode } = volume;
     const tick = { fontSize: "0.68rem", lineHeight: 1.1 };
     const row = (labels: string[]) => (
         <Stack direction="row" sx={{ justifyContent: "space-between" }}>
@@ -59,14 +60,14 @@ export default function VolumeOverlay({
                     display: "grid", gridTemplateColumns: percent ? "auto 168px" : "168px",
                     columnGap: 1, rowGap: 0.25, alignItems: "center",
                 }}>
-                    {percent && <>{tag("Load")}{row(["0%", "25%", "50%", "100%"])}</>}
+                    {percent && <>{tag("Load")}{row(["0%", "33%", "67%", "100%"])}</>}
                     <Box sx={theme => ({
                         gridColumn: percent ? 2 : 1, height: 8, borderRadius: 1,
                         background: `linear-gradient(to right, ${theme.palette.info.main} 0%, ${theme.palette.success.main} 33%, `
                             + `${theme.palette.warning.main} 67%, ${theme.palette.error.main} 100%)`,
                     })} />
                     {percent && tag(mode === "bus" ? "Stops" : "Stations", true)}
-                    {row(["0", (2 * scale).toLocaleString(), (10 * scale).toLocaleString(), `${(50 * scale).toLocaleString()}+`])}
+                    {row(["0", ...getVolumeStops(volume).map((stop, index) => `${stop.toLocaleString()}${index === 2 ? "+" : ""}`)])}
                 </Box>
             </Paper>
         </>
