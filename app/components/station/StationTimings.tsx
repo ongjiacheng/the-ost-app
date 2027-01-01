@@ -69,7 +69,7 @@ export default function StationTimings({ station, trips, now }: StationTimingsPr
         const day = timings.find(row => row.day < midnight && row.last + 6000 > time)?.day ?? midnight;
         const entries = timings.filter(row => row.day === day).map(row => ({
             week: undefined as typeof station.weekly[number] | undefined, ...row,
-            times: row.trains.filter(train => train.departure + 6000 > time && train.arrival <= time + 3_600_000),
+            times: row.trains.filter(train => train.departure + 6000 > time && train.arrival <= time + 5_999_000),
         }));
         return { code, day, entries };
     });
