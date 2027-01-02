@@ -14,7 +14,7 @@ export default function NodeTimings({ label, weekly, onChange, refresh, children
         <Paper
             ref={ref} component="section" aria-label={title}
             sx={{
-                border: 1, borderColor: "transparent", maxHeight: { xs: "22em", md: "none" }, flex: { md: 1 }, minHeight: 0,
+                border: 1, borderColor: "transparent", maxHeight: { xs: "22em", md: "none" }, flex: 1, minHeight: 0,
                 display: "flex", flexDirection: "column", overflow: "hidden", pb: 0.5,
             }}
         >
