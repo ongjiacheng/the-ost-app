@@ -25,13 +25,6 @@ const busOperator = Object.values(operators).map(name => {
     return { name, services: Array.from({ length: Math.ceil(list.length / 8) }, (_, i) => list.slice(i * 8, (i + 1) * 8)) };
 });
 
-function buildBusTable(table: (string | null)[][], query: string) {
-    if (!query.trim()) return table;
-    const matches = table.flat().filter((code): code is string => Boolean(code && buildSearchMatch(query, [code])));
-    const width = Math.max(1, ...table.map(row => row.length));
-    return Array.from({ length: Math.ceil(matches.length / width) }, (_, index) => matches.slice(index * width, (index + 1) * width));
-}
-
 export function formatBusDescription(code: string, service: BusService, routes: BusStop[]) {
     const operator = operators[service.Operator] ?? busPackage.find(item => item.services.flat().includes(code))?.operator ?? service.Operator;
     const stops = routes.filter(stop => stop.Direction === service.Direction).sort((a, b) => a.StopSequence - b.StopSequence);
@@ -39,19 +32,22 @@ export function formatBusDescription(code: string, service: BusService, routes: 
     const duration = stops.length ? Math.max(5, Math.round(estimateBusDuration(stops.length, distance) / 5) * 5) : 0;
     const name = [getBusType(code)?.type, "Service", code].filter(Boolean).join(" ");
     const path = service.OriginName && (service.LoopDesc || service.DestinationName)
-        ? service.LoopDesc ? `runs from ${service.OriginName} to ${service.LoopDesc} and back`
+        ? service.LoopDesc ? `runs from ${service.OriginName} to ${service.LoopDesc} in a loop`
             : `runs between ${service.OriginName} and ${service.DestinationName}` : "operates in Singapore";
     return (operator ? `Operated by ${operator}, ` : "") + `${name} ${path}`
-        + (stops.length ? `, plying ${stops.length} stops across ${distance} km in about ${duration} mins.` : ".");
+        + (stops.length ? `, covering ${stops.length} stops over ${distance} kilometres in about ${duration} minutes.` : ".");
 }
 
 export function buildBusBrowse(view: "type" | "package" | "operator", hash: string, search: string) {
     const groups: { name: string; services: (string | null)[][]; operator?: string; depot?: string }[] =
         view === "package" ? busPackage : view === "operator" ? busOperator : busType;
     const group = groups.find(item => hash === `${view}-${item.name}`)?.name ?? "";
-    const rows = groups.filter(item => search.trim() || !group || item.name === group).map(item => ({
-        ...item, services: buildBusTable(item.services, search),
-    })).filter(item => item.services.length);
+    const rows = groups.filter(item => search.trim() || !group || item.name === group).map(item => {
+        if (!search.trim()) return item;
+        const matches = item.services.flat().filter((code): code is string => Boolean(code && buildSearchMatch(search, [code])));
+        const width = Math.max(1, ...item.services.map(row => row.length));
+        return { ...item, services: Array.from({ length: Math.ceil(matches.length / width) }, (_, i) => matches.slice(i * width, (i + 1) * width)) };
+    }).filter(item => item.services.length);
     return { groups, group, rows };
 }
 

@@ -18,5 +18,5 @@ export function loader({ params }: Route.LoaderArgs) {
 export const clientLoader = loadTrainCache;
 
 export default function TrainLine({ loaderData }: Route.ComponentProps) {
-    return <TrainPage key={loaderData.line} mode={loaderData.line!.endsWith("LRT") ? "lrt" : "mrt"} data={loaderData} />;
+    return <TrainPage key={loaderData.line} lrt={loaderData.line!.endsWith("LRT")} data={loaderData} />;
 }

@@ -12,5 +12,5 @@ export function meta() {
 }
 
 export default function LRT({ loaderData }: Route.ComponentProps) {
-    return <TrainPage mode="lrt" data={loaderData} />;
+    return <TrainPage lrt data={loaderData} />;
 }

@@ -7,15 +7,14 @@ import type { VolumeMap } from "../../../lib/volume/types";
 import { getVolumeStops } from "../../../lib/volume/counts";
 
 export default function VolumeOverlay({
-    volume, onFlow, onClear, lockFlow,
+    volume, onFlow, onClear,
 }: {
     volume: VolumeMap;
-    onFlow: (flow: Flow) => void;
+    onFlow?: (flow: Flow) => void;
     onClear: () => void;
-    lockFlow?: boolean;
 }) {
     const { percent, selectedNode: node, flow, mode } = volume;
-    const tick = { fontSize: "0.68rem", lineHeight: 1.1 };
+    const tick = { lineHeight: 1.1 };
     const row = (labels: string[]) => (
         <Stack direction="row" sx={{ justifyContent: "space-between" }}>
             {labels.map(label => <Typography key={label} variant="caption" sx={tick}>{label}</Typography>)}
@@ -25,7 +24,8 @@ export default function VolumeOverlay({
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
             <Box sx={{
                 bgcolor: "text.secondary",
-                ...(dot ? { width: 8, height: 8, borderRadius: "50%", mx: "2px" } : { width: 12, height: 3, borderRadius: 1 }),
+                ...(dot ? { width: "0.5rem", height: "0.5rem", borderRadius: "50%", mx: 0.25 }
+                    : { width: "0.75rem", height: "0.25rem", borderRadius: 1 }),
             }} />
             <Typography variant="caption" sx={tick}>{text}</Typography>
         </Stack>
@@ -33,35 +33,37 @@ export default function VolumeOverlay({
     return (
         <>
             {node && (
-                <Paper
-                    elevation={3}
+                <Stack
+                    component={Paper} elevation={2} direction="row" useFlexGap spacing={1}
                     sx={{
-                        position: "absolute", top: 8, left: 8, zIndex: 2, px: 1, py: 0.5, maxWidth: "calc(100% - 60px)",
-                        display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap", opacity: 0.94,
+                        position: "absolute", top: "0.5rem", left: "0.5rem", right: "4rem", width: "fit-content",
+                        zIndex: 2, px: 1, py: 0.5, alignItems: "center", flexWrap: "wrap", opacity: 0.9,
                     }}
                 >
-                    {!lockFlow && (
+                    {onFlow && (
                         <Tabs
-                            ariaLabel="Flow direction" value={flow} onChange={onFlow}
+                            ariaLabel="Flow direction" value={flow} onChange={onFlow} compact
                             options={[{ value: "from", label: "From" }, { value: "to", label: "To" }]}
-                            sx={{ "&& .MuiTab-root": { py: 0, px: 0.75, fontSize: "0.7rem" } }}
                         />
                     )}
                     {mode === "bus" ? <StopCaplet code={node.code} /> : <StationCaplet code={node.codes ?? node.code} />}
-                    <Typography variant="caption" sx={{ fontWeight: 600 }}>{node.name}</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 500 }}>{node.name}</Typography>
                     <IconButton size="small" aria-label="Clear selection" onClick={onClear} sx={{ p: 0.25 }}>
                         <CloseIcon fontSize="small" />
                     </IconButton>
-                </Paper>
+                </Stack>
             )}
-            <Paper elevation={2} sx={{ position: "absolute", bottom: 8, left: 8, zIndex: 2, px: 1, py: 0.5, opacity: 0.92, pointerEvents: "none" }}>
+            <Paper
+                elevation={2}
+                sx={{ position: "absolute", bottom: "0.5rem", left: "0.5rem", zIndex: 2, px: 1, py: 0.5, opacity: 0.9, pointerEvents: "none" }}
+            >
                 <Box sx={{
-                    display: "grid", gridTemplateColumns: percent ? "auto 168px" : "168px",
-                    columnGap: 1, rowGap: 0.25, alignItems: "center",
+                    display: "grid", gridTemplateColumns: percent ? "auto 10rem" : "10rem",
+                    columnGap: 1, rowGap: 0.5, alignItems: "center",
                 }}>
                     {percent && <>{tag("Load")}{row(["0%", "33%", "67%", "100%"])}</>}
                     <Box sx={theme => ({
-                        gridColumn: percent ? 2 : 1, height: 8, borderRadius: 1,
+                        gridColumn: percent ? 2 : 1, height: "0.5rem", borderRadius: 1,
                         background: `linear-gradient(to right, ${theme.palette.info.main} 0%, ${theme.palette.success.main} 33%, `
                             + `${theme.palette.warning.main} 67%, ${theme.palette.error.main} 100%)`,
                     })} />

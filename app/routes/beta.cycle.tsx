@@ -10,5 +10,5 @@ export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return 
 
 export default function Cycle({ loaderData }: Route.ComponentProps) {
     useLoaderCache("cycle", loaderData);
-    return <AMPage mode="cycle" videos={loaderData.videos} network={loaderData.network} />;
+    return <AMPage videos={loaderData.videos} network={loaderData.network} />;
 }

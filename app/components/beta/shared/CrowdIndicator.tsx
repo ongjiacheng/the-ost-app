@@ -8,13 +8,13 @@ export default function CrowdIndicator({ level }: { level?: string }) {
             <Box
                 component="span" role="img" aria-label={label} tabIndex={0}
                 sx={{
-                    display: "inline-flex", alignItems: "center", gap: "5px", py: 0.5, verticalAlign: "middle", borderRadius: 0.5,
-                    "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 3 },
+                    display: "inline-flex", alignItems: "center", gap: 0.5, py: 0.5, verticalAlign: "middle", borderRadius: 0.5,
+                    "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
                 }}
             >
                 {[1, 2, 3].map(index => <Box
                     component="span" key={index} aria-hidden="true" sx={{
-                        width: 10, height: 10, flexShrink: 0, borderRadius: "50%",
+                        width: "0.5rem", height: "0.5rem", flexShrink: 0, borderRadius: "50%",
                         bgcolor: index > count ? "action.disabledBackground"
                             : count === 1 ? "success.main" : count === 2 ? "warning.main" : "error.main",
                     }}

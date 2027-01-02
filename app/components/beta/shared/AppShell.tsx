@@ -17,7 +17,7 @@ const nav = [
     { to: "/lrt", label: "LRT", icon: lrt },
 ] as const;
 
-export default function AppShell({ children, fullHeight = true }: { children: React.ReactNode; fullHeight?: boolean }) {
+export default function AppShell({ fullHeight = true, children }: { fullHeight?: boolean; children: React.ReactNode }) {
     return (
         <ThemeProvider theme={theme} defaultMode="system">
             <CssBaseline enableColorScheme />
@@ -26,16 +26,16 @@ export default function AppShell({ children, fullHeight = true }: { children: Re
                     <Toolbar disableGutters sx={{ bgcolor: "primary.dark" }}>
                         <Container maxWidth="xl" sx={{ px: { xs: 1, sm: 2 }, py: 0 }}>
                             <Box component="header" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                <IconButton component={Link} to="/" aria-label="Home" sx={{ borderRadius: "10%" }}>
+                                <IconButton component={Link} to="/" aria-label="Home" sx={{ borderRadius: 1 }}>
                                     <Box
                                         component="img" src={logo} alt="OST logo"
-                                        sx={{ width: { xs: 32, sm: 117 }, height: 32, objectFit: "cover", objectPosition: "left" }}
+                                        sx={{ width: { xs: "2rem", sm: "auto" }, height: "2rem", objectFit: "cover", objectPosition: "left" }}
                                     />
                                 </IconButton>
                                 <Box sx={{ display: "flex", flexShrink: 0 }}>
                                     {nav.map(item => (
                                         <IconButton key={item.to} component={Link} to={item.to} aria-label={item.label} sx={{ p: 0.5 }}>
-                                            <Box component="img" src={item.icon} alt={item.label} sx={{ width: 32, height: 32 }} />
+                                            <Box component="img" src={item.icon} alt={item.label} sx={{ width: "2rem", height: "2rem" }} />
                                         </IconButton>
                                     ))}
                                 </Box>

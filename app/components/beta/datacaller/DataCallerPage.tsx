@@ -9,35 +9,12 @@ import {
 import { useUpdate } from "../../../hooks/useUpdate";
 import { channels, sources, validUpload, type Channel, type Source } from "../../../lib/datacaller/sources";
 import Header from "../shared/Header";
-import type { Updates, UploadConfig } from "../../../lib/datacaller/types";
-
-function UploadDialog({ config, disabled, close, run }: {
-    config: UploadConfig; disabled: boolean; close: () => void; run: (files: File[]) => void;
-}) {
-    const [files, setFiles] = useState<File[]>([]);
-    return (
-        <Dialog open onClose={close}>
-            <DialogTitle>{config.title}</DialogTitle>
-            <DialogContent>
-                <Typography sx={{ mb: 2 }}>{config.prompt}</Typography>
-                <Button component="label" variant="outlined">
-                    {files.length === 1 ? files[0].name : files.length ? `${files.length} files selected` : "Choose files"}
-                    <input type="file" hidden multiple accept={config.accept} onChange={event => setFiles(Array.from(event.target.files ?? []))} />
-                </Button>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={close}>Cancel</Button>
-                <Button variant="contained" disabled={disabled || !validUpload(config, files)} onClick={() => { close(); run(files); }}>
-                    Upload
-                </Button>
-            </DialogActions>
-        </Dialog>
-    );
-}
+import type { Updates } from "../../../lib/datacaller/types";
 
 function UpdateButton({ source, secret }: { source: Source; secret: string }) {
-    const { running, status, failed, run } = useUpdate(source.key, secret), [open, setOpen] = useState(false);
-    const upload = "upload" in source ? source.upload : undefined;
+    const { running, status, failed, run } = useUpdate(source.key, secret);
+    const [open, setOpen] = useState(false), [files, setFiles] = useState<File[]>([]);
+    const upload = "upload" in source ? source.upload : undefined, close = () => { setOpen(false); setFiles([]); };
     return (
         <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
             <Button
@@ -47,7 +24,27 @@ function UpdateButton({ source, secret }: { source: Source; secret: string }) {
                 {running ? upload ? "Uploading..." : "Loading..." : source.label}
             </Button>
             {status && <Typography variant="caption" color={failed ? "error" : "text.secondary"}>{status}</Typography>}
-            {upload && open && <UploadDialog config={upload} disabled={!secret || running} close={() => setOpen(false)} run={run} />}
+            {upload && open && (
+                <Dialog open onClose={close}>
+                    <DialogTitle>{upload.title}</DialogTitle>
+                    <DialogContent>
+                        <Typography sx={{ mb: 2 }}>{upload.prompt}</Typography>
+                        <Button component="label" variant="outlined">
+                            {files.length === 1 ? files[0].name : files.length ? `${files.length} files selected` : "Choose files"}
+                            <input type="file" hidden multiple accept={upload.accept} onChange={e => setFiles(Array.from(e.target.files ?? []))} />
+                        </Button>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={close}>Cancel</Button>
+                        <Button
+                            variant="contained" disabled={!secret || running || !validUpload(upload, files)}
+                            onClick={() => { close(); run(files); }}
+                        >
+                            Upload
+                        </Button>
+                    </DialogActions>
+                </Dialog>
+            )}
         </Stack>
     );
 }
@@ -69,14 +66,14 @@ export default function DataCallerPage({ updated }: { updated: Updates }) {
                     label="Service" size="small" value={service}
                     onChange={event => setService(event.target.value.toUpperCase().replace(/E/g, "e"))} required fullWidth
                 />
-                <FormControl fullWidth size="small">
+                <FormControl fullWidth>
                     <InputLabel id="direction">Direction</InputLabel>
                     <Select labelId="direction" label="Direction" value={direction} onChange={event => setDirection(event.target.value)}>
                         <MenuItem value="1">Direction 1</MenuItem>
                         <MenuItem value="2">Direction 2</MenuItem>
                     </Select>
                 </FormControl>
-                <FormControl fullWidth size="small">
+                <FormControl fullWidth>
                     <InputLabel id="channel">Channel</InputLabel>
                     <Select labelId="channel" label="Channel" value={channel} onChange={event => setChannel(event.target.value as Channel)}>
                         {channels.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
@@ -106,7 +103,7 @@ export default function DataCallerPage({ updated }: { updated: Updates }) {
                 </Paper>
             )}
             <TableContainer sx={{ maxWidth: "100%", overflowX: "auto", mt: 4 }}>
-                <Table size="small">
+                <Table>
                     <TableHead>
                         <TableRow><TableCell>Data Source</TableCell><TableCell>Last Updated</TableCell><TableCell>Actions</TableCell></TableRow>
                     </TableHead>

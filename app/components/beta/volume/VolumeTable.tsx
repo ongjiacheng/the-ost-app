@@ -7,13 +7,12 @@ import VolumeControls, { VolumeStatus } from "./VolumeControls";
 import type { VolumeState } from "../../../hooks/useVolumeData";
 import type { Flow, Mode } from "../../../lib/transport";
 
-type Row = { key: string | number; id: string | number; code: string; name: string; to: string; caplet: ReactNode };
+type Row = { id: string | number; code: string; name: string; to: string; caplet: ReactNode };
 
 export default function VolumeTable({
-    mode, origins, dests = origins, directed, self, scale: custom, controls, state,
+    mode, state, origins, dests, self, scale: custom, controls,
 }: {
-    mode: Mode; origins: Row[]; dests?: Row[]; directed?: boolean; self?: boolean; scale?: number;
-    controls?: ReactNode; state: VolumeState;
+    mode: Mode; state: VolumeState; origins: Row[]; dests: Row[]; self?: boolean; scale?: number; controls?: ReactNode;
 }) {
     const { periods, day, filter, loading, failed, data, selected, setSelected, flow, setFlow } = state;
     const scale = custom ?? getVolumeScale(mode, day);
@@ -21,12 +20,12 @@ export default function VolumeTable({
         if (selected === id && flow === next) setSelected(null);
         else { setSelected(id); setFlow(next); }
     };
-    const cell = { width: "3.5rem", minWidth: "3.5rem", maxWidth: "4.5rem", px: 1, boxSizing: "border-box" as const };
+    const cell = { width: "4rem", minWidth: "4rem", maxWidth: "5rem", px: 1 };
     const tint = (on: boolean) => (theme: Theme) => ({
-        backgroundColor: "background.paper",
+        bgcolor: "background.paper",
         ...(on && { backgroundImage: `linear-gradient(${theme.palette.action.selected}, ${theme.palette.action.selected})` }),
     });
-    const rows = data ? origins.map((origin, i) => dests.map((dest, j) => (directed ? i <= j : self || origin.code !== dest.code)
+    const rows = data ? origins.map((origin, i) => dests.map((dest, j) => (mode === "bus" ? i <= j : self || origin.code !== dest.code)
         ? getVolumeCount(data[origin.code]?.[dest.code]?.[filter.weekday ? 0 : 1], filter)
         : null)) : [];
     const rsums = rows.map(list => list.reduce<number>((sum, val) => sum + (val ?? 0), 0));
@@ -34,39 +33,39 @@ export default function VolumeTable({
     const grand = rsums.reduce((sum, val) => sum + val, 0);
 
     return (
-        <Container sx={{ maxHeight: "80dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <Container sx={{ maxHeight: "75dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             {failed || loading || !periods.length ? <VolumeStatus state={state} /> : (
                 <>
-                    <VolumeControls state={state} controls={controls} />
+                    <VolumeControls state={state}>{controls}</VolumeControls>
                     <TableContainer
                         component={Paper} tabIndex={0} role="region" aria-label="Origin-destination volumes"
                         sx={{ flex: 1, minHeight: 0, overflow: "auto" }}
                     >
                         <Table sx={mode === "train" ? { overflow: "visible" } : undefined}>
-                            <TableHead sx={{ position: "sticky", top: 0, zIndex: 3, backgroundColor: "background.paper" }}>
-                                <TableRow sx={mode === "train" ? { height: "6.5rem" } : undefined}>
+                            <TableHead sx={{ position: "sticky", top: 0, zIndex: 3, bgcolor: "background.paper" }}>
+                                <TableRow sx={mode === "train" ? { height: "7rem" } : undefined}>
                                     <TableCell
                                         align={mode === "train" ? "left" : "center"}
-                                        sx={{ backgroundColor: "background.paper", left: 0, position: "sticky", verticalAlign: "bottom", zIndex: 1 }}
+                                        sx={{ bgcolor: "background.paper", left: 0, position: "sticky", verticalAlign: "bottom", zIndex: 1 }}
                                     >
                                         ↱
                                     </TableCell>
                                     {dests.map(dest => (
                                         <TableCell
-                                            align="center" key={dest.key}
+                                            align="center" key={dest.id}
                                             sx={{
                                                 ...cell,
-                                                backgroundColor: selected === dest.id && flow === "to" ? "action.selected" : undefined,
+                                                bgcolor: selected === dest.id && flow === "to" ? "action.selected" : undefined,
                                                 verticalAlign: "bottom", overflow: "visible",
                                             }}
                                         >
                                             {mode === "train" ? (
                                                 <Box sx={{ position: "relative", width: "1.5rem", height: "1.5rem", mx: "auto" }}>
                                                     <Link
-                                                        component={RouterLink} to={dest.to} underline="hover"
+                                                        component={RouterLink} to={dest.to}
                                                         sx={{
                                                             position: "absolute", bottom: 0, right: "50%", zIndex: 2, display: "inline-flex",
-                                                            alignItems: "center", gap: "0.5em", whiteSpace: "nowrap", typography: "caption",
+                                                            alignItems: "center", gap: 0.5, whiteSpace: "nowrap", typography: "caption",
                                                             transform: "rotate(30deg)", transformOrigin: "100% 100%",
                                                         }}
                                                     >
@@ -79,7 +78,7 @@ export default function VolumeTable({
                                     <TableCell
                                         align="right"
                                         sx={{
-                                            backgroundColor: "background.paper", borderLeft: 1, borderColor: "divider",
+                                            bgcolor: "background.paper", borderLeft: 1, borderColor: "divider",
                                             position: "sticky", right: 0, verticalAlign: "bottom", zIndex: 4,
                                         }}
                                     >
@@ -89,7 +88,7 @@ export default function VolumeTable({
                             </TableHead>
                             <TableBody>
                                 {data && origins.map((origin, i) => (
-                                    <TableRow key={origin.key}>
+                                    <TableRow key={origin.id}>
                                         <TableCell
                                             align="right"
                                             sx={[
@@ -98,8 +97,8 @@ export default function VolumeTable({
                                             ]}
                                         >
                                             <Link
-                                                component={RouterLink} to={origin.to} underline="hover"
-                                                sx={{ display: "inline-flex", alignItems: "center", gap: "0.5em", typography: "caption" }}
+                                                component={RouterLink} to={origin.to}
+                                                sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, typography: "caption" }}
                                             >
                                                 {origin.name}{origin.caplet}
                                             </Link>
@@ -109,8 +108,8 @@ export default function VolumeTable({
                                             const active = (selected === origin.id && flow === "from") || (selected === dest.id && flow === "to");
                                             return (
                                                 <TableCell
-                                                    align="right" key={dest.key}
-                                                    sx={{ ...cell, ...(active && { backgroundColor: "action.hover" }) }}
+                                                    align="right" key={dest.id}
+                                                    sx={{ ...cell, ...(active && { bgcolor: "action.hover" }) }}
                                                 >
                                                     <Typography variant="body2" sx={{
                                                         fontVariantNumeric: "tabular-nums", color: getVolumeTier(commuters, scale),
@@ -127,7 +126,7 @@ export default function VolumeTable({
                                                 { cursor: "pointer", borderLeft: 1, borderColor: "divider", position: "sticky", right: 0, zIndex: 1 },
                                             ]}
                                         >
-                                            <Typography variant="body2" sx={{ fontWeight: 600, color: rsums[i] ? "text.primary" : "text.disabled" }}>
+                                            <Typography variant="body2" sx={{ fontWeight: 500, color: rsums[i] ? "text.primary" : "text.disabled" }}>
                                                 {rsums[i]}
                                             </Typography>
                                         </TableCell>
@@ -138,7 +137,7 @@ export default function VolumeTable({
                                         <TableCell
                                             align="right"
                                             sx={{
-                                                backgroundColor: "background.paper", borderTop: 1, borderColor: "divider",
+                                                bgcolor: "background.paper", borderTop: 1, borderColor: "divider",
                                                 bottom: 0, left: 0, position: "sticky", zIndex: 4,
                                             }}
                                         >
@@ -146,7 +145,7 @@ export default function VolumeTable({
                                         </TableCell>
                                         {dests.map((dest, j) => (
                                             <TableCell
-                                                align="right" key={dest.key} onClick={() => pick(dest.id, "to")}
+                                                align="right" key={dest.id} onClick={() => pick(dest.id, "to")}
                                                 sx={[
                                                     tint(selected === dest.id && flow === "to"),
                                                     {
@@ -158,7 +157,7 @@ export default function VolumeTable({
                                                 <Typography
                                                     variant="body2"
                                                     sx={{
-                                                        fontWeight: 600, fontVariantNumeric: "tabular-nums",
+                                                        fontWeight: 500, fontVariantNumeric: "tabular-nums",
                                                         color: csums[j] ? "text.primary" : "text.disabled",
                                                     }}
                                                 >
@@ -169,7 +168,7 @@ export default function VolumeTable({
                                         <TableCell
                                             align="right"
                                             sx={{
-                                                backgroundColor: "background.paper", borderLeft: 1, borderTop: 1, borderColor: "divider",
+                                                bgcolor: "background.paper", borderLeft: 1, borderTop: 1, borderColor: "divider",
                                                 bottom: 0, position: "sticky", right: 0, zIndex: 4,
                                             }}
                                         >

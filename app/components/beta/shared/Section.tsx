@@ -18,7 +18,7 @@ export function SectionHeader({ title, action, level = "h2", variant = level ===
             ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
         ]}>
             {title && <Typography component={level} variant={variant} sx={{
-                py: 0, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", textAlign: wrapped ? "center" : "left",
+                minWidth: 0, overflowWrap: "anywhere", textAlign: wrapped ? "center" : "left",
                 "& a": { justifyContent: wrapped ? "center" : "flex-start" },
             }}>{title}</Typography>}
             {action}
@@ -34,11 +34,11 @@ export function MediaLayout({ children }: { children: ReactNode }) {
     );
 }
 
-type Props = { title?: ReactNode; action?: ReactNode; children: ReactNode; level?: "h2" | "h3"; sx?: SxProps<Theme>; id?: string };
+type Props = { title?: ReactNode; action?: ReactNode; level?: "h2" | "h3"; sx?: SxProps<Theme>; children: ReactNode };
 
-export default function Section({ title, action, children, level = "h2", sx, id }: Props) {
+export default function Section({ title, action, level = "h2", sx, children }: Props) {
     return (
-        <Box component="section" id={id} sx={[{ minWidth: 0, textAlign: "left" }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
+        <Box component="section" sx={[{ minWidth: 0, textAlign: "left" }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
             <SectionHeader title={title} action={action} level={level} />
             {children}
         </Box>

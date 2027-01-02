@@ -10,13 +10,12 @@ import { useMapLibre } from "../useMapLibre";
 import { useMapPopup } from "../useMapPopup";
 import { useServiceVolumeMap } from "../useServiceVolumeMap";
 import type { BusCall, BusService } from "../../lib/bus/types";
-import type { Flow } from "../../lib/transport";
 import type { VolumeMap } from "../../lib/volume/types";
 import type { PlaybackStatus } from "../../lib/video";
 
 const hide = ["route", "stops", "current", "buses"];
 
-export type BusMapOptions = {
+type BusMapOptions = {
     service: BusService;
     network: FeatureCollection<LineString>;
     route: BusCall[];
@@ -24,7 +23,6 @@ export type BusMapOptions = {
     onPlay: (start: number) => void;
     volume?: VolumeMap | null;
     onSelect?: (id: number | null) => void;
-    onFlow?: (flow: Flow) => void;
 };
 
 export function useBusMap({ service, network: collection, route, statuses, onPlay, volume, onSelect }: BusMapOptions) {
@@ -127,5 +125,5 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
     }, [map, ref, buses, active, palette]);
 
     useEffect(() => { if (map && ref.current === map) highlight(map); }, [map, ref, statuses]);
-    return { container };
+    return container;
 }

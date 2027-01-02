@@ -7,7 +7,7 @@ import { usePageNavigate as useNavigate } from "./useUI";
 import type { PCState } from "../../lib/pc/types";
 import type { loadPC } from "../../server/pc.server";
 
-export function usePCService({ pc, linked }: Awaited<ReturnType<typeof loadPC>>) {
+export function usePC({ pc, linked }: Awaited<ReturnType<typeof loadPC>>) {
     const navigate = useNavigate(), location = useLocation();
     const [selected, setSelected] = useState<PCState>(), state: PCState | undefined = selected ?? location.state;
     const dir = selectPCDirection(pc, state), start = useMemo(() => resolvePCTime(dir, state), [dir, state]);

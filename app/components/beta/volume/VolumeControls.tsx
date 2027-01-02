@@ -11,15 +11,15 @@ export function VolumeStatus({ state }: { state: VolumeState }) {
     return state.loading ? "Loading" : "No passenger volume data available.";
 }
 
-export default function VolumeControls({ state, controls }: { state: VolumeState; controls?: ReactNode }) {
+export default function VolumeControls({ state, children }: { state: VolumeState; children?: ReactNode }) {
     const { periods, period, setPeriod, day, setDay, hour, setHour, weekday, setWeekday, estimated, setEstimated, canEstimate } = state;
     return (
         <>
             <Stack
-                direction="row" spacing={2}
-                sx={{ justifyContent: "center", alignItems: "center", flexWrap: "wrap", rowGap: 1, px: 1, pt: 1, mb: day ? 1 : 0, flexShrink: 0 }}
+                direction="row" useFlexGap spacing={2}
+                sx={{ justifyContent: "center", alignItems: "center", flexWrap: "wrap", rowGap: 1, p: 1 }}
             >
-                <FormControl size="small">
+                <FormControl>
                     <InputLabel>Period</InputLabel>
                     <Select value={period} label="Period" onChange={e => setPeriod(e.target.value)}>
                         {periods.map(item => (
@@ -27,7 +27,7 @@ export default function VolumeControls({ state, controls }: { state: VolumeState
                         ))}
                     </Select>
                 </FormControl>
-                {controls}
+                {children}
                 <FormControlLabel
                     control={<Switch checked={weekday} onChange={e => setWeekday(e.target.checked)} />}
                     label={weekday ? "Weekday" : "Weekend"}
@@ -44,7 +44,7 @@ export default function VolumeControls({ state, controls }: { state: VolumeState
                 )}
             </Stack>
             {!day && (
-                <Stack direction="row" spacing={2} sx={{ px: 2, pt: 0.5, pb: 0, alignItems: "center", flexShrink: 0 }}>
+                <Stack direction="row" spacing={2} sx={{ px: 2, alignItems: "center" }}>
                     <Typography id="hour-slider" sx={{ whiteSpace: "nowrap" }}>
                         {`${hour.toString().padStart(2, "0")}:00 – ${hour.toString().padStart(2, "0")}:59`}
                     </Typography>

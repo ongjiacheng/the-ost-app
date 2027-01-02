@@ -13,7 +13,7 @@ export function useNodeDetails(mode: Mode, node: NodeRef) {
     const select = (index: number) => { setTab(index); setFocus(null); };
     const change = (next: Flow) => { state.setFlow(next); setFocus(null); };
     const toggle = (next: boolean) => { setActive(next); setFocus(null); };
-    return { tab, active, focus, setFocus, state, volume, select, change, toggle };
+    return { mode, available: Boolean(node.coordinates), tab, active, focus, setFocus, state, volume, select, change, toggle };
 }
 
 export function useRefreshHighlight(refresh: unknown) {

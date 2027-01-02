@@ -6,9 +6,7 @@ import { renderNodePopup } from "../popups";
 import { useMapLibre } from "../useMapLibre";
 import { useMapPopup } from "../useMapPopup";
 
-export type BusIndexMapOptions = { stops: FeatureCollection<Point, { code: string; name: string }> };
-
-export function useBusIndexMap({ stops }: BusIndexMapOptions) {
+export function useBusIndexMap(stops: FeatureCollection<Point, { code: string; name: string }>) {
     const navigate = useNavigate(), { palette } = useTheme();
     const { container, map } = useMapLibre({
         dep: stops,
@@ -40,5 +38,5 @@ export function useBusIndexMap({ stops }: BusIndexMapOptions) {
         },
         click: hit => navigate(nodeHref("stop", hit.properties.code)),
     });
-    return { container };
+    return container;
 }

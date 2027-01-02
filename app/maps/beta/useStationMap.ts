@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
 import { lightTrainLines, trainThemeMap } from "../../lib/train/catalog";
-import { nodeHref, type Flow } from "../../lib/transport";
+import { nodeHref } from "../../lib/transport";
 import { addNodeLayers, addTrainLayers } from "../layers";
 import { renderNodePopup, renderTrainPopup } from "../popups";
 import { useNodeMap } from "../useMapLibre";
@@ -15,7 +15,7 @@ import type { VolumeMap } from "../../lib/volume/types";
 
 const hide = ["exits", "stops", "stations", "platforms", "trains"], dim = { id: "network", base: 0.82 };
 
-export type StationMapOptions = {
+type StationMapOptions = {
     station: {
         name: string;
         codes: string[];
@@ -27,8 +27,6 @@ export type StationMapOptions = {
     trips: TrainPattern[];
     volume?: VolumeMap | null;
     focus?: string | null;
-    onFlow?: (flow: Flow) => void;
-    onClose?: () => void;
 };
 
 export function useStationMap({ station, network, tracks, trips, volume, focus }: StationMapOptions) {
@@ -111,5 +109,5 @@ export function useStationMap({ station, network, tracks, trips, volume, focus }
         .flatMap(({ runs, stops, lineCode, name }) => runs.map(([start, run]) => ({ start, run, name, stops, lineCode })))
         .sort((a, b) => a.start - b.start), [trips]);
     useTrainAnimation(map, Boolean(source) && !volume, runs, tracks);
-    return { container };
+    return container;
 }

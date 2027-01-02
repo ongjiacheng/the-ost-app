@@ -34,10 +34,6 @@ export function buildStationNearby(slug: string, index: SearchEntry[], videos: V
     }).sort((a, b) => a.distance - b.distance);
 }
 
-export function getTrainLines(lrt: boolean) {
-    return Object.keys(trainLines).filter(id => id.endsWith("LRT") === lrt);
-}
-
 export function buildTrainBrowse(lrt: boolean, line: string | undefined, search: string) {
     return (line ? [getTrainLine(line)!] : stations.filter(item => item.line.endsWith(` ${lrt ? "LRT" : "MRT"} Line`)))
         .map(item => ({ ...item, stations: item.stations.filter(row => buildSearchMatch(search, [

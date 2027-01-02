@@ -1,9 +1,9 @@
-import { Box, Chip, Container, Link, Stack, TableCell } from "@mui/material";
-import { usePCService } from "../../../hooks/beta/usePCService";
+import { Box, Chip, Container, Link, TableCell } from "@mui/material";
+import { usePC } from "../../../hooks/beta/usePC";
 import { pcHref, pcThemeMap } from "../../../lib/pc/catalog";
 import { formatClock } from "../../../lib/time";
 import { nodeHref } from "../../../lib/transport";
-import { usePCMap, type PCMapOptions } from "../../../maps/beta/usePCMap";
+import { usePCMap } from "../../../maps/beta/usePCMap";
 import Tabs from "../../Tabs";
 import { CapletText } from "../shared/Caplet";
 import Header from "../shared/Header";
@@ -14,27 +14,21 @@ import { MediaLayout } from "../shared/Section";
 import Video from "../shared/Video";
 import type { loadPC } from "../../../server/pc.server";
 
-function PCMap(props: PCMapOptions) {
-    const { container } = usePCMap(props);
-    return <MapView containerRef={container} />;
-}
-
 export default function PCPage({ data }: { data: Awaited<ReturnType<typeof loadPC>> }) {
     const { pc, network, description } = data;
-    const { dir, start, iframe, play, select, autoplay, calls, adjacent, current, statuses } = usePCService(data);
+    const { dir, start, iframe, play, select, autoplay, calls, adjacent, current, statuses } = usePC(data);
+    const map = usePCMap({ id: pc.id, network, tracks: dir.tracks, linked: adjacent, current, onPlay: play });
     return (
         <Container sx={{ pb: 2, textAlign: { xs: "center", md: "left" } }}>
             <Header
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: "Cycle", to: "/cycle" }, { label: pc.title }]}
                 title={pc.title} description={description}
                 action={pc.direction.length > 1 && (
-                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                        <Tabs
-                            ariaLabel="Direction" value={dir.bound}
-                            options={pc.direction.map(({ bound }) => ({ value: bound, label: bound }))}
-                            onChange={select}
-                        />
-                    </Stack>
+                    <Tabs
+                        ariaLabel="Direction" value={dir.bound}
+                        options={pc.direction.map(({ bound }) => ({ value: bound, label: bound }))}
+                        onChange={select}
+                    />
                 )}
             >
                 {pc.routes.names.map(route => (
@@ -50,11 +44,9 @@ export default function PCPage({ data }: { data: Awaited<ReturnType<typeof loadP
                 ))}
             </Header>
             <MediaLayout>
-                {dir.tracks.length > 0 && (
-                    <PCMap id={pc.id} network={network} tracks={dir.tracks} linked={adjacent} onPlay={play} current={current} />
-                )}
+                {dir.tracks.length > 0 && <MapView ref={map} />}
                 <Video
-                    key={`${pc.id}-${dir.bound}`} id={pc.video_id} iframe={iframe} title={pc.title}
+                    key={`${pc.id}-${dir.bound}`} id={pc.video_id} ref={iframe} title={pc.title}
                     published={pc.published_at} start={start} autoplay={autoplay}
                 />
             </MediaLayout>
@@ -70,13 +62,13 @@ export default function PCPage({ data }: { data: Awaited<ReturnType<typeof loadP
                                 {entries.map(({ station, text, link }, i) => (
                                     <Box key={i}>
                                         {station ? (
-                                            <Link component={RouterLink} to={nodeHref("station", station)} underline="hover">
+                                            <Link component={RouterLink} to={nodeHref("station", station)}>
                                                 <CapletText text={text} />
                                             </Link>
                                         ) : link ? (
                                             <Link
                                                 component={RouterLink} to={pcHref(link.id)}
-                                                state={{ time: link.time, autoplay: true }} underline="hover"
+                                                state={{ time: link.time, autoplay: true }}
                                             >
                                                 {text}
                                             </Link>

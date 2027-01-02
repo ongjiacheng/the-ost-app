@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
-import { buildStationSchedules, buildTrainBrowse, buildTrainNetwork, getTrainFocus, getTrainLines } from "../../lib/beta/train";
+import { buildStationSchedules, buildTrainBrowse, buildTrainNetwork, getTrainFocus } from "../../lib/beta/train";
 import { GTFS_TTL, clearCache } from "../../lib/cache";
+import { trainLines } from "../../lib/train/catalog";
 import { collectTrainLegs } from "../../lib/train/runs";
 import { serviceHref, type View } from "../../lib/transport";
 import { buildTrainScope, buildTrainVolume } from "../../lib/volume/train";
@@ -19,7 +20,7 @@ export type TrainSelection = { code: string; trip: number; run: number; departur
 export function useTrainBrowse(lrt: boolean, line?: string) {
     const [search, setSearch] = useState(""), navigate = useNavigate();
     const groups = useMemo(() => buildTrainBrowse(lrt, line, search), [lrt, line, search]);
-    const scope = useMemo(() => getTrainLines(lrt), [lrt]);
+    const scope = useMemo(() => Object.keys(trainLines).filter(id => id.endsWith("LRT") === lrt), [lrt]);
     const select = (id: string) => {
         if (id === (line ?? "all")) return;
         navigate(id === "all" ? (lrt ? "/lrt" : "/mrt") : serviceHref({ mode: "train", code: id }), { preventScrollReset: true });

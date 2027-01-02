@@ -14,7 +14,7 @@ const views = [{ value: "type", label: "Type" }, { value: "operator", label: "Op
 
 export default function BusIndex({ data }: { data: Awaited<ReturnType<typeof loadBusIndex>> }) {
     const { search, setSearch, view, groups, group, rows, change, select } = useBusBrowse();
-    const { container } = useBusIndexMap({ stops: data.stops });
+    const map = useBusIndexMap(data.stops);
     return (
         <Container sx={{ pb: 2 }}>
             <Header
@@ -22,7 +22,7 @@ export default function BusIndex({ data }: { data: Awaited<ReturnType<typeof loa
                 description="Select a bus stop on the map for arrivals, or browse bus services below."
             />
             <Section title="Explore Bus Stops">
-                <MapView containerRef={container} ariaLabel="Explore bus stops" overview />
+                <MapView ref={map} label="Explore bus stops" variant="overview" />
             </Section>
             <Section title="Bus Services" sx={{ mt: 3 }} action={
                 <Tabs ariaLabel="Group bus services by" value={view} options={views} onChange={change} />
@@ -49,9 +49,9 @@ export default function BusIndex({ data }: { data: Awaited<ReturnType<typeof loa
                                     {item.services.map((row, i) => (
                                         <TableRow key={i}>
                                             {row.map((col, j) => (
-                                                <TableCell align="center" key={j} sx={{ fontSize: { xs: "0.8rem", sm: "0.9rem", md: "1rem" } }}>
+                                                <TableCell align="center" key={j} sx={{ typography: { xs: "caption", sm: "body2", md: "body1" } }}>
                                                     {col ? /\d/.test(col) ? (
-                                                        <Link component={RouterLink} to={serviceHref({ mode: "bus", code: col })} underline="hover">
+                                                        <Link component={RouterLink} to={serviceHref({ mode: "bus", code: col })}>
                                                             {col}
                                                         </Link>
                                                     ) : col : ""}

@@ -1,36 +1,38 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Box, Container, Grid, Paper, Stack } from "@mui/material";
-import { useNodeDetails } from "../../../hooks/beta/useNode";
+import type { useNodeDetails } from "../../../hooks/beta/useNode";
 import Tabs from "../../Tabs";
 import VolumeGrid from "../volume/VolumeGrid";
+import VolumeOverlay from "../volume/VolumeOverlay";
+import MapView from "./MapView";
 import NodeConnections, { type ConnectionProps } from "./NodeConnections";
-import type { Flow, Mode, NodeRef } from "../../../lib/transport";
-import type { NodeVolume } from "../../../lib/volume/types";
 
 type Props = {
-    mode: Mode;
-    node: NodeRef;
+    details: ReturnType<typeof useNodeDetails>;
     header: ReactNode;
+    map: RefObject<HTMLDivElement | null>;
+    label: string;
     timings: ReactNode;
-    map: (props: { volume: NodeVolume | null; focus: string | null; onFlow: (flow: Flow) => void; onClose: () => void }) => ReactNode;
-    tabs: (ConnectionProps & { label: string })[];
+    tabs: (ConnectionProps & { title: string })[];
 };
 
-export default function NodePage({ mode, node, header, map, timings, tabs }: Props) {
-    const { tab, active, focus, setFocus, state, volume, select, change, toggle } = useNodeDetails(mode, node);
+export default function NodePage({ details, header, map, label, timings, tabs }: Props) {
+    const { mode, available, tab, active, volume, select, change, toggle } = details;
     return (
         <Container sx={{ pb: 2, display: { md: "flex" }, flexDirection: { md: "column" }, flex: { md: 1 }, minHeight: 0 }}>
             {header}
             <Grid container spacing={2} sx={{ flex: { md: 1 } }}>
                 <Grid size={{ xs: 12, md: 6 }} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    {map({ volume, focus, onFlow: change, onClose: () => toggle(false) })}
+                    <MapView ref={map} label={label} unavailable={!available} variant="fill">
+                        {volume && <VolumeOverlay volume={volume} onFlow={change} onClear={() => toggle(false)} />}
+                    </MapView>
                     <Box sx={{ display: active ? { xs: "none", md: "flex" } : "flex", flex: { md: 1 }, minHeight: { md: "14rem" } }}>
                         {timings}
                     </Box>
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }} sx={{ display: "flex", minHeight: 0 }}>
                     <Paper sx={{
-                        flex: 1, minWidth: 0, minHeight: 0, maxHeight: { xs: "75dvh", md: "none" },
+                        flex: 1, maxHeight: { xs: "75dvh", md: "none" },
                         display: "flex", flexDirection: "column", overflow: "hidden",
                     }}>
                         <Stack direction="row" sx={{ justifyContent: "center", p: 1.5 }}>
@@ -42,11 +44,10 @@ export default function NodePage({ mode, node, header, map, timings, tabs }: Pro
                         {!active && <Stack direction="row" sx={{ justifyContent: "center", px: 1, pb: 1.5 }}>
                             <Tabs
                                 ariaLabel="Destination type" value={tab} onChange={select}
-                                options={tabs.map(({ label }, value) => ({ value, label }))}
+                                options={tabs.map(({ title }, value) => ({ value, label: title }))}
                             />
                         </Stack>}
-                        {active ? <VolumeGrid mode={mode} volume={volume} state={state} focus={focus} onFocus={setFocus} />
-                            : <NodeConnections key={tab} {...tabs[tab]} />}
+                        {active ? <VolumeGrid details={details} /> : <NodeConnections key={tab} {...tabs[tab]} />}
                     </Paper>
                 </Grid>
             </Grid>

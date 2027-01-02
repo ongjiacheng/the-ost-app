@@ -5,11 +5,11 @@ import { Breadcrumbs, Link, Stack, Typography } from "@mui/material";
 type BreadcrumbItem = { label: string; to?: string; };
 
 type Props = {
-    breadcrumbs: BreadcrumbItem[]; title: React.ReactNode; badge?: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode;
-    children?: React.ReactNode;
+    breadcrumbs: BreadcrumbItem[]; badge?: React.ReactNode; title: React.ReactNode;
+    description?: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode;
 };
 
-export default function Header({ breadcrumbs, title, badge, description, action, children }: Props) {
+export default function Header({ breadcrumbs, badge, title, description, action, children }: Props) {
     const details = Children.toArray(children).length > 0;
     const control = action && <Stack direction="row" sx={{ alignItems: "center", ml: { md: "auto" } }}>{action}</Stack>;
     return (
@@ -23,7 +23,7 @@ export default function Header({ breadcrumbs, title, badge, description, action,
                         );
                     }
                     return (
-                        <Link key={item.label} component={RouterLink} to={item.to} underline="hover">{item.label}</Link>
+                        <Link key={item.label} component={RouterLink} to={item.to}>{item.label}</Link>
                     );
                 })}
             </Breadcrumbs>
@@ -32,7 +32,7 @@ export default function Header({ breadcrumbs, title, badge, description, action,
                     <Typography
                         component="h1" variant="h3"
                         sx={{
-                            py: 0, display: "flex", flexWrap: "wrap", alignItems: "center",
+                            display: "flex", flexWrap: "wrap", alignItems: "center",
                             justifyContent: { xs: "center", md: "flex-start" }, gap: 1, overflowWrap: "anywhere",
                         }}
                     >
@@ -42,10 +42,10 @@ export default function Header({ breadcrumbs, title, badge, description, action,
                     {!details && control}
                 </Stack>
                 {details && (
-                    <Stack direction="row" sx={{
-                        flexWrap: "wrap", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: 1,
-                        "& .MuiChip-root": { borderRadius: 1, fontSize: "1rem" },
-                    }}>
+                    <Stack
+                        direction="row" useFlexGap spacing={1}
+                        sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" } }}
+                    >
                         {children}
                         {control}
                     </Stack>

@@ -4,7 +4,7 @@ import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
 import { busLoadMap } from "../../lib/bus/catalog";
 import { busPredictions } from "../../lib/bus/timings";
-import { nodeHref, serviceHref, type Flow } from "../../lib/transport";
+import { nodeHref, serviceHref } from "../../lib/transport";
 import { addBusLayers, addNodeLayers } from "../layers";
 import { renderBusPopup, renderNodePopup } from "../popups";
 import { useNodeMap } from "../useMapLibre";
@@ -15,14 +15,12 @@ import type { VolumeMap } from "../../lib/volume/types";
 
 const hide = ["buses", "stops", "stations"], dim = { id: "after", base: 1 };
 
-export type StopMapOptions = {
+type StopMapOptions = {
     stop: { code: string; name: string; coordinates?: Position };
     network: FeatureCollection;
     services: BusArrival["Services"] | undefined;
     volume?: VolumeMap | null;
     focus?: string | null;
-    onFlow?: (flow: Flow) => void;
-    onClose?: () => void;
 };
 
 export function useStopMap({ stop, network, services, volume, focus }: StopMapOptions) {
@@ -75,5 +73,5 @@ export function useStopMap({ stop, network, services, volume, focus }: StopMapOp
         }
         source.setData({ type: "FeatureCollection", features });
     }, [source, services, palette, volume]);
-    return { container };
+    return container;
 }

@@ -5,30 +5,30 @@ import { usePlaybackScroll } from "../../../hooks/beta/useUI";
 import type { PlaybackStatus } from "../../../lib/video";
 
 type Props<T> = {
-    calls: T[]; statuses: PlaybackStatus[]; target?: number; header?: ReactNode;
+    calls: T[]; statuses: PlaybackStatus[]; header?: ReactNode; target?: number;
     children: (call: T, index: number, status: PlaybackStatus, active: boolean) => ReactNode;
 };
 
-export default function PlaybackTable<T>({ calls, statuses, target, header, children }: Props<T>) {
+export default function PlaybackTable<T>({ calls, statuses, header, target, children }: Props<T>) {
     const { container, index } = usePlaybackScroll(calls, statuses, target);
     return (
         <TableContainer
             component={Paper} ref={container} tabIndex={0} role="region"
-            sx={{ maxHeight: "80dvh", scrollBehavior: "smooth", bgcolor: "action.hover" }}
+            sx={{ maxHeight: "75dvh", scrollBehavior: "smooth", bgcolor: "action.hover" }}
         >
-            <Table stickyHeader sx={{ "& .MuiTableCell-root": { px: { xs: 0.5, sm: 0.75 }, fontSize: { xs: "0.8125rem", sm: "0.875rem" } } }}>
-                {header && <TableHead><TableRow><TableCell sx={{ px: { xs: 0.25, sm: 0.75 } }} />{header}</TableRow></TableHead>}
+            <Table stickyHeader>
+                {header && <TableHead><TableRow><TableCell />{header}</TableRow></TableHead>}
                 <TableBody>
                     {calls.map((call, i) => children(call, i, statuses[i] ?? "later", i === index))}
                 </TableBody>
             </Table>
-            <Box aria-hidden="true" sx={{ height: "80dvh" }} />
+            <Box aria-hidden="true" sx={{ height: "75dvh" }} />
         </TableContainer>
     );
 }
 
-export function PlaybackRow({ active, status, play, children, selected, onSelect }: {
-    active: boolean; status: PlaybackStatus; play?: () => void; children: ReactNode; selected?: boolean; onSelect?: () => void;
+export function PlaybackRow({ active, status, selected, play, onSelect, children }: {
+    active: boolean; status: PlaybackStatus; selected?: boolean; play?: () => void; onSelect?: () => void; children: ReactNode;
 }) {
     const color = status === "current" ? "secondary" : status === "next" ? "primary" : undefined;
     return (
@@ -39,11 +39,11 @@ export function PlaybackRow({ active, status, play, children, selected, onSelect
             } : undefined}
             sx={theme => ({
                 cursor: onSelect ? "pointer" : undefined,
-                ...(color && { backgroundColor: `${color}.light`, ...theme.applyStyles("dark", { backgroundColor: `${color}.dark` }) }),
+                ...(color && { bgcolor: `${color}.light`, ...theme.applyStyles("dark", { bgcolor: `${color}.dark` }) }),
             })}
         >
-            <TableCell align="left" sx={{ whiteSpace: "nowrap", px: { xs: 0.25, sm: 0.75 } }}>
-                <IconButton aria-label="Play video" size="small" onClick={play} disabled={!play} sx={{ p: { xs: 0.25, sm: 0.5 } }}>
+            <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>
+                <IconButton aria-label="Play video" size="small" onClick={play} disabled={!play}>
                     <PlayCircleIcon />
                 </IconButton>
             </TableCell>

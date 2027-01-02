@@ -6,7 +6,7 @@ import { trainGraph } from "../../../lib/train/catalog";
 import { useStationJourney, type TrainSelection } from "../../../hooks/beta/useTrain";
 import { getTrainStatus } from "../../../lib/train/timings";
 import { CapletText, PlatformCaplet, StationCaplet } from "../shared/Caplet";
-import NodeLink from "../node/NodeLink";
+import NodeLink from "../shared/NodeLink";
 import StationTiming from "./StationTiming";
 import type { TrainPattern } from "../../../lib/train/types";
 
@@ -22,7 +22,7 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
     return (
         <Drawer
             anchor="bottom" open={Boolean(data)} onClose={onClose}
-            slotProps={{ paper: { sx: { maxHeight: "70dvh", borderTopLeftRadius: 12, borderTopRightRadius: 12 } } }}
+            slotProps={{ paper: { sx: { maxHeight: "75dvh", borderRadius: "0.75rem 0.75rem 0 0" } } }}
         >
             {data && (
                 <>
@@ -34,20 +34,17 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                         <Typography
                             component="div" variant="subtitle1"
                             sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center",
-                                columnGap: 0.75, fontWeight: 700 }}
+                                columnGap: 1, fontWeight: 700 }}
                         >
                             {Number.isFinite(data.visit[1]) && `${data.visit[1]} to`}
                             <CapletText text={data.pattern.name} />
                         </Typography>
-                        <IconButton size="small" aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: 16 }}>
+                        <IconButton size="small" aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: "1rem" }}>
                             <CloseIcon fontSize="small" />
                         </IconButton>
                     </Stack>
                     <Box sx={{ overflow: "auto" }}>
-                        <Table
-                            size="small" stickyHeader aria-label="Trip timings"
-                            sx={{ "& .MuiTableCell-stickyHeader": { bgcolor: "background.paper", backgroundImage: "var(--Paper-overlay)" } }}
-                        >
+                        <Table stickyHeader aria-label="Trip timings">
                             <TableHead>
                                 <TableRow>
                                     <TableCell align="center">Platform</TableCell>
@@ -98,8 +95,8 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                                                             : <StationCaplet code={stop} />}
                                                     </TableCell>
                                                     <StationTiming
-                                                        arrival={arrival} departure={departure} time={time} terminating={last} clock
-                                                        countdown={active?.key === leg.key && active.index === i}
+                                                        arrival={arrival} departure={departure} time={time} terminating={last}
+                                                        mode={active?.key === leg.key && active.index === i ? "active" : "clock"}
                                                     />
                                                 </TableRow>
                                             );

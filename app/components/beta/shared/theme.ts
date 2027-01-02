@@ -16,6 +16,12 @@ export const theme = responsiveFontSizes(createTheme({
     },
     components: {
         MuiButton: { styleOverrides: { root: { textTransform: "none" } } },
+        MuiChip: {
+            styleOverrides: {
+                root: ({ theme }) => ({ borderRadius: theme.shape.borderRadius }),
+                sizeMedium: ({ theme }) => ({ fontSize: theme.typography.body1.fontSize }),
+            },
+        },
         MuiBreadcrumbs: {
             styleOverrides: {
                 ol: ({ theme }) => ({
@@ -27,7 +33,9 @@ export const theme = responsiveFontSizes(createTheme({
                 }),
             },
         },
+        MuiFormControl: { defaultProps: { size: "small" } },
         MuiLink: {
+            defaultProps: { underline: "hover" },
             styleOverrides: {
                 root: ({ theme }) => [{ color: theme.palette.primary.dark }, theme.applyStyles("dark", { color: theme.palette.primary.light })],
             },
@@ -57,19 +65,22 @@ export const theme = responsiveFontSizes(createTheme({
                 },
             },
         },
-        MuiTableCell: { styleOverrides: { root: { paddingTop: 6, paddingBottom: 6, paddingLeft: 6, paddingRight: 6, whiteSpace: "pre-wrap" } } },
+        MuiTab: { styleOverrides: { root: { textTransform: "none" } } },
+        MuiTable: { defaultProps: { size: "small" } },
+        MuiTableCell: {
+            styleOverrides: {
+                root: { paddingTop: 6, paddingBottom: 6, paddingLeft: 6, paddingRight: 6, whiteSpace: "pre-wrap" },
+                stickyHeader: { backgroundColor: "var(--mui-palette-background-paper)", backgroundImage: "var(--Paper-overlay)" },
+            },
+        },
         MuiTypography: {
             styleOverrides: {
                 root: ({ theme }) => ({
                     "&:is(h1)": { fontWeight: 700 },
                     [theme.breakpoints.down("md")]: { "&:is(h1,h2,h3,h4,h5,h6)": { textAlign: "center" } },
                 }),
-                h1: { fontWeight: 700, paddingTop: 16, paddingBottom: 16 },
-                h2: { fontWeight: 700, paddingTop: 16, paddingBottom: 16 },
-                h3: { fontWeight: 700, paddingTop: 8, paddingBottom: 8 },
-                h4: { fontWeight: 700, paddingTop: 8, paddingBottom: 8 },
-                h5: { fontWeight: 700, paddingTop: 4, paddingBottom: 4 },
-                h6: { fontWeight: 700, paddingTop: 4, paddingBottom: 4 },
+                h1: { fontWeight: 700 }, h2: { fontWeight: 700 }, h3: { fontWeight: 700 },
+                h4: { fontWeight: 700 }, h5: { fontWeight: 700 }, h6: { fontWeight: 700 },
             },
         },
     },

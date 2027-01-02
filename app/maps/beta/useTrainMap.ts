@@ -12,12 +12,12 @@ import { useMapPopup } from "../useMapPopup";
 import { useServiceVolumeMap } from "../useServiceVolumeMap";
 import { useTrainAnimation } from "../useTrainAnimation";
 import type { TrainTrip } from "../../lib/train/types";
-import { nodeHref, type Flow } from "../../lib/transport";
+import { nodeHref } from "../../lib/transport";
 import type { VolumeMap } from "../../lib/volume/types";
 
 const hide = ["network", "stations", "trains"];
 
-export type TrainMapOptions = {
+type TrainMapOptions = {
     line?: string;
     scope?: string[];
     network: FeatureCollection;
@@ -26,8 +26,6 @@ export type TrainMapOptions = {
     volume?: VolumeMap | null;
     target?: FeatureCollection | null;
     onSelect?: (id: string | null) => void;
-    onFlow?: (flow: Flow) => void;
-    lockFlow?: boolean;
 };
 
 export function useTrainMap({ line, scope, network, tracks, trips, volume, target, onSelect }: TrainMapOptions) {
@@ -120,5 +118,5 @@ export function useTrainMap({ line, scope, network, tracks, trips, volume, targe
         },
         click: ({ properties: props }) => { if (props.slug) navigate(nodeHref("station", props.slug)); },
     });
-    return { container };
+    return container;
 }

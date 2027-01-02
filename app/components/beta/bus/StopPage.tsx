@@ -1,37 +1,29 @@
 import Chip from "@mui/material/Chip";
+import { useNodeDetails } from "../../../hooks/beta/useNode";
 import { useBusArrivals } from "../../../hooks/useBusArrivals";
 import { nodeHref, serviceHref } from "../../../lib/transport";
-import { useStopMap, type StopMapOptions } from "../../../maps/beta/useStopMap";
+import { useStopMap } from "../../../maps/beta/useStopMap";
 import { ExitCaplet, StationCaplet, StopCaplet } from "../shared/Caplet";
 import Header from "../shared/Header";
 import { PageLink as RouterLink } from "../shared/PageLink";
-import MapView from "../shared/MapView";
-import NodePage from "../node/NodePage";
+import NodePage from "../shared/NodePage";
 import StopTimings from "./StopTimings";
 import type { loadStop } from "../../../server/beta/nodes.server";
 
-function StopMap(props: StopMapOptions) {
-    const { container } = useStopMap(props);
-    return <MapView
-        containerRef={container} unavailable={!props.stop.coordinates} fill
-        volume={props.volume} onFlow={props.onFlow} onClear={props.onClose}
-    />;
-}
-
 export default function StopPage({ data }: { data: Awaited<ReturnType<typeof loadStop>> }) {
     const { stop, network, now, nearby, roads, stations } = data;
-    const live = useBusArrivals(stop.code);
-    const services = live === undefined ? undefined : live?.Services ?? [];
+    const live = useBusArrivals(stop.code), services = live === undefined ? undefined : live?.Services ?? [];
+    const details = useNodeDetails("bus", stop);
+    const map = useStopMap({ stop, network, services, volume: details.volume, focus: details.focus });
     const href = (code: string) =>
         serviceHref({ mode: "bus", code }, stop.code, (stop.schedules?.[code]?.findIndex(row => !row.hidden) ?? -1) + 1);
     return (
         <NodePage
-            mode="bus" node={stop}
-            map={props => <StopMap stop={stop} network={network} services={services} {...props} />}
+            details={details} map={map} label={`Map of bus stop ${stop.code} ${stop.name}`}
             timings={<StopTimings stop={stop} now={now} services={services} />}
             tabs={[
-                { label: "Train Stations", heading: "Train Station", ariaLabel: "Index to stations", rows: stations, serviceHref: href },
-                { label: "Roads", heading: "Road", ariaLabel: "Index to roads", rows: roads, serviceHref: href },
+                { title: "Bus to Stations", heading: "Train Station", label: "Train stations reachable by bus", rows: stations, href },
+                { title: "Bus to Roads", heading: "Road", label: "Roads reachable by bus", rows: roads, href },
             ]}
             header={
                 <Header
@@ -43,10 +35,8 @@ export default function StopPage({ data }: { data: Awaited<ReturnType<typeof loa
                         <Chip
                             key={row.code + exit} clickable component={RouterLink} to={nodeHref("station", row.name)}
                             label={<><StationCaplet code={row.code} />{row.name} Exit <ExitCaplet exit={exit} /></>}
-                            sx={{
-                                height: "auto", minHeight: 32,
-                                "& > .MuiChip-label": { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" },
-                            }}
+                            slotProps={{ label: { sx: { display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap", whiteSpace: "normal" } } }}
+                            sx={{ height: "auto", minHeight: "2rem" }}
                         />
                     )))}
                 </Header>

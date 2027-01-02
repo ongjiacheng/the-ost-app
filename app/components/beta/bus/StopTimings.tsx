@@ -3,7 +3,7 @@ import { useStopTimings } from "../../../hooks/beta/useBus";
 import BusArrivalDisplay from "./BusArrival";
 import { columns, weekdays } from "../../../lib/time";
 import { serviceHref } from "../../../lib/transport";
-import NodeTimings from "../node/NodeTimings";
+import NodeTimings from "../shared/NodeTimings";
 import { BusCaplet } from "../shared/Caplet";
 import type { BusArrival, StopIndex } from "../../../lib/bus/types";
 
@@ -18,12 +18,12 @@ export default function StopTimings({ stop, now, services }: Props) {
     return (
         <NodeTimings label="Bus" weekly={weekly} onChange={setWeekly} refresh={services}>
             {weekly ? !schedules.length ? <Typography role="status" sx={{ py: 1 }}>Schedule unavailable</Typography> : (
-                <Table size="small" aria-label="First and last bus timings" sx={{ "& .MuiTableCell-root": { textAlign: "center", px: 1 } }}>
+                <Table aria-label="First and last bus timings">
                     <TableHead>
                         <TableRow>
-                            <TableCell>Service</TableCell>
+                            <TableCell align="center">Service</TableCell>
                             {columns.map(key => (
-                                <TableCell key={key} sx={{ bgcolor: key === current ? "action.selected" : undefined }}>
+                                <TableCell key={key} align="center" sx={{ bgcolor: key === current ? "action.selected" : undefined }}>
                                     {weekdays[key]}
                                 </TableCell>
                             ))}
@@ -32,8 +32,8 @@ export default function StopTimings({ stop, now, services }: Props) {
                     <TableBody>
                         {schedules.map(([service, rows]) => rows.map((row, index) => (
                             <TableRow key={`${service}-${index}`}>
-                                <TableCell component="th" scope="row">
-                                    <Box sx={{ fontSize: "1.25rem" }}>
+                                <TableCell component="th" scope="row" align="center">
+                                    <Box sx={{ typography: "h6" }}>
                                         <BusCaplet
                                             code={service} operator={services?.find(item => item.ServiceNo === service)?.Operator}
                                             to={serviceHref({ mode: "bus", code: service }, code, stop.schedules![service].indexOf(row) + 1)}
@@ -43,7 +43,7 @@ export default function StopTimings({ stop, now, services }: Props) {
                                 </TableCell>
                                 {columns.map(key => (
                                     <TableCell
-                                        key={key}
+                                        key={key} align="center"
                                         sx={{ fontFamily: "monospace", bgcolor: key === current ? "action.selected" : undefined }}
                                     >
                                         {(["First", "Last"] as const).map(label => {
@@ -58,19 +58,16 @@ export default function StopTimings({ stop, now, services }: Props) {
                 </Table>
             ) : !rows ? <Typography role="status" sx={{ py: 1 }}>Loading arrivals…</Typography>
                 : !available ? <Typography role="status" sx={{ py: 1 }}>Live arrivals unavailable</Typography> : (
-                <Table
-                    size="small" aria-label="Bus arrivals"
-                    sx={{ "& .MuiTableCell-root": { textAlign: "center", verticalAlign: "middle" } }}
-                >
+                <Table aria-label="Bus arrivals">
                     <TableHead><TableRow>
-                        <TableCell>Service</TableCell>
-                        {["Next", "2nd", "3rd"].map(label => <TableCell key={label}>{label}</TableCell>)}
+                        <TableCell align="center">Service</TableCell>
+                        {["Next", "2nd", "3rd"].map(label => <TableCell key={label} align="center">{label}</TableCell>)}
                     </TableRow></TableHead>
                     <TableBody>
                         {rows.map(({ service, label, arrivals }) => (
                             <TableRow key={`${service.ServiceNo}-${label ?? ""}`}>
-                                <TableCell component="th" scope="row" sx={{ px: 1, py: 0.5 }}>
-                                    <Box sx={{ fontSize: "1.25rem" }}>
+                                <TableCell component="th" scope="row" align="center">
+                                    <Box sx={{ typography: "h6" }}>
                                         <BusCaplet
                                             code={service.ServiceNo} operator={service.Operator}
                                             to={serviceHref({ mode: "bus", code: service.ServiceNo }, code, arrivals[0]?.visit ?? 1)}
@@ -79,11 +76,11 @@ export default function StopTimings({ stop, now, services }: Props) {
                                     {label && <Typography component="div" variant="caption">{label}</Typography>}
                                 </TableCell>
                                 {arrivals.map(({ bus, schedule }, index) => (
-                                    <TableCell key={index} sx={{ p: 0.5 }}>
+                                    <TableCell key={index} align="center">
                                         <BusArrivalDisplay bus={bus} time={time} index={index} count={arrivals.length} schedule={schedule} compact />
                                     </TableCell>
                                 ))}
-                                {Array.from({ length: 3 - arrivals.length }, (_, i) => <TableCell key={`empty-${i}`}>—</TableCell>)}
+                                {Array.from({ length: 3 - arrivals.length }, (_, i) => <TableCell key={`empty-${i}`} align="center">—</TableCell>)}
                             </TableRow>
                         ))}
                     </TableBody>

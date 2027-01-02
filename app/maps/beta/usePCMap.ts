@@ -8,7 +8,7 @@ import { useMapLibre } from "../useMapLibre";
 import { useMapPopup } from "../useMapPopup";
 import type { PCLink, PCPoint } from "../../lib/pc/types";
 
-export type PCMapOptions = {
+type PCMapOptions = {
     id: string; network: FeatureCollection; tracks: PCPoint[]; linked: PCLink[]; current: number; onPlay: (start: number) => void;
 };
 
@@ -30,5 +30,5 @@ export function usePCMap({ id, network, tracks, linked, current, onPlay }: PCMap
     useEffect(() => {
         if (map && ref.current === map) map.setFilter("current", ["==", ["id"], current]);
     }, [map, ref, current]);
-    return { container };
+    return container;
 }

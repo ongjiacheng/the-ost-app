@@ -1,11 +1,12 @@
 import Box from "@mui/material/Box";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { serviceHref } from "../../../lib/transport";
 import { BusCaplet } from "../shared/Caplet";
 import { PageLink as RouterLink } from "../shared/PageLink";
 
-type Props = { services: string[][]; href: (code: string) => string; sx?: SxProps<Theme> };
+type Props = { services: string[][]; href?: (code: string) => string; sx?: SxProps<Theme> };
 
-export default function BusServices({ services, href, sx }: Props) {
+export default function BusServices({ services, href = code => serviceHref({ mode: "bus", code }), sx }: Props) {
     return (
         <Box sx={[{ display: "flex", flexWrap: "wrap", gap: 0.5 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
             {services.map(group => (

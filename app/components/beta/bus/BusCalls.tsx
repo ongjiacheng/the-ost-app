@@ -8,11 +8,11 @@ import type { BusCall } from "../../../lib/bus/types";
 import type { PlaybackStatus } from "../../../lib/video";
 
 type Props = {
-    target?: number; selected?: number; playable?: boolean; route: BusCall[];
-    onPlay: (start: number) => void; onSelect: (call: BusCall) => void; statuses: PlaybackStatus[];
+    route: BusCall[]; statuses: PlaybackStatus[]; target?: number; selected?: number;
+    onPlay?: (start: number) => void; onSelect: (call: BusCall) => void;
 };
 
-export default function BusCalls({ route, onPlay, onSelect, statuses, target, selected, playable = true }: Props) {
+export default function BusCalls({ route, statuses, target, selected, onPlay, onSelect }: Props) {
     return (
         <PlaybackTable calls={route} statuses={statuses} target={target} header={<>
             <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>#</TableCell>
@@ -20,7 +20,7 @@ export default function BusCalls({ route, onPlay, onSelect, statuses, target, se
             <TableCell align="center">Code</TableCell>
             <TableCell align="left">Name</TableCell>
             <TableCell align="left">Station</TableCell>
-            <TableCell sx={{ px: { xs: 0.25, sm: 0.75 } }} />
+            <TableCell />
         </>}>
             {(stop, index, status, active) => <Fragment key={`${stop.Direction}-${stop.StopSequence}`}>
                 {(!route[index - 1] || route[index - 1].RoadName !== stop.RoadName) && (
@@ -28,26 +28,25 @@ export default function BusCalls({ route, onPlay, onSelect, statuses, target, se
                 )}
                 <PlaybackRow
                     active={active} status={status} selected={selected === stop.id} onSelect={() => onSelect(stop)}
-                    play={playable && stop.time !== undefined ? () => onPlay(stop.time!) : undefined}
+                    play={onPlay && stop.time !== undefined ? () => onPlay(stop.time!) : undefined}
                 >
                     <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{stop.StopSequence}</TableCell>
                     <TableCell align="center">{stop.Distance.toFixed(1)}</TableCell>
                     <TableCell align="center"><StopCaplet code={stop.code} to={nodeHref("stop", stop.code)} /></TableCell>
                     <TableCell align="left" sx={{ overflowWrap: "anywhere" }}>
-                        <Link component={RouterLink} to={nodeHref("stop", stop.code)} underline="hover">{stop.name}</Link>
-                        {stop.repeated && <Typography component="div" variant="caption">Visit {stop.visit}</Typography>}
+                        <Link component={RouterLink} to={nodeHref("stop", stop.code)}>{stop.name}</Link>
                     </TableCell>
                     <TableCell align="left">
                         {stop.StnCode.map((codes, index) => <Box key={`${codes}-${index}`}>
-                            <Link component={RouterLink} to={nodeHref("station", stop.StnName[index])} underline="hover">
-                                <StationCaplet code={codes} vertical="xs" />
+                            <Link component={RouterLink} to={nodeHref("station", stop.StnName[index])}>
+                                <StationCaplet code={codes} stack />
                             </Link>
                         </Box>)}
                     </TableCell>
-                    <TableCell align="center" sx={{ px: { xs: 0.25, sm: 0.75 } }}>
+                    <TableCell align="center">
                         <Radio
                             checked={selected === stop.id} onChange={() => onSelect(stop)} name="selected-stop"
-                            value={`${stop.Direction}-${stop.StopSequence}`} size="small" sx={{ p: { xs: 0.25, sm: 0.5 } }}
+                            value={`${stop.Direction}-${stop.StopSequence}`} size="small"
                             slotProps={{ input: { "aria-label": `Details for ${stop.name}, direction ${stop.Direction}, visit ${stop.visit}` } }}
                         />
                     </TableCell>

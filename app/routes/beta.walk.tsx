@@ -10,5 +10,5 @@ export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return 
 
 export default function Walk({ loaderData }: Route.ComponentProps) {
     useLoaderCache("walk", loaderData);
-    return <AMPage mode="walk" videos={loaderData.videos} />;
+    return <AMPage videos={loaderData.videos} />;
 }

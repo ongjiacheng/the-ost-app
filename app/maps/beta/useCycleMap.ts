@@ -7,11 +7,11 @@ import { useMapLibre } from "../useMapLibre";
 import { useMapPopup } from "../useMapPopup";
 import type { PCState } from "../../lib/pc/types";
 
-export type CycleMapOptions = { network: FeatureCollection };
-
-export function useCycleMap({ network }: CycleMapOptions) {
+export function useCycleMap(network?: FeatureCollection) {
     const navigate = useNavigate(), { palette } = useTheme();
-    const { container, map } = useMapLibre({ dep: network, onLoad: map => addPCNetwork(map, network, palette.primary.main) });
+    const { container, map } = useMapLibre({
+        dep: network, disabled: !network, onLoad: map => { if (network) addPCNetwork(map, network, palette.primary.main); },
+    });
     useMapPopup(map, true, {
         layers: ["network-hit-area"],
         hover: (map, hit) => {
@@ -28,5 +28,5 @@ export function useCycleMap({ network }: CycleMapOptions) {
             });
         },
     });
-    return { container };
+    return container;
 }
