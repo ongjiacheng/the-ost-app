@@ -1,6 +1,6 @@
-import StationPage from "../components/beta/station/StationPage";
-import { useLoaderCache } from "../hooks/beta/useLoaderCache";
-import { GTFS_TTL, loadCache } from "../lib/beta/cache";
+import StationPage from "../components/beta/train/StationPage";
+import { useLoaderCache } from "../hooks/useLoaderCache";
+import { GTFS_TTL, loadCache } from "../lib/cache";
 import { loadStation } from "../server/beta/nodes.server";
 import type { Route } from "./+types/beta.station_.$station";
 

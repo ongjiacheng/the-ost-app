@@ -1,6 +1,6 @@
 import AMPage from "../components/beta/am/AMPage";
-import { useLoaderCache } from "../hooks/beta/useLoaderCache";
-import { loadCache } from "../lib/beta/cache";
+import { useLoaderCache } from "../hooks/useLoaderCache";
+import { loadCache } from "../lib/cache";
 import { loadWalk } from "../server/am.server";
 import type { Route } from "./+types/beta.walk";
 

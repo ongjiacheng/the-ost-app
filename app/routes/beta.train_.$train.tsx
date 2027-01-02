@@ -1,6 +1,6 @@
 import TrainPage from "../components/beta/train/TrainPage";
-import { getTrainLine } from "../lib/beta/train/catalog";
-import { loadTrainCache } from "../lib/beta/train/cache";
+import { getTrainLine } from "../lib/train/catalog";
+import { loadTrainCache } from "../lib/train/cache";
 import { loadTrain } from "../server/beta/services.server";
 import type { Route } from "./+types/beta.train_.$train";
 

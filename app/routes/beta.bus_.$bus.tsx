@@ -1,7 +1,7 @@
 import { useLocation } from "react-router";
 import BusPage from "../components/beta/bus/BusPage";
-import { useLoaderCache } from "../hooks/beta/useLoaderCache";
-import { loadCache } from "../lib/beta/cache";
+import { useLoaderCache } from "../hooks/useLoaderCache";
+import { loadCache } from "../lib/cache";
 import { loadBus } from "../server/beta/services.server";
 import type { Route } from "./+types/beta.bus_.$bus";
 

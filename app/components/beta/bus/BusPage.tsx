@@ -1,19 +1,36 @@
-import { PageLink as RouterLink } from "../layout/PageLink";
-import { Box, Chip, Stack, Typography } from "@mui/material";
-import { useBusService } from "../../../hooks/beta/useBusService";
-import { formatBusRoute, getBusType } from "../../../lib/beta/bus/catalog";
-import BusCaplet from "../caplet/BusCaplet";
-import Header from "../layout/Header";
-import Section from "../layout/Section";
+import { useMemo } from "react";
+import { Box, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { useBusService } from "../../../hooks/beta/useBus";
+import type { VolumeState } from "../../../hooks/useVolumeData";
+import { formatBusRoute, getBusType } from "../../../lib/bus/catalog";
+import { nodeHref } from "../../../lib/transport";
+import { useBusMap, type BusMapOptions } from "../../../maps/beta/useBusMap";
 import Tabs from "../../Tabs";
-import Video from "../video/Video";
-import ServicePage from "../service/ServicePage";
+import { BusCaplet, StopCaplet } from "../shared/Caplet";
+import Header from "../shared/Header";
+import MapView from "../shared/MapView";
+import { PageLink as RouterLink } from "../shared/PageLink";
+import Section from "../shared/Section";
+import ServicePage from "../shared/ServicePage";
+import Video from "../shared/Video";
+import VolumeTable from "../volume/VolumeTable";
 import BusCalls from "./BusCalls";
-import BusInfo from "./BusInfo";
 import BusStopDetails from "./BusStopDetails";
-import BusMap from "./BusMap";
-import BusVolume from "./BusVolume";
+import type { BusCall } from "../../../lib/bus/types";
 import type { loadBus } from "../../../server/beta/services.server";
+
+function BusMap(props: BusMapOptions) {
+    const { container } = useBusMap(props);
+    return <MapView containerRef={container} volume={props.volume} onFlow={props.onFlow} onClear={() => props.onSelect?.(null)} />;
+}
+
+function BusVolume({ route, state }: { route: BusCall[]; state: VolumeState }) {
+    const rows = useMemo(() => route.map(({ id, code, name }) => ({
+        key: id, id, code, name, to: nodeHref("stop", code), caplet: <StopCaplet code={code} />,
+    })), [route]);
+    const origins = useMemo(() => rows.slice(0, -1), [rows]), dests = useMemo(() => rows.slice(1), [rows]);
+    return <VolumeTable mode="bus" origins={origins} dests={dests} directed state={state} />;
+}
 
 export default function BusPage({ data }: { data: Awaited<ReturnType<typeof loadBus>> }) {
     const { code, pack, category, description, descriptions, now, services } = data, type = getBusType(code)?.name;
@@ -51,7 +68,22 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
                         />
                     </Stack>
                 )}>
-                    <Box sx={{ overflowX: "auto" }}><BusInfo service={service} /></Box>
+                    <Box sx={{ overflowX: "auto" }}>
+                        <Table aria-label="Bus service frequency in minutes" sx={{ minWidth: 480, "& .MuiTableCell-root": { textAlign: "center" } }}>
+                            <TableHead><TableRow>
+                                <TableCell />
+                                {["AM Peak", "AM Off-Peak", "PM Peak", "PM Off-Peak"].map(label => (
+                                    <TableCell key={label}><Typography>{label}</Typography></TableCell>
+                                ))}
+                            </TableRow></TableHead>
+                            <TableBody><TableRow>
+                                <TableCell>Frequency (mins)</TableCell>
+                                {[service.AM_Peak_Freq, service.AM_Offpeak_Freq, service.PM_Peak_Freq, service.PM_Offpeak_Freq].map((val, i) => (
+                                    <TableCell key={i}><Typography>{val}</Typography></TableCell>
+                                ))}
+                            </TableRow></TableBody>
+                        </Table>
+                    </Box>
                 </Section>
             </>}
             info={<BusCalls
@@ -61,19 +93,16 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
             volume={<BusVolume route={route} state={volume} />}
         >
             <Header
-                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus", to: "/bus" }, { label: code }]}
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus", to: "/bus" }, { label: [category, code].filter(Boolean).join(" ") }]}
                 badge={<BusCaplet code={code} operator={service.Operator} large />}
-                title={<Box component="span" sx={{ fontSize: "0.65em" }}>{formatBusRoute(service)}</Box>}
+                title={formatBusRoute(service)}
                 description={descriptions[direction] ?? description}
             >
                 {[
                     { label: category, to: `/bus?view=type#${encodeURIComponent(`type-${type}`)}` },
-                    { label: pack?.operator, to: `/bus?${new URLSearchParams({ view: "package", operator: pack?.operator ?? "" })}` },
+                    { label: pack?.operator, to: `/bus?view=operator#${encodeURIComponent(`operator-${pack?.operator}`)}` },
                 ].filter(({ label }) => Boolean(label)).map(({ label, to }) => (
-                    <Chip
-                        key={label} label={label} component={RouterLink} to={to} clickable
-                        sx={{ borderRadius: 1, fontSize: "1rem" }}
-                    />
+                    <Chip key={label} label={label} component={RouterLink} to={to} clickable />
                 ))}
             </Header>
         </ServicePage>

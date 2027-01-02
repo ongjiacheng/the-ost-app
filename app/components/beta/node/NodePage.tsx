@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Box, Container, Paper, Stack } from "@mui/material";
-import { useNodeDetails } from "../../../hooks/beta/useNodeDetails";
+import { useNodeDetails } from "../../../hooks/beta/useNode";
 import Tabs from "../../Tabs";
 import VolumeGrid from "../volume/VolumeGrid";
 import NodeConnections, { type ConnectionProps } from "./NodeConnections";
@@ -19,15 +19,18 @@ type Props = {
 export default function NodePage({ mode, node, header, map, timings, tabs }: Props) {
     const { tab, active, focus, setFocus, state, volume, select, change, toggle } = useNodeDetails(mode, node);
     return (
-        <Container sx={{ pb: 2 }}>
+        <Container sx={{ pb: 2, display: { md: "flex" }, flexDirection: { md: "column" }, flex: { md: 1 }, minHeight: 0 }}>
             {header}
-            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 2 }}>
-                <Stack sx={{ flex: { md: 1 }, minWidth: 0, gap: 2 }}>
+            <Stack direction={{ xs: "column", md: "row" }} sx={{ gap: 2, flex: { md: 1 }, minHeight: 0 }}>
+                <Stack sx={{ flex: { md: 1 }, minWidth: 0, minHeight: 0, gap: 2 }}>
                     {map({ volume, focus, onFlow: change, onClose: () => toggle(false) })}
-                    <Box sx={{ display: active ? { xs: "none", md: "block" } : undefined }}>{timings}</Box>
+                    <Box sx={{
+                        display: active ? { xs: "none", md: "flex" } : "flex",
+                        flexDirection: "column", flex: { md: 1 }, minHeight: { md: "14rem" },
+                    }}>{timings}</Box>
                 </Stack>
                 <Paper sx={{
-                    flex: { md: 1 }, minWidth: 0, contain: { md: "size" }, maxHeight: { xs: "75dvh", md: "none" },
+                    flex: { md: 1 }, minWidth: 0, minHeight: 0, maxHeight: { xs: "75dvh", md: "none" },
                     display: "flex", flexDirection: "column", overflow: "hidden",
                 }}>
                     <Stack direction="row" sx={{ justifyContent: "center", p: 1.5 }}>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Slider, Stack, Switch, Typography } from "@mui/material";
-import type { VolumeState } from "../../../hooks/beta/useVolumeData";
+import type { VolumeState } from "../../../hooks/useVolumeData";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

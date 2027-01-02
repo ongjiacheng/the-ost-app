@@ -1,8 +1,9 @@
 import type { Feature, FeatureCollection, LineString, Point, Position } from "geojson";
-import { busCode, busPackage, formatBusDescription, getBusType } from "../../lib/beta/bus/catalog";
-import { slugifyStation } from "../../lib/beta/format";
+import { formatBusDescription } from "../../lib/beta/bus";
+import { busCode, busPackage, getBusType } from "../../lib/bus/catalog";
+import { slugifyStation } from "../../lib/format";
 import { buildTrainTracks } from "../../lib/geometry";
-import { getTrainLine, getTrainStation, trainLines } from "../../lib/beta/train/catalog";
+import { getTrainLine, getTrainStation, trainLines } from "../../lib/train/catalog";
 import { buildTrainTrips } from "../../lib/train/runs";
 import { fetchJson } from "../storage.server";
 import type { BusRoute } from "../../lib/bus/types";

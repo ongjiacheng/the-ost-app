@@ -1,8 +1,8 @@
-import { usePageNavigate as useNavigate } from "../../hooks/beta/usePageNavigate";
+import { usePageNavigate as useNavigate } from "../../hooks/beta/useUI";
 import { useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
-import { lightTrainLines, trainThemeMap } from "../../lib/beta/train/catalog";
+import { lightTrainLines, trainThemeMap } from "../../lib/train/catalog";
 import { nodeHref, type Flow } from "../../lib/transport";
 import { addNodeLayers, addTrainLayers } from "../layers";
 import { renderNodePopup, renderTrainPopup } from "../popups";

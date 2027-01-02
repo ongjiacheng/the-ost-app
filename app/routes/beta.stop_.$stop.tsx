@@ -1,6 +1,6 @@
-import StopPage from "../components/beta/stop/StopPage";
-import { useLoaderCache } from "../hooks/beta/useLoaderCache";
-import { loadCache } from "../lib/beta/cache";
+import StopPage from "../components/beta/bus/StopPage";
+import { useLoaderCache } from "../hooks/useLoaderCache";
+import { loadCache } from "../lib/cache";
 import { loadStop } from "../server/beta/nodes.server";
 import type { Route } from "./+types/beta.stop_.$stop";
 

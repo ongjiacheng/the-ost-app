@@ -1,4 +1,4 @@
-import { usePageNavigate as useNavigate } from "../../hooks/beta/usePageNavigate";
+import { usePageNavigate as useNavigate } from "../../hooks/beta/useUI";
 import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection } from "geojson";
 import { pcHref } from "../../lib/pc/catalog";

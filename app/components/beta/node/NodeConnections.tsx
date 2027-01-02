@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
-import { formatSearchDistance } from "../../../lib/beta/search";
+import { formatSearchDistance } from "../../../lib/search";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
-import ExitCaplet from "../caplet/ExitCaplet";
+import { ExitCaplet } from "../shared/Caplet";
 import BusServices from "../bus/BusServices";
 import NodeLink from "./NodeLink";
 import type { NodeKind } from "../../../lib/transport";
@@ -54,7 +54,7 @@ export default function NodeConnections({ heading, ariaLabel, rows, serviceHref,
             field: "services", headerName: "Bus Services", flex: 1, minWidth: 140, sortable: false,
             valueGetter: (_: unknown, row: ConnectionRow) => row.services.flat().join(" "),
             renderCell: ({ row }: { row: ConnectionRow }) => (
-                <Box sx={{ py: 0.75 }}><BusServices services={row.services.flat()} href={code => serviceHref(code, row)} /></Box>
+                <Box sx={{ py: 0.75 }}><BusServices services={row.services} href={code => serviceHref(code, row)} /></Box>
             ),
         }]),
     ], [heading, kind, serviceHref, stops, walking]);

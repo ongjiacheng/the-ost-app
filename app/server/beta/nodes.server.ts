@@ -1,11 +1,12 @@
 import type { Feature, FeatureCollection, LineString, Position } from "geojson";
-import { groupBusServices } from "../../lib/beta/bus/catalog";
-import { expandRoadName } from "../../lib/beta/format";
+import { groupBusServices } from "../../lib/bus/catalog";
+import { expandRoadName } from "../../lib/format";
 import { buildBusTracks, buildTrainTracks } from "../../lib/geometry";
-import { buildStationNearby, getTrainLine, stationCodes, trainLines, trainStations } from "../../lib/beta/train/catalog";
-import { buildTrainTimings } from "../../lib/beta/train/timings";
+import { buildStationNearby } from "../../lib/beta/train";
+import { getTrainLine, stationCodes, trainLines, trainStations } from "../../lib/train/catalog";
+import { buildTrainTimings } from "../../lib/train/timings";
 import { fetchJson } from "../storage.server";
-import type { SearchEntry } from "../../lib/beta/search";
+import type { SearchEntry } from "../../lib/search";
 import type { Video } from "../../lib/video";
 import type { StopIndex } from "../../lib/bus/types";
 import type { StationIndex, TrainSchedule } from "../../lib/train/types";

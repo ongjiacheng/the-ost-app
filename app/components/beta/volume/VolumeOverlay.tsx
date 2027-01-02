@@ -1,8 +1,7 @@
 import CloseIcon from "@mui/icons-material/Close";
 import { Box, IconButton, Paper, Stack, Typography } from "@mui/material";
 import Tabs from "../../Tabs";
-import StationCaplet from "../caplet/StationCaplet";
-import StopCaplet from "../caplet/StopCaplet";
+import { StationCaplet, StopCaplet } from "../shared/Caplet";
 import type { Flow } from "../../../lib/transport";
 import type { VolumeMap } from "../../../lib/volume/types";
 import { getVolumeStops } from "../../../lib/volume/counts";

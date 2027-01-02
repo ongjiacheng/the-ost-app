@@ -1,10 +1,9 @@
-import { PageLink as RouterLink } from "../layout/PageLink";
+import { PageLink as RouterLink } from "../shared/PageLink";
 import { Fragment } from "react";
 import { Box, Link, Radio, TableCell, TableRow, Typography } from "@mui/material";
 import { nodeHref } from "../../../lib/transport";
-import PlaybackTable, { PlaybackRow } from "../video/PlaybackTable";
-import StationCaplet from "../caplet/StationCaplet";
-import StopCaplet from "../caplet/StopCaplet";
+import PlaybackTable, { PlaybackRow } from "../shared/PlaybackTable";
+import { StationCaplet, StopCaplet } from "../shared/Caplet";
 import type { BusCall } from "../../../lib/bus/types";
 import type { PlaybackStatus } from "../../../lib/video";
 
@@ -21,7 +20,7 @@ export default function BusCalls({ route, onPlay, onSelect, statuses, target, se
             <TableCell align="center">Code</TableCell>
             <TableCell align="left">Name</TableCell>
             <TableCell align="left">Station</TableCell>
-            <TableCell align="center">Details</TableCell>
+            <TableCell />
         </>}>
             {(stop, index, status, active) => <Fragment key={`${stop.Direction}-${stop.StopSequence}`}>
                 {(!route[index - 1] || route[index - 1].RoadName !== stop.RoadName) && (

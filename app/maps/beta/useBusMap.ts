@@ -3,7 +3,7 @@ import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, LineString } from "geojson";
 import * as maplibre from "maplibre-gl";
 import { useBusPositions } from "../../hooks/useBusPositions";
-import { busLoadMap, busThemeMap } from "../../lib/beta/bus/catalog";
+import { busLoadMap, busThemeMap } from "../../lib/bus/catalog";
 import { addBusLayers } from "../layers";
 import { renderBusPopup, renderNodePopup } from "../popups";
 import { useMapLibre } from "../useMapLibre";
@@ -36,12 +36,24 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
         return b;
     }, [collection, route]);
 
+    const { container, map, ref, mode } = useMapLibre({ bounds, fitBoundsOptions: { padding: 50 }, dep: bounds });
+
     const highlight = useEffectEvent((map: maplibre.Map) => {
         if (!map.getLayer("current") || volume) return;
+        const previous = statuses.flatMap((status, i) => status === "previous" ? [i] : []);
+        const base = (mode && busThemeMap[service.Operator]?.[mode]) || palette.primary.main;
         map.setFilter("current", ["in", ["id"], ["literal", [statuses.indexOf("current"), statuses.indexOf("next")]]]);
         map.setPaintProperty("current", "circle-color", [
             "case", ["==", ["id"], statuses.indexOf("current")], palette.secondary.main, palette.primary.main,
         ]);
+        if (map.getLayer("stops")) {
+            map.setPaintProperty("stops", "circle-color", [
+                "case",
+                ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"],
+                ["in", ["id"], ["literal", previous]], palette.text.disabled,
+                base,
+            ]);
+        }
         const index = statuses.indexOf("next") >= 0 ? statuses.indexOf("next") : statuses.indexOf("current");
         if (route[index]) {
             const b = new maplibre.LngLatBounds([route[index].Longitude, route[index].Latitude], [route[index].Longitude, route[index].Latitude]);
@@ -49,8 +61,6 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
             map.fitBounds(b, { padding: 20, maxZoom: 15, duration: 1000 });
         }
     });
-
-    const { container, map, ref, mode } = useMapLibre({ bounds, fitBoundsOptions: { padding: 50 }, dep: bounds });
 
     const buses = useBusPositions(route, service, Boolean(map) && !active);
     useEffect(() => {

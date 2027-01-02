@@ -1,10 +1,10 @@
-import { PageLink as RouterLink } from "../layout/PageLink";
+import { PageLink as RouterLink } from "../shared/PageLink";
 import type { ReactNode } from "react";
 import { Box, Container, Link, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import { getVolumeCount, getVolumeScale, getVolumeTier } from "../../../lib/volume/counts";
 import VolumeControls, { VolumeStatus } from "./VolumeControls";
-import type { VolumeState } from "../../../hooks/beta/useVolumeData";
+import type { VolumeState } from "../../../hooks/useVolumeData";
 import type { Flow, Mode } from "../../../lib/transport";
 
 type Row = { key: string | number; id: string | number; code: string; name: string; to: string; caplet: ReactNode };

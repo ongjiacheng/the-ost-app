@@ -1,10 +1,10 @@
-import { usePageNavigate as useNavigate } from "../../hooks/beta/usePageNavigate";
+import { usePageNavigate as useNavigate } from "../../hooks/beta/useUI";
 import { useEffect, useMemo, useRef } from "react";
 import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
 import * as maplibre from "maplibre-gl";
-import { useTrainCrowd } from "../../hooks/beta/useTrainCrowd";
-import { trainLines, trainLoadMap, trainThemeMap } from "../../lib/beta/train/catalog";
+import { useTrainCrowd } from "../../hooks/useTrainCrowd";
+import { trainLines, trainLoadMap, trainThemeMap } from "../../lib/train/catalog";
 import { addTrainLayers, fitMapBounds } from "../layers";
 import { renderNodePopup, renderTrainPopup } from "../popups";
 import { SINGAPORE_BOUNDS, useMapLibre } from "../useMapLibre";

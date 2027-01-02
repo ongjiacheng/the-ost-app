@@ -1,9 +1,9 @@
-import { usePageNavigate as useNavigate } from "../../hooks/beta/usePageNavigate";
+import { usePageNavigate as useNavigate } from "../../hooks/beta/useUI";
 import { useEffect } from "react";
 import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
-import { busLoadMap } from "../../lib/beta/bus/catalog";
-import { busPredictions } from "../../lib/beta/bus/timings";
+import { busLoadMap } from "../../lib/bus/catalog";
+import { busPredictions } from "../../lib/bus/timings";
 import { nodeHref, serviceHref, type Flow } from "../../lib/transport";
 import { addBusLayers, addNodeLayers } from "../layers";
 import { renderBusPopup, renderNodePopup } from "../popups";

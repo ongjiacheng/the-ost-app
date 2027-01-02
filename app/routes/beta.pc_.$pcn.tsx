@@ -1,7 +1,7 @@
 import { useLocation } from "react-router";
-import PCPage from "../components/beta/pc/PCPage";
-import { useLoaderCache } from "../hooks/beta/useLoaderCache";
-import { loadCache } from "../lib/beta/cache";
+import PCPage from "../components/beta/am/PCPage";
+import { useLoaderCache } from "../hooks/useLoaderCache";
+import { loadCache } from "../lib/cache";
 import { loadPC } from "../server/pc.server";
 import type { Route } from "./+types/beta.pc_.$pcn";
 

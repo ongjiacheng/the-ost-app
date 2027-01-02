@@ -1,6 +1,6 @@
 import BusIndex from "../components/beta/bus/BusIndex";
-import { useLoaderCache } from "../hooks/beta/useLoaderCache";
-import { loadCache } from "../lib/beta/cache";
+import { useLoaderCache } from "../hooks/useLoaderCache";
+import { loadCache } from "../lib/cache";
 import { loadBusIndex } from "../server/beta/services.server";
 import type { Route } from "./+types/beta.bus";
 

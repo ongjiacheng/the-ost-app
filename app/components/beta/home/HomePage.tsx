@@ -1,14 +1,72 @@
-import { Box, IconButton, Stack, Typography } from "@mui/material";
 import FacebookIcon from "@mui/icons-material/Facebook";
 import InstagramIcon from "@mui/icons-material/Instagram";
 import LinkedInIcon from "@mui/icons-material/LinkedIn";
+import MyLocationIcon from "@mui/icons-material/MyLocation";
 import YouTubeIcon from "@mui/icons-material/YouTube";
-import SearchBox from "./SearchBox";
+import { Autocomplete, Box, CircularProgress, IconButton, Stack, TextField, Typography } from "@mui/material";
+import { useHomeSearch } from "../../../hooks/beta/useUI";
+import { filterSearchOptions, formatSearchDistance, type SearchOption as Option } from "../../../lib/search";
+import { BusCaplet, StationCaplet, StopCaplet } from "../shared/Caplet";
+
+function SearchOption({ option: { label, to, meters } }: { option: Option }) {
+    const Code = /^\/(station|train)\//.test(to) ? StationCaplet : to.startsWith("/bus/") ? BusCaplet : StopCaplet;
+    const codes = to.startsWith("/pc/") ? []
+        : to.startsWith("/station/") ? label.match(/^(?:[A-Z]{2}\d*[A-Z]?\s+)+/)?.[0].trim().split(/\s+/) ?? [] : [label.split(" ")[0]];
+    return (
+        <>
+            {codes.map(code => <Code key={code} code={code} />)}
+            <Box component="span" sx={{ ml: codes.length ? 0.5 : 0 }}>{label.slice(codes.join(" ").length).trim()}</Box>
+            {meters !== undefined && (
+                <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: "auto", whiteSpace: "nowrap" }}>
+                    {formatSearchDistance(meters)}
+                </Typography>
+            )}
+        </>
+    );
+}
 
 export default function HomePage() {
+    const { options, status, search, setSearch, open, show, close, select, coords, locating, geo, locate } = useHomeSearch();
     return (
         <Box sx={{ py: 5, textAlign: "center" }}>
-            <SearchBox />
+            <Autocomplete
+                sx={{ maxWidth: 640, mx: "auto", mb: 2, textAlign: "left" }}
+                options={options} inputValue={search} onInputChange={(_, value) => setSearch(value)}
+                open={open && (Boolean(coords) || search.trim().length >= 1)} onClose={close} onOpen={show}
+                getOptionLabel={option => option.label} getOptionKey={option => option.to} isOptionEqualToValue={(a, b) => a.to === b.to}
+                renderOption={({ key, ...props }, option) => (
+                    <Box component="li" key={key} {...props} sx={{ gap: 0.5 }}><SearchOption option={option} /></Box>
+                )}
+                loading={status === "loading" || locating}
+                noOptionsText={status === "error" ? "Search unavailable" : coords ? "No nearby matches" : "No matches"}
+                filterOptions={(list, { inputValue: value }) => filterSearchOptions(list, value, coords)}
+                onChange={(_, option) => select(option)}
+                renderInput={params => (
+                    <TextField
+                        {...params} label={coords ? "Search nearby" : "Search"} error={Boolean(geo)} helperText={geo || undefined}
+                        slotProps={{
+                            ...params.slotProps,
+                            input: {
+                                ...params.slotProps.input,
+                                endAdornment: (
+                                    <>
+                                        {locating && <CircularProgress color="inherit" size={18} />}
+                                        <IconButton
+                                            size="small" aria-label="Search nearby" disabled={locating}
+                                            color={coords ? "primary" : "default"}
+                                            onMouseDown={event => event.stopPropagation()}
+                                            onClick={event => { event.stopPropagation(); locate(); }}
+                                        >
+                                            <MyLocationIcon fontSize="small" />
+                                        </IconButton>
+                                        {params.slotProps.input.endAdornment}
+                                    </>
+                                ),
+                            },
+                        }}
+                    />
+                )}
+            />
             <Typography variant="h5" sx={{ py: 2 }}>
                 Founded in 2015, One Stop Transport is an interest group about all things transportation,
                 comprising of alumni from the School of Science and Technology, Singapore.
