@@ -44,13 +44,13 @@ function useBusDetails(route: BusCall[], target: BusCall | undefined, service: B
 
 function useBusPlayback(route: BusCall[], direction: number, video?: Hyperlapse) {
     const [state, setState] = useState<{ video: string; direction: number; statuses: PlaybackStatus[] }>();
-    const { iframe, seek: play } = usePlayback(time => {
+    const { iframe, seek: play, playing } = usePlayback(time => {
         if (!video) return;
         const statuses = buildBusStatuses(route, time);
         setState(prev => prev?.video === video.videoId && prev.direction === direction && prev.statuses.length === statuses.length
             && prev.statuses.every((status, index) => status === statuses[index]) ? prev : { video: video.videoId, direction, statuses });
     });
-    return { iframe, play, statuses: state?.video === video?.videoId && state?.direction === direction ? state.statuses : [] };
+    return { iframe, play, playing, statuses: state?.video === video?.videoId && state?.direction === direction ? state.statuses : [] };
 }
 
 export function useBusService(data: Awaited<ReturnType<typeof loadBus>>) {
@@ -67,7 +67,8 @@ export function useBusService(data: Awaited<ReturnType<typeof loadBus>>) {
     const paths = useMemo(() => buildBusTracks(map.features, route.map(stop => ({
         lng: stop.Longitude, lat: stop.Latitude, distance: stop.Distance,
     }))), [map, route]);
-    const active = view === "volume", details = useBusDetails(route, call, service, !active), playback = useBusPlayback(route, direction, video);
+    const active = view === "volume", playback = useBusPlayback(route, direction, video);
+    const playing = !active && Boolean(video) && playback.playing, details = useBusDetails(route, call, service, !active && !playing);
     const volume = useVolumeData(active, {
         mode: "bus", origins: route.slice(0, -1).map(stop => stop.code), dests: route.slice(1).map(stop => stop.code), service: code, direction,
     });
@@ -77,7 +78,7 @@ export function useBusService(data: Awaited<ReturnType<typeof loadBus>>) {
     ) : null, [active, counts, entry, estimated, filter, flow, paths, route, selected]);
     const change = (next: View) => { setView(next); if (next === "info") volume.setSelected(null); };
     const select = (next: number) => { setDirection(next); setView("info"); volume.setSelected(null); };
-    return { ...playback, direction, view, route, service, video, call, map, active, details, volume, overlay, change, select };
+    return { ...playback, playing, direction, view, route, service, video, call, map, active, details, volume, overlay, change, select };
 }
 
 export function useStopTimings(stop: Pick<StopIndex, "code" | "schedules">, now: number, services: BusArrival["Services"] | undefined) {

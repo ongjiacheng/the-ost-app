@@ -20,7 +20,7 @@ export default function BusCalls({ route, onPlay, onSelect, statuses, target, se
             <TableCell align="center">Code</TableCell>
             <TableCell align="left">Name</TableCell>
             <TableCell align="left">Station</TableCell>
-            <TableCell />
+            <TableCell sx={{ px: { xs: 0.25, sm: 0.75 } }} />
         </>}>
             {(stop, index, status, active) => <Fragment key={`${stop.Direction}-${stop.StopSequence}`}>
                 {(!route[index - 1] || route[index - 1].RoadName !== stop.RoadName) && (
@@ -33,21 +33,21 @@ export default function BusCalls({ route, onPlay, onSelect, statuses, target, se
                     <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>{stop.StopSequence}</TableCell>
                     <TableCell align="center">{stop.Distance.toFixed(1)}</TableCell>
                     <TableCell align="center"><StopCaplet code={stop.code} to={nodeHref("stop", stop.code)} /></TableCell>
-                    <TableCell align="left">
+                    <TableCell align="left" sx={{ overflowWrap: "anywhere" }}>
                         <Link component={RouterLink} to={nodeHref("stop", stop.code)} underline="hover">{stop.name}</Link>
                         {stop.repeated && <Typography component="div" variant="caption">Visit {stop.visit}</Typography>}
                     </TableCell>
                     <TableCell align="left">
                         {stop.StnCode.map((codes, index) => <Box key={`${codes}-${index}`}>
                             <Link component={RouterLink} to={nodeHref("station", stop.StnName[index])} underline="hover">
-                                <StationCaplet code={codes} />
+                                <StationCaplet code={codes} vertical="xs" />
                             </Link>
                         </Box>)}
                     </TableCell>
-                    <TableCell align="center">
+                    <TableCell align="center" sx={{ px: { xs: 0.25, sm: 0.75 } }}>
                         <Radio
                             checked={selected === stop.id} onChange={() => onSelect(stop)} name="selected-stop"
-                            value={`${stop.Direction}-${stop.StopSequence}`} size="small"
+                            value={`${stop.Direction}-${stop.StopSequence}`} size="small" sx={{ p: { xs: 0.25, sm: 0.5 } }}
                             slotProps={{ input: { "aria-label": `Details for ${stop.name}, direction ${stop.Direction}, visit ${stop.visit}` } }}
                         />
                     </TableCell>

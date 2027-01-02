@@ -1,22 +1,25 @@
 import type { ReactNode } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { useWrapped } from "../../../hooks/beta/useUI";
 
 type HeaderProps = { title?: ReactNode; action?: ReactNode; level?: "h2" | "h3"; variant?: "h5" | "h6"; sx?: SxProps<Theme> };
 
 export function SectionHeader({ title, action, level = "h2", variant = level === "h2" ? "h5" : "h6", sx }: HeaderProps) {
+    const { ref, wrapped } = useWrapped(Boolean(title && action));
     if (!title && !action) return null;
     return (
-        <Stack direction="row" sx={[
+        <Stack ref={ref} direction="row" sx={[
             {
                 flexWrap: "wrap", alignItems: "center",
-                justifyContent: action ? "space-between" : { xs: "center", md: "flex-start" },
+                justifyContent: wrapped ? "center" : action ? "space-between" : "flex-start",
                 columnGap: 2, rowGap: 1, mb: action ? 2 : 1,
             },
             ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
         ]}>
             {title && <Typography component={level} variant={variant} sx={{
-                py: 0, textAlign: action ? "left" : { xs: "center", md: "left" },
+                py: 0, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", textAlign: wrapped ? "center" : "left",
+                "& a": { justifyContent: wrapped ? "center" : "flex-start" },
             }}>{title}</Typography>}
             {action}
         </Stack>

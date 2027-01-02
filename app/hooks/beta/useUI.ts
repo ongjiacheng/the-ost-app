@@ -24,6 +24,21 @@ export function usePlaybackScroll(calls: unknown[], statuses: PlaybackStatus[], 
     return { container, index };
 }
 
+export function useWrapped(active: boolean) {
+    const ref = useRef<HTMLDivElement>(null), [wrapped, setWrapped] = useState(false);
+    useEffect(() => {
+        const node = ref.current;
+        if (!active || !node) return;
+        const observer = new ResizeObserver(() => {
+            const first = node.firstElementChild, last = node.lastElementChild;
+            setWrapped(Boolean(first && last && first !== last && last.getBoundingClientRect().top >= first.getBoundingClientRect().bottom - 1));
+        });
+        for (const item of new Set([node, node.firstElementChild, node.lastElementChild])) if (item) observer.observe(item);
+        return () => observer.disconnect();
+    }, [active]);
+    return { ref, wrapped: active && wrapped };
+}
+
 export function useHomeSearch() {
     const navigate = usePageNavigate(), { options, status, load } = useSearch();
     const [search, setSearch] = useState(""), [open, setOpen] = useState(false);

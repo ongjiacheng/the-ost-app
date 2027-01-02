@@ -8,6 +8,7 @@ import { nodeHref, serviceHref } from "../../../lib/transport";
 import BusArrivalDisplay from "./BusArrival";
 import Tabs from "../../Tabs";
 import { ExitCaplet, StationCaplet, StopCaplet } from "../shared/Caplet";
+import { SectionHeader } from "../shared/Section";
 import BusServices from "./BusServices";
 import type { BusArrival, BusCall } from "../../../lib/bus/types";
 
@@ -23,27 +24,21 @@ export default function BusStopDetails({ stop, tab, onChange, now, arrivals }: P
         <Paper component="section" aria-label="Selected bus stop" variant="outlined" sx={{
             p: 2, mb: 3, textAlign: { xs: "center", md: "left" },
         }}>
-            <Stack direction={{ xs: "column", md: "row" }} sx={{
-                flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 2,
-            }}>
-                <Typography component="h2" variant="h6" sx={{ flex: { md: "1 1 0" }, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }}>
-                    <Link
-                        component={RouterLink} to={nodeHref("stop", stop.code)} underline="hover"
-                        sx={{
-                            display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 1,
-                            justifyContent: { xs: "center", md: "flex-start" },
-                        }}
-                    ><StopCaplet code={stop.code} />{stop.name}</Link>
-                </Typography>
-                <Tabs<BusDetailsTab>
+            <SectionHeader
+                variant="h6"
+                title={<Link
+                    component={RouterLink} to={nodeHref("stop", stop.code)} underline="hover"
+                    sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}
+                ><StopCaplet code={stop.code} />{stop.name}</Link>}
+                action={<Tabs<BusDetailsTab>
                     ariaLabel="Selected bus stop information" value={tab} onChange={onChange}
                     sx={{ flexShrink: 0, alignSelf: "center" }}
                     options={[
                         { value: "arrivals", label: "Live Arrivals" }, { value: "timings", label: "First / Last" },
                         { value: "services", label: "Other Services" },
                     ]}
-                />
-            </Stack>
+                />}
+            />
             {tab === "arrivals" ? arrivals === undefined ? <Typography role="status">Loading arrivals…</Typography>
                 : arrivals === null ? <Typography role="status">Live arrivals unavailable.</Typography>
                 : !arrivals.length ? <Typography role="status">No upcoming buses at this stop.</Typography> : (

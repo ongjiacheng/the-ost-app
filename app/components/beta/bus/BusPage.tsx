@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Box, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 import { useBusService } from "../../../hooks/beta/useBus";
 import type { VolumeState } from "../../../hooks/useVolumeData";
 import { formatBusRoute, getBusType } from "../../../lib/bus/catalog";
@@ -35,7 +35,7 @@ function BusVolume({ route, state }: { route: BusCall[]; state: VolumeState }) {
 export default function BusPage({ data }: { data: Awaited<ReturnType<typeof loadBus>> }) {
     const { code, pack, category, description, descriptions, now, services } = data, type = getBusType(code)?.name;
     const {
-        direction, view, route, service, video, call, map, active, details, volume, overlay, change, select, iframe, play, statuses,
+        direction, view, route, service, video, call, map, active, playing, details, volume, overlay, change, select, iframe, play, statuses,
     } = useBusService(data);
     return (
         <ServicePage
@@ -52,11 +52,11 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
                     published={video.publishedAt} start={call?.time ?? 0}
                 />
             )}
-            details={<>
+            details={!playing && <>
                 {!active && details.stop && <BusStopDetails
                     stop={details.stop} tab={details.tab} onChange={details.change} now={now} arrivals={details.arrivals}
                 />}
-                <Section title="Service Frequency" action={services.length > 1 && (
+                <Section title="Bus Frequency (mins)" action={services.length > 1 && (
                     <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
                         <Typography>Direction</Typography>
                         <Tabs
@@ -68,22 +68,21 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
                         />
                     </Stack>
                 )}>
-                    <Box sx={{ overflowX: "auto" }}>
-                        <Table aria-label="Bus service frequency in minutes" sx={{ minWidth: 480, "& .MuiTableCell-root": { textAlign: "center" } }}>
-                            <TableHead><TableRow>
-                                <TableCell />
-                                {["AM Peak", "AM Off-Peak", "PM Peak", "PM Off-Peak"].map(label => (
-                                    <TableCell key={label}><Typography>{label}</Typography></TableCell>
-                                ))}
-                            </TableRow></TableHead>
-                            <TableBody><TableRow>
-                                <TableCell>Frequency (mins)</TableCell>
-                                {[service.AM_Peak_Freq, service.AM_Offpeak_Freq, service.PM_Peak_Freq, service.PM_Offpeak_Freq].map((val, i) => (
-                                    <TableCell key={i}><Typography>{val}</Typography></TableCell>
-                                ))}
-                            </TableRow></TableBody>
-                        </Table>
-                    </Box>
+                    <Table aria-label="Bus service frequency in minutes" sx={{
+                        tableLayout: { xs: "fixed", sm: "auto" },
+                        "& .MuiTableCell-root": { textAlign: "center", px: { xs: 0.5, sm: 0.75 } },
+                    }}>
+                        <TableHead><TableRow>
+                            {["AM Peak", "AM Off-Peak", "PM Peak", "PM Off-Peak"].map(label => (
+                                <TableCell key={label}><Typography sx={{ fontSize: { xs: "0.8125rem", sm: "1rem" } }}>{label}</Typography></TableCell>
+                            ))}
+                        </TableRow></TableHead>
+                        <TableBody><TableRow>
+                            {[service.AM_Peak_Freq, service.AM_Offpeak_Freq, service.PM_Peak_Freq, service.PM_Offpeak_Freq].map((val, i) => (
+                                <TableCell key={i}><Typography sx={{ fontSize: { xs: "0.8125rem", sm: "1rem" } }}>{val}</Typography></TableCell>
+                            ))}
+                        </TableRow></TableBody>
+                    </Table>
                 </Section>
             </>}
             info={<BusCalls
