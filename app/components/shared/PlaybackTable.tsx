@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import { Box, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
-import { usePlaybackScroll } from "../../hooks/useUI";
-import type { PlaybackStatus } from "../../lib/video";
+import type { PlaybackStatus } from "../../lib/transport";
 
 type Props<T> = {
     calls: T[]; statuses: PlaybackStatus[]; header?: ReactNode; target?: number;
@@ -10,7 +9,15 @@ type Props<T> = {
 };
 
 export default function PlaybackTable<T>({ calls, statuses, header, target, children }: Props<T>) {
-    const { container, index } = usePlaybackScroll(calls, statuses, target);
+    const container = useRef<HTMLDivElement>(null), playing = statuses.findIndex(status => status === "current" || status === "next");
+    const index = playing < 0 ? target : playing;
+    useEffect(() => {
+        if (!container.current) return;
+        const row = container.current.querySelector("tr[data-active]");
+        const head = container.current.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+        container.current.scrollTop = row
+            ? container.current.scrollTop + row.getBoundingClientRect().top - container.current.getBoundingClientRect().top - head : 0;
+    }, [index, calls]);
     return (
         <TableContainer
             component={Paper} ref={container} tabIndex={0} role="region"

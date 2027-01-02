@@ -1,30 +1,115 @@
 import { useEffect, useEffectEvent, useMemo } from "react";
+import { useNavigate } from "react-router";
 import { useTheme } from "@mui/material/styles";
-import type { FeatureCollection, LineString } from "geojson";
+import type { FeatureCollection, LineString, Point, Position } from "geojson";
 import * as maplibre from "maplibre-gl";
 import { useBusPositions } from "../hooks/useBus";
-import { busLoadMap, busThemeMap, type BusCall, type BusService } from "../lib/bus";
-import { addBusLayers } from "./layers";
-import { renderBusPopup, renderNodePopup } from "./popups";
-import { useMapLibre } from "./useMapLibre";
-import { useMapPopup } from "./useMapPopup";
-import { useServiceVolumeMap } from "./useServiceVolumeMap";
+import { busLoadMap, busThemeMap, getBusPredictions, type BusArrival, type BusCall, type BusService } from "../lib/bus";
+import { nodeHref, serviceHref, type PlaybackStatus } from "../lib/transport";
 import type { VolumeMap } from "../lib/volume";
-import type { PlaybackStatus } from "../lib/video";
+import { addBusLayers, addNodeLayers } from "./layers";
+import { renderBusPopup, renderNodePopup, useMapPopup } from "./popups";
+import { useMapLibre, useNodeMap } from "./useMapLibre";
+import { useNodeVolumeMap, useServiceVolumeMap } from "./useVolumeMap";
 
-const hide = ["route", "stops", "current", "buses"];
+const busHide = ["route", "stops", "current", "buses"];
+const stopHide = ["buses", "stops", "stations"], stopDim = { id: "after", base: 1 };
 
-type BusMapOptions = {
-    service: BusService;
-    network: FeatureCollection<LineString>;
-    route: BusCall[];
-    statuses: PlaybackStatus[];
-    onPlay: (start: number) => void;
+export function useBusIndexMap(stops: FeatureCollection<Point, { code: string; name: string }>) {
+    const navigate = useNavigate(), { palette } = useTheme();
+    const { container, map } = useMapLibre({
+        dep: stops,
+        onLoad: (map, mode) => {
+            map.addSource("stops", { type: "geojson", data: stops, generateId: true });
+            map.addLayer({
+                id: "stops", type: "circle", source: "stops",
+                paint: {
+                    "circle-color": [
+                        "case", ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"], "#A1D242",
+                    ],
+                    "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
+                        10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
+                        16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5],
+                    ],
+                },
+            });
+            map.addLayer({
+                id: "stops-hit-area", type: "circle", source: "stops",
+                paint: { "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 6, 16, 12], "circle-opacity": 0 },
+            });
+        },
+    });
+    useMapPopup(map, true, {
+        layers: ["stops-hit-area"], highlight: "stops-hit-area",
+        render: (parts, { properties: props }) => { renderNodePopup(parts, "stop", props.code, props.name); return true; },
+        click: hit => navigate(nodeHref("stop", hit.properties.code)),
+    });
+    return container;
+}
+
+export function useStopMap({ stop, network, services, volume, focus }: {
+    stop: { code: string; name: string; coordinates?: Position };
+    network: FeatureCollection;
+    services: BusArrival["Services"] | undefined;
     volume?: VolumeMap | null;
-    onSelect?: (id: number | null) => void;
-};
+    focus?: string | null;
+}) {
+    const navigate = useNavigate(), { palette } = useTheme();
+    const { container, map, mode, source } = useNodeMap(stop.code, stop.coordinates, network, map => {
+        map.addLayer({
+            id: "before", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], true], layout: { "line-cap": "round" },
+            paint: { "line-color": "#A1D242", "line-width": 4, "line-opacity": 0.1, "line-dasharray": [0, 2] },
+        });
+        map.addLayer({
+            id: "after", type: "line", source: "network", filter: ["==", ["get", "beforeStop"], false],
+            paint: { "line-color": "#A1D242", "line-width": 4 },
+        });
+        addBusLayers(map, palette, "service");
+        addNodeLayers(map, network, palette.primary.main, "buses");
+        return "buses";
+    });
+    useMapPopup(map, Boolean(source) && !volume, {
+        layers: ["buses", "stations", "stops", "before", "after"],
+        render: (parts, { layer, properties: props }) => {
+            if (layer.id === "buses") renderBusPopup(parts, props);
+            else if (props.station) renderNodePopup(parts, "station", props.station, props.name);
+            else if (props.stop) renderNodePopup(parts, "stop", props.stop, props.name);
+            else parts.content.textContent = props.service ?? props.name;
+            return !props.stop;
+        },
+        click: ({ properties: props }) => {
+            if (props.station) navigate(nodeHref("station", props.name));
+            else if (props.service) navigate(serviceHref({ mode: "bus", code: props.service }));
+        },
+    });
+    useNodeVolumeMap({
+        map, ready: Boolean(source), mode, kind: "stop", center: stop.coordinates, volume, focus, hide: stopHide, dim: stopDim, maxZoom: 15,
+    });
+    useEffect(() => {
+        if (!source || volume) return;
+        const features: FeatureCollection["features"] = [];
+        for (const service of services ?? []) {
+            for (const bus of getBusPredictions(service)) {
+                const lng = Number(bus?.Longitude), lat = Number(bus?.Latitude);
+                if (!lng || !lat || Math.abs(lng) > 180 || Math.abs(lat) > 90) continue;
+                features.push({
+                    type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] },
+                    properties: {
+                        color: busLoadMap[bus.Load] ? palette[busLoadMap[bus.Load].color].main : palette.text.disabled,
+                        service: String(service.ServiceNo), type: bus.Type, load: bus.Load, eta: Date.parse(bus.EstimatedArrival),
+                    },
+                });
+            }
+        }
+        source.setData({ type: "FeatureCollection", features });
+    }, [source, services, palette, volume]);
+    return container;
+}
 
-export function useBusMap({ service, network: collection, route, statuses, onPlay, volume, onSelect }: BusMapOptions) {
+export function useBusMap({ service, network: collection, route, statuses, onPlay, volume, onSelect }: {
+    service: BusService; network: FeatureCollection<LineString>; route: BusCall[]; statuses: PlaybackStatus[];
+    onPlay: (start: number) => void; volume?: VolumeMap | null; onSelect?: (id: number | null) => void;
+}) {
     const { palette } = useTheme(), active = Boolean(volume);
     const bounds = useMemo(() => {
         const b = new maplibre.LngLatBounds();
@@ -32,7 +117,6 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
         collection.features.forEach(f => f.geometry.coordinates.forEach(c => b.extend(c as [number, number])));
         return b;
     }, [collection, route]);
-
     const { container, map, ref, mode } = useMapLibre({ bounds, fitBoundsOptions: { padding: 50 }, dep: bounds });
 
     const highlight = useEffectEvent((map: maplibre.Map) => {
@@ -47,8 +131,7 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
             map.setPaintProperty("stops", "circle-color", [
                 "case",
                 ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"],
-                ["in", ["id"], ["literal", previous]], palette.text.disabled,
-                base,
+                ["in", ["id"], ["literal", previous]], palette.text.disabled, base,
             ]);
         }
         const index = statuses.indexOf("next") >= 0 ? statuses.indexOf("next") : statuses.indexOf("current");
@@ -92,16 +175,14 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
     }, [map, ref, collection, route, service.Operator, palette, mode]);
 
     useServiceVolumeMap({
-        map, ready: Boolean(map), mode, kind: "stop", volume, hide,
+        map, ready: Boolean(map), mode, kind: "stop", volume, hide: busHide,
         onSelect: id => onSelect?.(typeof id === "number" ? id : null),
     });
-
     useEffect(() => {
         if (!map || ref.current !== map || bounds.isEmpty()) return;
         const frame = requestAnimationFrame(() => { map.resize(); map.fitBounds(bounds, { padding: 50, duration: 300 }); });
         return () => cancelAnimationFrame(frame);
     }, [map, ref, bounds, active]);
-
     useMapPopup(map, !active, {
         layers: ["buses", "stops"], highlight: "stops", target: "stops",
         render: (parts, { layer, properties: props }) => {
@@ -111,7 +192,6 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
         },
         click: hit => onPlay(hit.properties.start),
     });
-
     useEffect(() => {
         if (!map || ref.current !== map || active || !buses) return;
         map.getSource<maplibre.GeoJSONSource>("buses")?.setData({
@@ -122,7 +202,6 @@ export function useBusMap({ service, network: collection, route, statuses, onPla
             })),
         });
     }, [map, ref, buses, active, palette]);
-
     useEffect(() => { if (map && ref.current === map) highlight(map); }, [map, ref, statuses]);
     return container;
 }

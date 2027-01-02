@@ -1,22 +1,45 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import { Box, Drawer, IconButton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
-import { formatTrainHeading, trainGraph, type TrainPattern, getTrainStatus } from "../../lib/train";
+import { slugifyStation } from "../../lib/format";
+import { collectTrainLegs, getTrainStation, getTrainStatus, trainGraph, type TrainPattern } from "../../lib/train";
 import { formatTime } from "../../lib/time";
-import { useStationJourney, type TrainSelection } from "../../hooks/useTrain";
 import { CapletText, PlatformCaplet, StationCaplet } from "../shared/Caplet";
 import NodeLink from "../shared/NodeLink";
 import StationTiming from "./StationTiming";
 
 type Props = {
-    selected: TrainSelection | null;
+    selected: { code: string; trip: number; run: number; departure: number } | null;
     trips: TrainPattern[];
     time: number;
     onClose: () => void;
 };
 
 export default function StationDrawer({ selected, trips, time, onClose }: Props) {
-    const { anchor, data, active } = useStationJourney(selected, trips, time);
+    const anchor = useRef<HTMLTableRowElement>(null);
+    const data = useMemo(
+        () => selected ? collectTrainLegs(trips, selected.trip, selected.run, selected.code, selected.departure) : undefined,
+        [selected, trips]
+    );
+    useEffect(() => {
+        if (!selected) return;
+        const frame = requestAnimationFrame(() => anchor.current?.scrollIntoView({ block: "center" }));
+        return () => cancelAnimationFrame(frame);
+    }, [selected]);
+    const heading = (pattern: Pick<TrainPattern, "lineCode" | "name" | "stops">) => {
+        if (/\b(?:[A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/.test(pattern.name)) return pattern.name;
+        const end = pattern.stops.at(-1)?.[0];
+        if (end && trainGraph.get(end)?.name.toLowerCase() === pattern.name.trim().toLowerCase()) return `${end} ${pattern.name}`;
+        const code = getTrainStation(slugifyStation(pattern.name))?.flatMap(row => row.code.split(" ")).find(id => id.startsWith(pattern.lineCode));
+        return code ? `${code} ${pattern.name}` : pattern.name;
+    };
+    const active = data?.legs.reduce<{ key: string; index: number } | undefined>((found, leg) => {
+        if (found) return found;
+        const index = leg.stops.findIndex(({ arrival, departure }, i) => !getTrainStatus(
+            arrival, departure, time, leg.stops.length === leg.pattern.stops.length && i === leg.stops.length - 1
+        ).passed);
+        return index >= 0 ? { key: leg.key, index } : undefined;
+    }, undefined);
     return (
         <Drawer
             anchor="bottom" open={Boolean(data)} onClose={onClose}
@@ -35,7 +58,7 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                                 columnGap: 1, fontWeight: 700 }}
                         >
                             {Number.isFinite(data.visit[1]) && `${data.visit[1]} to `}
-                            <CapletText text={formatTrainHeading(data.pattern)} />
+                            <CapletText text={heading(data.pattern)} />
                         </Typography>
                         <IconButton size="small" aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: "1rem" }}>
                             <CloseIcon fontSize="small" />
@@ -64,7 +87,7 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                                                             columnGap: "0.5em", rowGap: "0.25em",
                                                         }}
                                                     >
-                                                        <CapletText text={formatTrainHeading(leg.pattern)} />
+                                                        <CapletText text={heading(leg.pattern)} />
                                                     </Box>
                                                 </TableCell>
                                                 <TableCell

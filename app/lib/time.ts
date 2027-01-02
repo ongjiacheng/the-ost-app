@@ -18,10 +18,6 @@ export function getDayType(ms: number, cutoff = 0): "WD" | "SAT" | "SUN" {
     return day.getUTCDay() === 6 ? "SAT" : "WD";
 }
 
-export function getSgtHour(ms: number) {
-    return new Date(ms + OFFSET * 1000).getUTCHours();
-}
-
 export function getSgtMidnight(now: number, offset = 0): number {
     return Math.floor((now + OFFSET) / DAY + offset) * DAY - OFFSET;
 }

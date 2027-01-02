@@ -1,10 +1,10 @@
 import type { Feature, FeatureCollection, LineString, Point, Position } from "geojson";
-import { formatBusDescription, busCode, busPackage, getBusType, type BusRoute } from "../lib/bus";
+import { busCode, busPackage, estimateBusDuration, getBusType, type BusRoute } from "../lib/bus";
 import { slugifyStation } from "../lib/format";
 import { buildTrainTracks } from "../lib/geometry";
 import { getTrainLine, getTrainStation, trainLines, type TrainSchedule, buildTrainTrips } from "../lib/train";
 import { fetchJson } from "./storage.server";
-import type { Hyperlapse, Timecode } from "../lib/video";
+import type { Hyperlapse, Timecode } from "../lib/transport";
 
 export async function loadBus(code: string) {
     if (!busCode.test(code)) throw new Response("Bus service not found", { status: 404 });
@@ -21,9 +21,19 @@ export async function loadBus(code: string) {
     const { stops: routes, services } = bus;
     const pack = busPackage.find(item => item.services.flat().includes(code));
     const category = getBusType(code)?.type;
-    const descriptions: Record<number, string> = Object.fromEntries(services.map(item => [
-        item.Direction, formatBusDescription(code, item, routes),
-    ]));
+    const operators: Record<string, string> = { SBST: "SBS Transit", SMRT: "SMRT Buses", TTS: "Tower Transit", GAS: "Go-Ahead" };
+    const descriptions: Record<number, string> = Object.fromEntries(services.map(item => {
+        const operator = operators[item.Operator] ?? pack?.operator ?? item.Operator;
+        const stops = routes.filter(stop => stop.Direction === item.Direction).sort((a, b) => a.StopSequence - b.StopSequence);
+        const distance = stops.length ? Number((stops.at(-1)!.Distance - stops[0].Distance).toFixed(1)) : 0;
+        const duration = stops.length ? Math.max(5, Math.round(estimateBusDuration(stops.length, distance) / 5) * 5) : 0;
+        const name = [category, "Service", code].filter(Boolean).join(" ");
+        const path = item.OriginName && (item.LoopDesc || item.DestinationName)
+            ? item.LoopDesc ? `runs from ${item.OriginName} to ${item.LoopDesc} in a loop`
+                : `runs between ${item.OriginName} and ${item.DestinationName}` : "operates in Singapore";
+        return [item.Direction, (operator ? `Operated by ${operator}, ` : "") + `${name} ${path}`
+            + (stops.length ? `, covering ${stops.length} stops over ${distance} kilometres in about ${duration} minutes.` : ".")];
+    }));
     const description = descriptions[1] ?? descriptions[services[0].Direction];
     return { code, pack, category, description, descriptions, now: Date.now(), routes, services, hyperlapses, maps, timecodes };
 }

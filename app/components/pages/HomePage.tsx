@@ -4,12 +4,14 @@ import LinkedInIcon from "@mui/icons-material/LinkedIn";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
 import YouTubeIcon from "@mui/icons-material/YouTube";
 import { Autocomplete, Box, CircularProgress, IconButton, Stack, TextField, Typography } from "@mui/material";
-import { useHomeSearch } from "../../hooks/useSearch";
-import { filterSearchOptions, formatSearchDistance } from "../../lib/search";
+import { useSearch } from "../../hooks/useSearch";
+import { formatSearchDistance } from "../../lib/format";
+import { getSearchDistance } from "../../lib/geometry";
+import type { SearchOption } from "../../lib/transport";
 import { BusCaplet, StationCaplet } from "../shared/Caplet";
 
 export default function HomePage() {
-    const { options, status, search, setSearch, open, show, close, select, coords, locating, geo, locate } = useHomeSearch();
+    const { options, status, search, setSearch, open, show, close, select, coords, locating, geo, locate } = useSearch();
     return (
         <Box sx={{ py: 5 }}>
             <Autocomplete
@@ -35,7 +37,19 @@ export default function HomePage() {
                 }}
                 loading={status === "loading" || locating}
                 noOptionsText={status === "error" ? "Search unavailable" : coords ? "No nearby matches" : "No matches"}
-                filterOptions={(list, { inputValue: value }) => filterSearchOptions(list, value, coords)}
+                filterOptions={(list, { inputValue: value }) => {
+                    const words = value.trim().toLowerCase().split(/\s+/).filter(Boolean), matches: SearchOption[] = [];
+                    for (const option of list) {
+                        if (!words.every(word => option.words.some(part => part.startsWith(word)))) continue;
+                        if (coords) {
+                            if (option.target) matches.push({ ...option, meters: getSearchDistance(coords, option.target) });
+                        } else {
+                            matches.push(option);
+                            if (matches.length === 30) break;
+                        }
+                    }
+                    return coords ? matches.sort((a, b) => a.meters! - b.meters!).slice(0, 30) : matches;
+                }}
                 onChange={(_, option) => select(option)}
                 renderInput={params => (
                     <TextField

@@ -1,5 +1,5 @@
 import { isbot } from "isbot";
-import { buildPage } from "../lib/analytics";
+import { buildPage } from "../lib/transport";
 
 export async function loadPageView(request: Request) {
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });

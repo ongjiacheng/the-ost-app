@@ -1,14 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useColorScheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
 import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { useColorMode } from "../hooks/useUI";
+import { buildTrainFeatures } from "../lib/geometry";
 
 maplibre.setWorkerUrl(workerUrl);
 
 export const SINGAPORE_BOUNDS: [[number, number], [number, number]] = [[103.600, 1.235], [104.045, 1.475]];
 
-type UseMapLibreOptions = {
+type MapOptions = {
     bounds?: maplibre.LngLatBoundsLike;
     center?: maplibre.LngLatLike;
     zoom?: number;
@@ -20,11 +21,11 @@ type UseMapLibreOptions = {
 
 export function useMapLibre({
     bounds, center, zoom, fitBoundsOptions: fit = { padding: 20 }, disabled = false, dep, onLoad,
-}: UseMapLibreOptions = {}) {
+}: MapOptions = {}) {
     const container = useRef<HTMLDivElement>(null), ref = useRef<maplibre.Map | null>(null);
     const [map, setMap] = useState<maplibre.Map | null>(null);
-    const mode = useColorMode();
-    const load = useEffectEvent((instance: maplibre.Map, scheme: "light" | "dark") => onLoad?.(instance, scheme));
+    const { mode: scheme, systemMode } = useColorScheme(), mode = scheme === "system" ? systemMode : scheme;
+    const load = useEffectEvent((instance: maplibre.Map, theme: "light" | "dark") => onLoad?.(instance, theme));
     const options = useEffectEvent(() => ({ bounds: bounds ?? SINGAPORE_BOUNDS, center, zoom, fit }));
 
     useEffect(() => {
@@ -67,12 +68,8 @@ export function useMapLibre({
         observer.observe(el);
         init();
         return () => {
-            observer.disconnect();
-            clearTimeout(timer);
-            cleanup?.();
-            ref.current = null;
-            setMap(null);
-            instance?.remove();
+            observer.disconnect(); clearTimeout(timer); cleanup?.();
+            ref.current = null; setMap(null); instance?.remove();
         };
     }, [mode, disabled, dep]);
 
@@ -99,4 +96,21 @@ export function useNodeMap(
         },
     });
     return { ...state, source };
+}
+
+export function useTrainAnimation(
+    map: maplibre.Map | null, enabled: boolean, trips: Parameters<typeof buildTrainFeatures>[0],
+    tracks: Record<string, Position[]>, suspended?: Set<string>
+) {
+    useEffect(() => {
+        if (!enabled || !trips.length) return;
+        const source = map?.getSource<maplibre.GeoJSONSource>("trains");
+        if (!source) return;
+        const update = () => source.setData({
+            type: "FeatureCollection", features: buildTrainFeatures(trips, tracks, Date.now() / 1000, suspended),
+        });
+        update();
+        const timer = setInterval(update, 100);
+        return () => clearInterval(timer);
+    }, [map, enabled, trips, tracks, suspended]);
 }

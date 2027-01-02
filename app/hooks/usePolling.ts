@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { setCache } from "../lib/cache";
 
 export function usePolling(key: unknown, interval: number, load: (signal: AbortSignal) => Promise<void>, align = false) {
@@ -15,6 +15,16 @@ export function usePolling(key: unknown, interval: number, load: (signal: AbortS
         void refresh();
         return () => { controller.abort(); clearTimeout(timer); };
     }, [key, interval, align]);
+}
+
+export function useClock(now?: number, enabled = true) {
+    const [time, setTime] = useState(() => now ?? Date.now());
+    useEffect(() => {
+        if (!enabled) return;
+        const timer = setInterval(() => setTime(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [enabled]);
+    return time;
 }
 
 export function useLoaderCache(key: string, data: unknown, ttl = Infinity) {

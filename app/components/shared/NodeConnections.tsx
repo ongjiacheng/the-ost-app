@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
-import { formatSearchDistance } from "../../lib/search";
+import { formatSearchDistance } from "../../lib/format";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import { ExitCaplet } from "./Caplet";
 import BusServices from "../bus/BusServices";

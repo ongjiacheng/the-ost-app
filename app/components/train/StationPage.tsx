@@ -1,9 +1,10 @@
+import { useMemo } from "react";
 import Chip from "@mui/material/Chip";
 import { useNodeDetails } from "../../hooks/useNode";
-import { useStationRealtime } from "../../hooks/useTrain";
-import { trainLines } from "../../lib/train";
+import { useTrainRealtime } from "../../hooks/useTrain";
+import { buildRealtimeStation, buildTrainAlerts, trainLines } from "../../lib/train";
 import { serviceHref } from "../../lib/transport";
-import { useStationMap } from "../../maps/useStationMap";
+import { useStationMap } from "../../maps/useTrainMap";
 import { StationCaplet } from "../shared/Caplet";
 import Header from "../shared/Header";
 import NodePage from "../shared/NodePage";
@@ -16,9 +17,11 @@ export default function StationPage({ data }: { data: Awaited<ReturnType<typeof 
     const details = useNodeDetails("train", {
         code: station.codes[0], codes: station.codes.join(" "), name: station.name, coordinates: station.coordinates,
     });
-    const realtime = useStationRealtime(station, trips);
+    const feed = useTrainRealtime(station.lines);
+    const state = useMemo(() => buildRealtimeStation(station.timings, trips, feed), [station.timings, trips, feed]);
+    const alerts = useMemo(() => buildTrainAlerts(feed?.alerts ?? [], station.lines, station.codes), [feed, station.lines, station.codes]);
     const map = useStationMap({
-        station, network, tracks, runs: realtime.runs, suspended: realtime.suspended, volume: details.volume, focus: details.focus,
+        station, network, tracks, runs: state.runs, suspended: state.suspended, volume: details.volume, focus: details.focus,
     });
     const label = `Map of ${station.codes.join(" ")} ${station.name}, platforms `
         + station.platformGroups.flatMap(group => group.labels.map(item => item.label)).join(", ");
@@ -26,7 +29,7 @@ export default function StationPage({ data }: { data: Awaited<ReturnType<typeof 
         <NodePage
             details={details} map={map} label={label}
             timings={<StationTimings
-                station={{ ...station, timings: realtime.timings }} trips={realtime.trips} alerts={realtime.alerts} now={now}
+                station={{ ...station, timings: state.timings }} trips={state.trips} alerts={alerts} now={now}
             />}
             tabs={[
                 {

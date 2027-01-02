@@ -1,11 +1,8 @@
 import stations from "../assets/stations.json";
-import { slugifyStation, compareNumeric } from "./format";
-import { nodeHref } from "./transport";
+import { buildSearchMatch, compareNumeric, slugifyStation } from "./format";
 import type { Position, Feature, FeatureCollection, LineString } from "geojson";
 import holidays from "../assets/holidays.json";
 import { getSgtMidnight, columns, formatTime, getDayType } from "./time";
-import { getSearchDistance, type Coordinates, type SearchEntry, buildSearchMatch } from "./search";
-import type { Video } from "./video";
 import { GTFS_TTL, getCache, loadCache } from "./cache";
 import type { ClientLoaderFunctionArgs } from "react-router";
 import type { loadTrain } from "../server/services.server";
@@ -715,7 +712,7 @@ function buildAdjustedStops(base: number, stops: TrainTrip["stops"], update: Tra
     return out;
 }
 
-export function buildSuspendedStops(alerts: TrainAlert[]) {
+function buildSuspendedStops(alerts: TrainAlert[]) {
     const codes = new Set<string>();
     for (const alert of alerts) {
         if (alert.effect !== "NO_SERVICE") continue;
@@ -829,38 +826,8 @@ export function buildRealtimeStation(
 
 
 
-export function buildStationNearby(slug: string, index: SearchEntry[], videos: Video[]) {
-    const origin = index.find(([, to]) => to === nodeHref("station", slug))?.[2];
-    if (!origin || Array.isArray(origin[0])) return [];
-    const aliases = (key: string) => {
-        const rows = trainStations.get(key) ?? [];
-        return [rows[0]?.english ?? key, ...buildStationCodes(rows)];
-    };
-    return index.flatMap(([, to, target]) => {
-        if (!to.startsWith("/station/") || to === nodeHref("station", slug) || !target || Array.isArray(target[0])) return [];
-        const key = to.slice("/station/".length), rows = trainStations.get(key);
-        if (!rows) return [];
-        const distance = getSearchDistance(origin as Coordinates, target);
-        if (distance > 1000) return [];
-        const video = videos.find(item => [aliases(slug), aliases(key)].every(list => list.some(name => {
-            const title = item.title.toLowerCase();
-            return name.includes(" ") ? title.includes(name.toLowerCase()) : title.split(/[^a-z0-9]+/).includes(name.toLowerCase());
-        })));
-        return [{ code: buildStationCodes(rows).join(" "), name: rows[0].english, distance, video: video?.videoId, services: [] as string[][] }];
-    }).sort((a, b) => a.distance - b.distance);
-}
-
 export function formatTrainLine(line: string) {
     return line.replace(" MRT ", " ").replace(/ LRT Line$/, " LRT");
-}
-
-export function formatTrainHeading(pattern: Pick<TrainPattern, "lineCode" | "name" | "stops">) {
-    if (/\b(?:[A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/.test(pattern.name)) return pattern.name;
-    const end = pattern.stops.at(-1)?.[0];
-    if (end && trainGraph.get(end)?.name.toLowerCase() === pattern.name.trim().toLowerCase()) return `${end} ${pattern.name}`;
-    const code = getTrainStation(slugifyStation(pattern.name))?.flatMap(row => row.code.split(" "))
-        .find(id => id.startsWith(pattern.lineCode));
-    return code ? `${code} ${pattern.name}` : pattern.name;
 }
 
 export function buildTrainBrowse(mode: "all" | "mrt" | "lrt", line: string | undefined, search: string) {
@@ -870,14 +837,6 @@ export function buildTrainBrowse(mode: "all" | "mrt" | "lrt", line: string | und
         row.english, row.chinese, row.malay, row.tamil, row.code, row.code.replace(/\s/g, ""),
         row.english.split(/[^a-z0-9]+/i).map(word => word[0]).join(""),
     ])) })).filter(item => item.stations.length);
-}
-
-export function buildTrainNetwork<T extends { network: FeatureCollection; trips: { lineCode: string }[] }>(data: T, scope: string[]): T {
-    return {
-        ...data,
-        network: { ...data.network, features: data.network.features.filter(item => scope.includes(item.properties?.line)) },
-        trips: data.trips.filter(item => scope.some(id => trainLines[id].prefixes.includes(item.lineCode))),
-    };
 }
 
 export function buildStationSchedules<T extends DailyTimingRow>(station: { codes: string[]; timings: T[] }, time: number) {
@@ -890,13 +849,4 @@ export function buildStationSchedules<T extends DailyTimingRow>(station: { codes
             times: row.trains.filter(train => train.departure + 6000 > time && train.arrival <= time + 5_999_000),
         })) };
     });
-}
-
-export function getTrainFocus(legs: NonNullable<ReturnType<typeof collectTrainLegs>>["legs"], time: number) {
-    for (const leg of legs) {
-        const index = leg.stops.findIndex(({ arrival, departure }, index) => !getTrainStatus(
-            arrival, departure, time, leg.stops.length === leg.pattern.stops.length && index === leg.stops.length - 1
-        ).passed);
-        if (index >= 0) return { key: leg.key, index };
-    }
 }

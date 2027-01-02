@@ -1,12 +1,22 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { useWrapped } from "../../hooks/useUI";
 
 type HeaderProps = { title?: ReactNode; action?: ReactNode; level?: "h2" | "h3"; variant?: "h5" | "h6"; sx?: SxProps<Theme> };
 
 export function SectionHeader({ title, action, level = "h2", variant = level === "h2" ? "h5" : "h6", sx }: HeaderProps) {
-    const { ref, wrapped } = useWrapped(Boolean(title && action));
+    const active = Boolean(title && action), ref = useRef<HTMLDivElement>(null), [state, setState] = useState(false);
+    useEffect(() => {
+        const node = ref.current;
+        if (!active || !node) return;
+        const observer = new ResizeObserver(() => {
+            const first = node.firstElementChild, last = node.lastElementChild;
+            setState(Boolean(first && last && first !== last && last.getBoundingClientRect().top >= first.getBoundingClientRect().bottom - 1));
+        });
+        for (const item of new Set([node, node.firstElementChild, node.lastElementChild])) if (item) observer.observe(item);
+        return () => observer.disconnect();
+    }, [active]);
+    const wrapped = active && state;
     if (!title && !action) return null;
     return (
         <Stack ref={ref} direction="row" sx={[

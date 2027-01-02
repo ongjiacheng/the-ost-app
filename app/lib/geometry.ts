@@ -1,6 +1,14 @@
 import type { Feature, LineString, Position } from "geojson";
 import { slugifyStation } from "./format";
 import type { TrainStation } from "./train";
+import type { Coordinates } from "./transport";
+
+export function getSearchDistance([x, y]: Coordinates, target: Coordinates | Coordinates[]) {
+    const scale = Math.cos(y * Math.PI / 180);
+    const measure = ([u, v]: Coordinates) => Math.hypot((u - x) * scale, v - y) * 111_320;
+    if (!Array.isArray(target[0])) return measure(target as Coordinates);
+    return (target as Coordinates[]).reduce((min, point) => Math.min(min, measure(point)), Infinity);
+}
 
 export function buildBusTracks(
     features: Feature<LineString>[], stops: { lng: number; lat: number; distance: number }[], origin?: Position

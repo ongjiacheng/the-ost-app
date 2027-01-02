@@ -1,9 +1,8 @@
 import type { Feature, FeatureCollection, LineString, Position } from "geojson";
 import { groupBusServices, type StopIndex } from "../lib/bus";
 import { expandRoadName } from "../lib/format";
-import { buildBusTracks, buildTrainTracks } from "../lib/geometry";
+import { buildBusTracks, buildTrainTracks, getSearchDistance } from "../lib/geometry";
 import {
-    buildStationNearby,
     getTrainLine,
     buildStationCodes,
     trainLines,
@@ -13,8 +12,7 @@ import {
     buildTrainTimings,
 } from "../lib/train";
 import { fetchJson } from "./storage.server";
-import type { SearchEntry } from "../lib/search";
-import type { Video } from "../lib/video";
+import { nodeHref, type Coordinates, type SearchEntry, type Video } from "../lib/transport";
 
 export async function loadStop(id: string) {
     if (!/^\d{5}$/.test(id)) throw new Response("Bus stop not found", { status: 404 });
@@ -112,14 +110,30 @@ export async function loadStation(slug: string) {
             });
         }
     }
+    const origin = (index ?? []).find(([, to]) => to === nodeHref("station", slug))?.[2];
+    const aliases = (key: string) => {
+        const rows = trainStations.get(key) ?? [];
+        return [rows[0]?.english ?? key, ...buildStationCodes(rows)];
+    };
+    const nearby = origin && !Array.isArray(origin[0]) ? (index ?? []).flatMap(([, to, target]) => {
+        if (!to.startsWith("/station/") || to === nodeHref("station", slug) || !target || Array.isArray(target[0])) return [];
+        const key = to.slice("/station/".length), rows = trainStations.get(key);
+        if (!rows) return [];
+        const distance = getSearchDistance(origin as Coordinates, target);
+        if (distance > 1000) return [];
+        const video = (videos ?? []).find(item => [aliases(slug), aliases(key)].every(list => list.some(name => {
+            const title = item.title.toLowerCase();
+            return name.includes(" ") ? title.includes(name.toLowerCase()) : title.split(/[^a-z0-9]+/).includes(name.toLowerCase());
+        })));
+        return [{ code: buildStationCodes(rows).join(" "), name: rows[0].english, distance, video: video?.videoId, services: [] as string[][] }];
+    }).sort((a, b) => a.distance - b.distance) : [];
     return {
         station: {
             ...station, chinese: names.chinese, malay: names.malay, tamil: names.tamil, weekly, timings, platformGroups,
             coordinates: station.codes.map(code => locations.get(code)?.coordinates).find(Boolean),
         },
         network: { type: "FeatureCollection" as const, features },
-        now, tracks, trips,
-        nearby: buildStationNearby(slug, index ?? [], videos ?? []),
+        now, tracks, trips, nearby,
         stops: stops.map(stop => ({ ...stop, services: groupBusServices(stop.services) })),
         stations: stations.map(row => ({ ...row, services: groupBusServices(row.services) })),
     };

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Chip, Stack } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { buildCaplets, stopColors } from "../../lib/appearance";
+import { buildCaplets, stopColors } from "../../lib/transport";
 import { lightTrainLines, trainThemeMap } from "../../lib/train";
 import { Link } from "react-router";
 

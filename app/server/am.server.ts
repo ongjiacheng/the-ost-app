@@ -1,6 +1,6 @@
 import { fetchPCNetwork } from "./pc.server";
 import { fetchJson } from "./storage.server";
-import type { Video } from "../lib/video";
+import type { Video } from "../lib/transport";
 
 async function fetchTourVideos(mode: "walking" | "cycling") {
     return (await fetchJson<Video[]>(`${mode}_tours.json`, { error: `Failed to fetch ${mode} tour videos` }))!;

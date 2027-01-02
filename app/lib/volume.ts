@@ -1,6 +1,5 @@
 import type { Position, FeatureCollection } from "geojson";
 import type { Flow, Mode, NodeRef } from "./transport";
-import { getDayType } from "./time";
 import type { BusCall } from "./bus";
 import { getTrainLine, trainLines } from "./train";
 import { buildArc } from "./geometry";
@@ -8,9 +7,9 @@ import { buildArc } from "./geometry";
 export type VolumePeriods = Record<Mode, string[]>;
 export type VolumeData = Record<string, Record<string, [number[], number[]]>>;
 
-export type VolumeFilter = { weekday: boolean; day: boolean; hour: number; days: number };
+type VolumeFilter = { weekday: boolean; day: boolean; hour: number; days: number };
 
-export type VolumeNode = {
+type VolumeNode = {
     id: string | number;
     code: string;
     codes?: string;
@@ -23,7 +22,7 @@ export type VolumeNode = {
     role?: "origin" | "dest";
 };
 
-export type VolumeSegment = VolumeArc & {
+type VolumeSegment = VolumeArc & {
     forward: number;
     backward: number;
     pct?: number;
@@ -31,7 +30,7 @@ export type VolumeSegment = VolumeArc & {
     bpct?: number;
 };
 
-export type VolumeArc = {
+type VolumeArc = {
     from: string;
     to: string;
     fromName: string;
@@ -56,7 +55,7 @@ export type VolumeMap = {
     maxArc: number;
 };
 
-export type TrainNodeInput = { code: string; codes: string; name: string; coordinates: Position; lineCode: string };
+type TrainNodeInput = { code: string; codes: string; name: string; coordinates: Position; lineCode: string };
 
 export type VolumeMeta = { codes?: string; name: string; coordinates: Position };
 
@@ -74,49 +73,6 @@ export type VolumeResult<Q extends VolumeQuery = VolumeQuery> = { data: VolumeDa
         : Q extends BusQuery ? { capacity?: [number[], number[]]; weighted?: VolumeData }
             : { capacity?: Counts; segments?: Counts }
 );
-
-export type VolumeClock = { first: number; last: number; wait: number };
-export type VolumeVisit = { edge: string; offset: number; board: boolean };
-
-export function encodeVolumeQuery(query: VolumeQuery) {
-    const params = new URLSearchParams({ Mode: query.mode });
-    if ("node" in query) query.node.forEach(code => params.append("Node", code));
-    else {
-        if (query.mode === "train") {
-            if (query.line) params.set("Line", query.line);
-        } else if (query.service && query.direction) {
-            params.set("Service", query.service);
-            params.set("Direction", String(query.direction));
-        }
-        query.origins.forEach(code => params.append("Origin", code));
-        query.dests.forEach(code => params.append("Destination", code));
-    }
-    return params.toString();
-}
-
-export function decodeVolumeQuery(params: URLSearchParams): VolumeQuery {
-    const mode = params.get("Mode") === "train" ? "train" : "bus";
-    const list = (key: string) => params.getAll(key).map(code => code.trim()).filter(Boolean);
-    const node = list("Node");
-    if (node.length) return { mode, node };
-    const valid = (code: string) => mode === "train" || /^\d{5}$/.test(code);
-    const origins = list("Origin").filter(valid), dests = list("Destination").filter(valid);
-    return mode === "train" ? { mode, origins, dests, line: params.get("Line")?.trim().toUpperCase() }
-        : { mode, origins, dests, service: params.get("Service")?.trim() ?? "", direction: Number(params.get("Direction")) };
-}
-
-export function volumeKey(scope: string, period: string) {
-    return period ? `${scope}&Period=${encodeURIComponent(period)}` : scope;
-}
-
-export function countVolumeDays(period: string, weekday: boolean) {
-    if (!period) return 1;
-    const year = Number(period.slice(0, 4)), month = Number(period.slice(4));
-    const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    let days = 0;
-    for (let i = 1; i <= total; i++) if ((getDayType(Date.UTC(year, month - 1, i)) === "WD") === weekday) days++;
-    return days;
-}
 
 export function getVolumeCount(counts: number[] | undefined, { day, hour, days = 1 }: { day: boolean; hour: number; days?: number }) {
     return Math.round((counts?.length
@@ -515,27 +471,4 @@ export function buildTrainScope(
         };
     }
     return { from, to, same, tracks, target, query };
-}
-
-export function buildTrainOffsets(visits: VolumeVisit[], clocks: Record<string, [VolumeClock, VolumeClock]>, day: 0 | 1) {
-    if (!visits.length) return null;
-    let wait = 0, first = -Infinity, previous = 0;
-    const result: { edge: string; offset: number; first: number }[] = [];
-    for (const visit of visits) {
-        const clock = clocks[visit.edge]?.[day];
-        if (!clock || !Number.isFinite(clock.first)) return null;
-        if (visit.board) wait += clock.wait;
-        const offset = visit.offset + wait;
-        first = Math.max(clock.first, first + offset - previous);
-        result.push({ edge: visit.edge, offset, first });
-        previous = offset;
-    }
-    return { visits: result, last: clocks[visits[0].edge][day].last };
-}
-
-export function addTrainVolume(hours: number[], hour: number, count: number, visit: { offset: number; first: number }, last: number) {
-    const start = hour * 3600 + visit.offset + (last >= 86400 && hour * 3600 <= last - 86400 ? 86400 : 0);
-    const bucket = Math.floor(Math.max(start, visit.first) / 3600), share = Math.min(count, count * ((bucket + 1) * 3600 - start) / 3600);
-    hours[bucket % 24] += share;
-    if (share < count) hours[(bucket + 1) % 24] += count - share;
 }

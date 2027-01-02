@@ -1,6 +1,6 @@
 import { createTheme, responsiveFontSizes } from "@mui/material/styles";
 import type {} from "@mui/x-data-grid/themeAugmentation";
-import { common } from "../../lib/appearance";
+import { common } from "../../lib/transport";
 
 const palette = {
     common,

@@ -68,7 +68,10 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
             }
             map={
                 <MediaLayout>
-                    <MapView ref={container} label={`Map of bus service ${service.ServiceNo} direction ${service.Direction}`}>
+                    <MapView
+                        ref={container} variant={active ? "overview" : undefined}
+                        label={`Map of bus service ${service.ServiceNo} direction ${service.Direction}`}
+                    >
                         {overlay && <VolumeOverlay volume={overlay} onFlow={volume.setFlow} onClear={() => volume.setSelected(null)} />}
                     </MapView>
                     {view === "info" && video && (

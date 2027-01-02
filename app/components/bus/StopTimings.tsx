@@ -1,11 +1,12 @@
+import { useMemo, useState } from "react";
 import { Box, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
-import { useStopTimings } from "../../hooks/useBus";
+import { useClock } from "../../hooks/usePolling";
 import BusArrivalDisplay from "./BusArrival";
-import { columns, weekdays } from "../../lib/time";
+import { columns, getDayType, weekdays } from "../../lib/time";
 import { serviceHref } from "../../lib/transport";
 import NodeTimings from "../shared/NodeTimings";
 import { Link as RouterLink } from "react-router";
-import type { BusArrival, StopIndex } from "../../lib/bus";
+import { buildStopTimings, type BusArrival, type StopIndex } from "../../lib/bus";
 
 type Props = {
     stop: Pick<StopIndex, "code" | "schedules">;
@@ -14,7 +15,9 @@ type Props = {
 };
 
 export default function StopTimings({ stop, now, services }: Props) {
-    const { code } = stop, { time, rows, available, weekly, current, schedules, setWeekly } = useStopTimings(stop, now, services);
+    const { code } = stop, [selection, setWeekly] = useState<boolean>(), time = useClock(now);
+    const { rows, available, weekly, schedules } = useMemo(() => buildStopTimings(stop, services, selection), [stop, services, selection]);
+    const current = getDayType(time, 3);
     return (
         <NodeTimings label="Bus" weekly={weekly} onChange={setWeekly} refresh={services}>
             {weekly ? !schedules.length ? <Typography role="status" sx={{ py: 1 }}>Schedule unavailable</Typography> : (

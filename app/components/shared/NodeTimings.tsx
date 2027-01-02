@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Box, Paper } from "@mui/material";
-import { useRefreshHighlight } from "../../hooks/useNode";
+import { useTheme } from "@mui/material/styles";
 import Tabs from "./Tabs";
 import { SectionHeader } from "./Section";
 
@@ -9,7 +9,12 @@ type Props = {
 };
 
 export default function NodeTimings({ label, weekly, onChange, refresh, children }: Props) {
-    const ref = useRefreshHighlight(refresh), title = `${label} schedules`;
+    const ref = useRef<HTMLDivElement>(null), { palette } = useTheme(), title = `${label} schedules`;
+    useEffect(() => {
+        if (!refresh || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const animation = ref.current?.animate([{ borderColor: palette.secondary.light, offset: 0 }], 1000);
+        return () => animation?.cancel();
+    }, [refresh, palette.secondary.light]);
     return (
         <Paper
             ref={ref} component="section" aria-label={title}

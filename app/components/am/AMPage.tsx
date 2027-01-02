@@ -1,16 +1,16 @@
+import { useMemo, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { Box, Container, Typography } from "@mui/material";
-import { usePCBrowse } from "../../hooks/usePC";
 import { slugifyStation } from "../../lib/format";
-import { pcHref, pcThemeMap } from "../../lib/pc";
+import { buildPCBrowse, pcHref, pcThemeMap } from "../../lib/pc";
 import { resolveStation } from "../../lib/train";
-import { useCycleMap } from "../../maps/useCycleMap";
+import { useCycleMap } from "../../maps/usePCMap";
 import { BrowseCard, BrowseCategories, BrowseGrid } from "../shared/Browse";
 import { CapletText, StationCaplet } from "../shared/Caplet";
 import Header from "../shared/Header";
 import MapView from "../shared/MapView";
 import Section from "../shared/Section";
-import type { Video } from "../../lib/video";
+import type { Video } from "../../lib/transport";
 
 function WalkingTitle({ text }: { text: string }) {
     const parts = text.split(/\s+(?:→|->|to|[-–—])\s+/i).map(part => resolveStation(
@@ -29,7 +29,8 @@ function WalkingTitle({ text }: { text: string }) {
 
 export default function AMPage({ videos, network }: { videos: Video[]; network?: FeatureCollection }) {
     const cycle = Boolean(network), title = cycle ? "Cycle" : "Walk";
-    const { route, setRoute, search, setSearch, routes, rows, filtered } = usePCBrowse(network);
+    const [route, setRoute] = useState("all"), [search, setSearch] = useState("");
+    const { routes, rows, network: filtered } = useMemo(() => buildPCBrowse(network, route, search), [network, route, search]);
     const map = useCycleMap(filtered, pcThemeMap[route]);
     return (
         <Container sx={{ pb: 2 }}>

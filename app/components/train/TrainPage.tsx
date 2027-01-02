@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import { FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
-import { useTrainBrowse, useTrainService, type TrainMode } from "../../hooks/useTrain";
-import { formatTrainLine, getTrainLine, getTrainStation, buildStationCodes, trainLines } from "../../lib/train";
+import { useTrainService } from "../../hooks/useTrain";
+import { buildStationCodes, buildTrainBrowse, formatTrainLine, getTrainLine, getTrainStation, trainLines } from "../../lib/train";
 import { nodeHref, serviceHref } from "../../lib/transport";
 import { getVolumeScale, groupTrainVolumes } from "../../lib/volume";
 import { useTrainMap } from "../../maps/useTrainMap";
@@ -16,11 +17,17 @@ import VolumeTable from "../volume/VolumeTable";
 import TrainAlerts from "./TrainAlerts";
 import type { loadTrain } from "../../server/services.server";
 
-export default function TrainPage({ data, mode = "all" }: { data: Awaited<ReturnType<typeof loadTrain>>; mode?: TrainMode }) {
-    const { line } = data, lrt = line ? line.endsWith("LRT") : mode === "lrt";
+export default function TrainPage({ data, mode = "all" }: { data: Awaited<ReturnType<typeof loadTrain>>; mode?: "all" | "mrt" | "lrt" }) {
+    const { line } = data, lrt = line ? line.endsWith("LRT") : mode === "lrt", navigate = useNavigate();
     const label = line ? (lrt ? "LRT" : "MRT") : mode === "all" ? "Train" : mode.toUpperCase();
-    const group = line ? getTrainLine(line) : undefined;
-    const { search, setSearch, groups, scope, select } = useTrainBrowse(mode, line);
+    const group = line ? getTrainLine(line) : undefined, [search, setSearch] = useState("");
+    const groups = useMemo(() => buildTrainBrowse(mode, line, search), [mode, line, search]);
+    const scope = useMemo(() => Object.keys(trainLines).filter(id => mode === "all" || id.endsWith("LRT") === (mode === "lrt")), [mode]);
+    const select = (id: string) => {
+        if (id === (line ?? mode)) return;
+        const to = id === "all" ? "/train" : id === "mrt" || id === "lrt" ? `/train/${id}` : serviceHref({ mode: "train", code: id });
+        navigate(to, { preventScrollReset: true });
+    };
     const { view, pick, volume, browsing, overlay, target, lock, alerts, suspended, change, setFrom, setTo } = useTrainService(data, scope);
     const map = useTrainMap({ ...browsing, scope, suspended, volume: overlay, target, onSelect: volume.setSelected });
     const { from, to } = pick, both = from === "ALL" && to === "ALL";

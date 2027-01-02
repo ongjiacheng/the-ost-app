@@ -1,18 +1,15 @@
+import { useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { Box, Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
-import { useStationTimings } from "../../hooks/useTrain";
+import { useClock } from "../../hooks/usePolling";
+import { useTrainCrowd } from "../../hooks/useTrain";
 import CrowdIndicator from "../shared/CrowdIndicator";
 import { columns, weekdays } from "../../lib/time";
 import {
-    trainGraph,
-    trainLoadMap,
-    type TrainAlert,
-    type TrainPattern,
-    type RealtimeTimingRow,
-    buildStationRows,
-    type WeeklyTimingRow,
+    buildStationRows, buildStationSchedules, trainGraph, trainLoadMap,
+    type RealtimeTimingRow, type TrainAlert, type TrainPattern, type WeeklyTimingRow,
 } from "../../lib/train";
 import { nodeHref } from "../../lib/transport";
 import { StationCaplet } from "../shared/Caplet";
@@ -30,7 +27,10 @@ type Props = {
 };
 
 export default function StationTimings({ station, trips, alerts, now }: Props) {
-    const { time, selected, setSelected, crowd, schedules, weekly, setWeekly } = useStationTimings(station, now);
+    const time = useClock(now), [selection, setWeekly] = useState<boolean>();
+    const [selected, setSelected] = useState<{ code: string; trip: number; run: number; departure: number } | null>(null);
+    const crowd = useTrainCrowd(station.lines), schedules = useMemo(() => buildStationSchedules(station, time), [station, time]);
+    const weekly = selection ?? !schedules.some(({ entries }) => entries.some(row => row.times.length || row.suspended));
     return (
         <>
             <NodeTimings label="Train" weekly={weekly} onChange={setWeekly}>

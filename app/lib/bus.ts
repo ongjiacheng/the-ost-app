@@ -1,20 +1,13 @@
 import busPackage from "../assets/bus_package.json";
 import busType from "../assets/bus_type.json";
-import type { CallRef } from "./transport";
+import type { CallRef, Timecode } from "./transport";
 import type { FeatureCollection, Point, Position } from "geojson";
 import { getDayType, formatClock } from "./time";
-import type { Timecode, PlaybackStatus } from "./video";
-import { compareNumeric } from "./format";
-import { buildSearchMatch } from "./search";
+import { buildSearchMatch, compareNumeric } from "./format";
 
 export { busPackage, busType };
 
 export const busCode = /^(\d+)([A-Za-z]?)$/;
-
-export function formatBusRoute(service: BusService) {
-    const { OriginName: origin, LoopDesc: loop, DestinationName: destination } = service;
-    return `${origin} ${loop ? "↺" : "→"} ${loop || destination}`;
-}
 
 export function getBusType(code: string) {
     return busType.find(item => item.services.flat().includes(code));
@@ -136,10 +129,6 @@ export function buildBusCalls(stops: BusStop[], direction: number, times: Timeco
     });
 }
 
-export function resolveBusCall(stops: BusStop[], params: URLSearchParams) {
-    return stops.filter(stop => stop.BusStopCode === params.get("stop"))[Math.max(0, Number(params.get("visit") || 1) - 1)];
-}
-
 export function selectBusDirection(routes: BusStop[], services: BusService[], params: URLSearchParams, now: number, target?: BusStop) {
     if (services.length === 1) return services[0].Direction;
     if (target?.Direction) return target.Direction;
@@ -175,51 +164,52 @@ export function formatBusArrival(
     return seconds <= 0 ? "Now" : formatClock(seconds, true);
 }
 
-export function formatBusMeta(type?: string, load?: string): string {
-    return [
-        type && busTypeMap[type] && `${busTypeMap[type]}${type === "BD" ? "" : " Deck"}`,
-        load && busLoadMap[load] && `${busLoadMap[load].label} Load`,
-    ].filter(Boolean).join(" | ");
-}
-
 export function getBusPredictions(service: BusArrival["Services"][number]) {
     return [service.NextBus, service.NextBus2, service.NextBus3];
 }
 
-export function buildStopSchedule(stop: Pick<StopIndex, "code" | "schedules">) {
-    const { code } = stop;
-    return Object.entries(stop.schedules ?? {}).map(([service, rows]) => [
-        service,
-        rows.filter((row, i) => !row.hidden && (
-            row.destination !== code || i !== rows.findLastIndex(item => item.origin === row.origin && item.destination === code)
-        )),
-    ] as const).filter(([, rows]) => rows.length).sort(([a], [b]) => compareNumeric(a, b));
-}
-
-export function buildStopRows(services: BusArrival["Services"], schedules: StopIndex["schedules"]) {
-    return services.flatMap(service => {
-        const rows = schedules?.[service.ServiceNo] ?? [];
+export function buildStopTimings(
+    stop: Pick<StopIndex, "code" | "schedules">, services: BusArrival["Services"] | undefined, selection: boolean | undefined
+) {
+    const rows = services?.flatMap(service => {
+        const list = stop.schedules?.[service.ServiceNo] ?? [];
         const arrivals = getBusPredictions(service)
             .filter(bus => Number.isFinite(Date.parse(bus?.EstimatedArrival)))
             .map(bus => {
-                const visits = [...rows.entries()].filter(([, row]) =>
+                const visits = [...list.entries()].filter(([, row]) =>
                     row.origin === bus.OriginCode && row.destination === bus.DestinationCode
                 );
-                const match = rows.length === 1 ? [0, rows[0]] as const : visits.length === 1 ? visits[0]
+                const match = list.length === 1 ? [0, list[0]] as const : visits.length === 1 ? visits[0]
                     : visits.slice(0, -1).some(([, row]) => row.hidden) ? undefined : visits[Number(bus.VisitNumber) - 1];
                 return { bus, schedule: match?.[1], visit: (match?.[0] ?? 0) + 1 };
             });
-        if (!arrivals.length || arrivals.some(item => !item.schedule?.label)) {
-            return [{ service, label: undefined, arrivals }];
-        }
-        return rows.flatMap(row => {
+        if (!arrivals.length || arrivals.some(item => !item.schedule?.label)) return [{ service, label: undefined, arrivals }];
+        return list.flatMap(row => {
             const group = arrivals.filter(item => item.schedule === row);
             return group.length ? [{ service, label: row.label, arrivals: group }] : [];
         });
     });
+    const available = rows?.some(row => row.arrivals.length), weekly = selection ?? (services !== undefined && !available);
+    const schedules = weekly ? Object.entries(stop.schedules ?? {}).map(([service, list]) => [
+        service,
+        list.filter((row, i) => !row.hidden && (
+            row.destination !== stop.code || i !== list.findLastIndex(item => item.origin === row.origin && item.destination === stop.code)
+        )),
+    ] as const).filter(([, list]) => list.length).sort(([a], [b]) => compareNumeric(a, b)) : [];
+    return { rows, available, weekly, schedules };
 }
 
-export function sampleBusStops(stops: BusCall[], service: BusService, now: number) {
+export async function fetchBusArrivals(code: string, signal: AbortSignal, service?: string): Promise<BusArrival> {
+    const params = new URLSearchParams({ BusStopCode: code });
+    if (service) params.set("ServiceNo", service);
+    const response = await fetch(`/api/bus-arrival?${params}`, { signal });
+    if (!response.ok) throw new Error(`Bus arrival request failed: ${response.status}`);
+    return response.json();
+}
+
+export async function buildBusPositions(
+    stops: BusCall[], service: BusService, load: (code: string) => Promise<BusArrival>, now = Date.now()
+): Promise<BusPosition[] | null> {
     if (!stops.length) return [];
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Singapore", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
     const values = (service[
@@ -231,12 +221,8 @@ export function sampleBusStops(stops: BusCall[], service: BusService, now: numbe
     const start = stops.length > 1 ? stops.length - 2 : 0, sampled: BusCall[] = [stops[start]];
     for (let i = start - 1; i > 0; i--) if (sampled.at(-1)!.Distance - stops[i].Distance >= spacing) sampled.push(stops[i]);
     if (stops.length > 1 && sampled.at(-1)!.Distance > spacing && sampled.at(-1) !== stops[1]) sampled.push(stops[1]);
-    return sampled.reverse();
-}
-
-export function buildBusPositions(
-    sampled: BusCall[], service: BusService, settled: PromiseSettledResult<BusArrival>[]
-): BusPosition[] | null {
+    sampled.reverse();
+    const settled = await Promise.allSettled(sampled.map(stop => load(stop.code)));
     if (settled.every(item => item.status === "rejected")) return null;
 
     const groups = settled.flatMap((result, index) => {
@@ -296,19 +282,6 @@ const busOperator = Object.values(operators).map(name => {
     return { name, services: Array.from({ length: Math.ceil(list.length / 8) }, (_, i) => list.slice(i * 8, (i + 1) * 8)) };
 });
 
-export function formatBusDescription(code: string, service: BusService, routes: BusStop[]) {
-    const operator = operators[service.Operator] ?? busPackage.find(item => item.services.flat().includes(code))?.operator ?? service.Operator;
-    const stops = routes.filter(stop => stop.Direction === service.Direction).sort((a, b) => a.StopSequence - b.StopSequence);
-    const distance = stops.length ? Number((stops.at(-1)!.Distance - stops[0].Distance).toFixed(1)) : 0;
-    const duration = stops.length ? Math.max(5, Math.round(estimateBusDuration(stops.length, distance) / 5) * 5) : 0;
-    const name = [getBusType(code)?.type, "Service", code].filter(Boolean).join(" ");
-    const path = service.OriginName && (service.LoopDesc || service.DestinationName)
-        ? service.LoopDesc ? `runs from ${service.OriginName} to ${service.LoopDesc} in a loop`
-            : `runs between ${service.OriginName} and ${service.DestinationName}` : "operates in Singapore";
-    return (operator ? `Operated by ${operator}, ` : "") + `${name} ${path}`
-        + (stops.length ? `, covering ${stops.length} stops over ${distance} kilometres in about ${duration} minutes.` : ".");
-}
-
 export function buildBusBrowse(view: "type" | "package" | "operator", hash: string, search: string) {
     const groups: { name: string; services: (string | null)[][]; operator?: string; depot?: string }[] =
         view === "package" ? busPackage : view === "operator" ? busOperator : busType;
@@ -320,26 +293,4 @@ export function buildBusBrowse(view: "type" | "package" | "operator", hash: stri
         return { ...item, services: Array.from({ length: Math.ceil(matches.length / width) }, (_, i) => matches.slice(i * width, (i + 1) * width)) };
     }).filter(item => item.services.length);
     return { groups, group, rows };
-}
-
-export function buildBusStatuses(route: Pick<BusCall, "time">[], time: number): PlaybackStatus[] {
-    let earliest = Infinity, next: number | null = null;
-    const statuses: PlaybackStatus[] = [];
-    route.forEach(({ time: at }, index) => {
-        statuses.push(at !== undefined && at + 3 <= time ? "previous" : "later");
-        if (at !== undefined && at + 3 > time && at < earliest) [earliest, next] = [at, index];
-    });
-    if (next !== null) statuses[next] = time >= earliest ? "current" : "next";
-    return statuses;
-}
-
-export function buildCallArrivals(call: BusCall, service: BusService, arrival: BusArrival | null | undefined) {
-    if (!arrival) return arrival;
-    const row = arrival.Services.find(item => item.ServiceNo === `${call.ServiceNo}${call.ServiceSuffix}`);
-    return row ? getBusPredictions(row).filter(bus =>
-        Number.isFinite(Date.parse(bus?.EstimatedArrival))
-        && (!service.OriginCode || bus.OriginCode === service.OriginCode)
-        && (!service.DestinationCode || bus.DestinationCode === service.DestinationCode)
-        && (!call.repeated || Number(bus.VisitNumber || 1) === call.visit)
-    ) : [];
 }

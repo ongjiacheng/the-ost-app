@@ -1,9 +1,12 @@
+import { useEffect, useRef } from "react";
 import Button from "@mui/material/Button";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import Typography from "@mui/material/Typography";
-import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
+import {
+    isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useNavigation, useRouteError,
+} from "react-router";
 import AppShell from "./components/shared/AppShell";
-import { usePageViews } from "./hooks/useUI";
+import { buildPage } from "./lib/transport";
 import "@fontsource/inter/300.css";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
@@ -35,7 +38,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function Root() {
-    usePageViews();
+    const location = useLocation(), navigation = useNavigation(), previous = useRef<string | null>(null);
+    useEffect(() => {
+        if (navigation.state !== "idle" || previous.current === location.pathname) return;
+        previous.current = location.pathname;
+        const path = buildPage(location.pathname);
+        if (!import.meta.env.PROD || !path) return;
+        void fetch("/api/page-view", {
+            method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+            body: JSON.stringify({ path, id: crypto.randomUUID() }),
+        }).catch(() => {});
+    }, [location.pathname, navigation.state]);
     return <AppShell><Outlet /></AppShell>;
 }
 

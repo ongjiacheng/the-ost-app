@@ -1,5 +1,5 @@
 import { saveJson, type Bucket } from "../storage.server";
-import type { Hyperlapse, Video } from "../../lib/video";
+import type { Hyperlapse, Video } from "../../lib/transport";
 
 type YouTubeType = {
     snippet: Pick<Video, "position" | "publishedAt" | "title" | "description">

@@ -1,5 +1,5 @@
 import type { FeatureCollection } from "geojson";
-import { formatPCDescription, type PC, type PCLink } from "../lib/pc";
+import type { PC, PCLink } from "../lib/pc";
 import { fetchJson } from "./storage.server";
 
 export async function fetchPCNetwork() {
@@ -28,5 +28,9 @@ async function loadLinks(pc: PC) {
 export async function loadPC(id: string) {
     const pc = (await fetchPC(id))!;
     const [linked, network] = await Promise.all([loadLinks(pc), fetchPCNetwork()]);
-    return { pc, linked, network, description: formatPCDescription(pc) };
+    const first = pc.direction[0];
+    const description = `${pc.title} is a park connector`
+        + (pc.routes.names.length ? ` along the ${new Intl.ListFormat("en").format(pc.routes.names)}` : "")
+        + (first ? ` connecting ${first.start.pc || first.start.road} and ${first.end.pc || first.end.road}` : "") + ".";
+    return { pc, linked, network, description };
 }

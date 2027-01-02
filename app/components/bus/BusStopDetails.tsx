@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { Box, Link, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
-import { useBusStopDetails, type BusDetailsTab } from "../../hooks/useBus";
-import { groupBusServices, type BusCall, type BusService } from "../../lib/bus";
+import { useBusArrivals } from "../../hooks/useBus";
+import { useClock } from "../../hooks/usePolling";
+import { getBusPredictions, groupBusServices, type BusCall, type BusService } from "../../lib/bus";
 import { columns, weekdays } from "../../lib/time";
 import { nodeHref } from "../../lib/transport";
 import BusArrivalDisplay from "./BusArrival";
@@ -13,7 +15,15 @@ import BusServices from "./BusServices";
 type Props = { stop: BusCall; service: BusService; now: number };
 
 export default function BusStopDetails({ stop, service, now }: Props) {
-    const { tab, change, arrivals, time } = useBusStopDetails(stop, service, now);
+    const [tab, setTab] = useState<"arrivals" | "services" | "timings">("arrivals");
+    const arrival = useBusArrivals(stop.code, service.ServiceNo, tab === "arrivals"), time = useClock(now, tab === "arrivals");
+    const row = arrival?.Services.find(item => item.ServiceNo === `${stop.ServiceNo}${stop.ServiceSuffix}`);
+    const arrivals = !arrival ? arrival : row ? getBusPredictions(row).filter(bus =>
+        Number.isFinite(Date.parse(bus?.EstimatedArrival))
+        && (!service.OriginCode || bus.OriginCode === service.OriginCode)
+        && (!service.DestinationCode || bus.DestinationCode === service.DestinationCode)
+        && (!stop.repeated || Number(bus.VisitNumber || 1) === stop.visit)
+    ) : [];
     const services = groupBusServices(stop.AltSvcNo.map((number, index) => `${number}${stop.AltSvcSuffix[index]}`));
     return (
         <Paper component="section" aria-label={`Details for ${stop.name}`} variant="outlined" sx={{
@@ -25,8 +35,8 @@ export default function BusStopDetails({ stop, service, now }: Props) {
                     component={RouterLink} to={nodeHref("stop", stop.code)}
                     sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}
                 ><BusCaplet code={stop.code} />{stop.name}</Link>}
-                action={<Tabs<BusDetailsTab>
-                    ariaLabel="Selected bus stop information" value={tab} onChange={change}
+                action={<Tabs<"arrivals" | "services" | "timings">
+                    ariaLabel="Selected bus stop information" value={tab} onChange={setTab}
                     options={[
                         { value: "arrivals", label: "Arrivals" }, { value: "timings", label: "First / Last" },
                         { value: "services", label: "Other Services" },

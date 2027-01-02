@@ -1,11 +1,11 @@
 import type { Feature, Position } from "geojson";
-import { formatBusRoute, type BusGeoJson, type BusRoute } from "../../lib/bus";
+import type { BusGeoJson, BusRoute } from "../../lib/bus";
 import { compareNumeric } from "../../lib/format";
 import { pcHref } from "../../lib/pc";
 import { getTrainLine, buildStationCodes, trainLines, trainStations, type TrainSchedule } from "../../lib/train";
 import { nodeHref, serviceHref } from "../../lib/transport";
 import { saveJson, saveText, type Bucket } from "../storage.server";
-import type { SearchEntry } from "../../lib/search";
+import type { SearchEntry } from "../../lib/transport";
 
 export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) => void) {
     const lines = Object.keys(trainLines), total = lines.length + 3;
@@ -44,7 +44,7 @@ export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) =>
         for (const route of routes.sort((a, b) => a.Direction - b.Direction)) {
             pages.set(
                 `${serviceHref({ mode: "bus", code: number })}?direction=${route.Direction}`,
-                `${number} ${formatBusRoute(route)}`
+                `${number} ${route.OriginName} ${route.LoopDesc ? "↺" : "→"} ${route.LoopDesc || route.DestinationName}`
             );
         }
     }

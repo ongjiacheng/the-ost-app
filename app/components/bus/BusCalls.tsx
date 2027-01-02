@@ -9,7 +9,7 @@ import { BusCaplet, StationCaplet } from "../shared/Caplet";
 import { Link as RouterLink } from "react-router";
 import BusStopDetails from "./BusStopDetails";
 import type { BusCall, BusService } from "../../lib/bus";
-import type { PlaybackStatus } from "../../lib/video";
+import type { PlaybackStatus } from "../../lib/transport";
 
 type Props = {
     route: BusCall[]; service: BusService; now: number; statuses: PlaybackStatus[]; target?: number;

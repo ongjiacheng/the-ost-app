@@ -1,19 +1,33 @@
+import { useMemo, useState } from "react";
 import { Container, Link, Paper, Table, TableBody, TableCell, TableRow, Typography } from "@mui/material";
-import { useBusBrowse } from "../../hooks/useBus";
+import { buildBusBrowse } from "../../lib/bus";
 import { serviceHref } from "../../lib/transport";
-import { useBusIndexMap } from "../../maps/useBusIndexMap";
+import { useBusIndexMap } from "../../maps/useBusMap";
 import Tabs from "../shared/Tabs";
 import { BrowseCategories } from "../shared/Browse";
 import Header from "../shared/Header";
 import MapView from "../shared/MapView";
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import Section from "../shared/Section";
 import type { loadBusIndex } from "../../server/services.server";
 
 const views = [{ value: "operator", label: "Operator" }, { value: "type", label: "Type" }, { value: "package", label: "Package" }];
 
 export default function BusIndex({ data }: { data: Awaited<ReturnType<typeof loadBusIndex>> }) {
-    const { search, setSearch, view, groups, group, rows, change, select } = useBusBrowse();
+    const [search, setSearch] = useState(""), [params, setParams] = useSearchParams(), location = useLocation(), navigate = useNavigate();
+    const raw = params.get("view"), view = raw === "package" || raw === "operator" ? raw : "type";
+    const { groups, group, rows } = useMemo(() => {
+        try { return buildBusBrowse(view, decodeURIComponent(location.hash.replace(/^#/, "")), search); }
+        catch { return buildBusBrowse(view, "", search); }
+    }, [view, location.hash, search]);
+    const change = (next: string) => setParams(prev => {
+        const nextParams = new URLSearchParams(prev);
+        nextParams.set("view", next);
+        return nextParams;
+    }, { preventScrollReset: true });
+    const select = (name: string) => navigate({
+        pathname: location.pathname, search: location.search, hash: name ? encodeURIComponent(`${view}-${name}`) : "",
+    }, { preventScrollReset: true });
     const map = useBusIndexMap(data.stops);
     return (
         <Container sx={{ pb: 2 }}>

@@ -2,7 +2,7 @@ import Chip from "@mui/material/Chip";
 import { useNodeDetails } from "../../hooks/useNode";
 import { useBusArrivals } from "../../hooks/useBus";
 import { nodeHref, serviceHref } from "../../lib/transport";
-import { useStopMap } from "../../maps/useStopMap";
+import { useStopMap } from "../../maps/useBusMap";
 import { BusCaplet, ExitCaplet, StationCaplet } from "../shared/Caplet";
 import Header from "../shared/Header";
 import { Link as RouterLink } from "react-router";
