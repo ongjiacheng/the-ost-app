@@ -64,6 +64,7 @@ export default function TrainPage({ data, mode = "all" }: { data: Awaited<Return
                         ? [{ label: "Home", to: "/" }, { label, to: lrt ? "/train/lrt" : "/train/mrt" }, { label: line }]
                         : mode === "all" ? [{ label: "Home", to: "/" }, { label: "Train" }]
                             : [{ label: "Home", to: "/" }, { label: "Train", to: "/train" }, { label }]}
+                    badge={line && <StationCaplet code={line} large />}
                     title={group ? formatTrainLine(group.line) : label}
                     description="Select a station on the map, follow scheduled train positions, or browse the station list below."
                 />

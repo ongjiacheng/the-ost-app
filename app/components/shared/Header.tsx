@@ -1,15 +1,15 @@
 import { Link as RouterLink } from "react-router";
 import { Children } from "react";
-import { Breadcrumbs, Link, Stack, Typography } from "@mui/material";
+import { Box, Breadcrumbs, Link, Stack, Typography } from "@mui/material";
 
 type BreadcrumbItem = { label: string; to?: string; };
 
 type Props = {
-    breadcrumbs: BreadcrumbItem[]; title: React.ReactNode;
+    breadcrumbs: BreadcrumbItem[]; badge?: React.ReactNode; title: React.ReactNode;
     description?: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode;
 };
 
-export default function Header({ breadcrumbs, title, description, action, children }: Props) {
+export default function Header({ breadcrumbs, badge, title, description, action, children }: Props) {
     const details = Children.toArray(children).length > 0;
     const control = action && <Stack direction="row" sx={{ alignItems: "center", ml: { md: "auto" } }}>{action}</Stack>;
     return (
@@ -33,9 +33,10 @@ export default function Header({ breadcrumbs, title, description, action, childr
                         component="h1" variant="h3"
                         sx={{
                             display: "flex", flexWrap: "wrap", alignItems: "center",
-                            justifyContent: { xs: "center", md: "flex-start" }, gap: 1, overflowWrap: "anywhere",
+                            justifyContent: { xs: "center", md: "flex-start" }, columnGap: 2, rowGap: 1, overflowWrap: "anywhere",
                         }}
                     >
+                        {badge && <Box component="span" sx={{ display: "inline-flex", "& .MuiChip-root": { fontSize: "0.75em" } }}>{badge}</Box>}
                         {title}
                     </Typography>
                     {!details && control}

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Chip, Stack, Typography } from "@mui/material";
 import { useBusService } from "../../hooks/useBus";
-import { getBusOperator, busThemeMap, getBusType } from "../../lib/bus";
+import { getBusOperator, busThemeMap, formatBusRoute, getBusType } from "../../lib/bus";
 import { nodeHref } from "../../lib/transport";
 import { useBusMap } from "../../maps/useBusMap";
 import Tabs from "../shared/Tabs";
@@ -32,8 +32,9 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
             mode="bus" title="Bus Stops" view={view} onChange={change}
             header={
                 <Header
-                    breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus", to: "/bus" }, { label: code }]}
-                    title={`Bus Service ${code}`}
+                    breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus", to: "/bus" }, { label: [category, code].filter(Boolean).join(" ") }]}
+                    badge={<BusCaplet code={code} large />}
+                    title={formatBusRoute(service)}
                     description={descriptions[direction] ?? description}
                     action={services.length > 1 && (
                         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>

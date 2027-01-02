@@ -9,6 +9,11 @@ export { busPackage, busType };
 
 export const busCode = /^(\d+)([A-Za-z]?)$/;
 
+export function formatBusRoute(service: BusService) {
+    const { OriginName: origin, LoopDesc: loop, DestinationName: destination } = service;
+    return `${origin} ${loop ? "↺" : "→"} ${loop || destination}`;
+}
+
 export function getBusType(code: string) {
     return busType.find(item => item.services.flat().includes(code));
 }
