@@ -43,9 +43,8 @@ export default function VolumeOverlay({
                 >
                     {!lockFlow && (
                         <Tabs
-                            ariaLabel="Flow direction" value={flow} onChange={onFlow}
+                            ariaLabel="Flow direction" value={flow} onChange={onFlow} compact
                             options={[{ value: "from", label: "From" }, { value: "to", label: "To" }]}
-                            sx={{ "&& .MuiTab-root": { py: 0, px: 0.75, fontSize: "0.7rem" } }}
                         />
                     )}
                     {mode === "bus" ? <StopCaplet code={node.code} /> : <StationCaplet code={node.codes ?? node.code} />}

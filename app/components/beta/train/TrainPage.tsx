@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
 import { useTrainBrowse, useTrainService } from "../../../hooks/beta/useTrain";
+import { formatTrainLine } from "../../../lib/beta/train";
 import { getTrainLine, getTrainStation, stationCodes, trainLines } from "../../../lib/train/catalog";
 import { nodeHref, serviceHref } from "../../../lib/transport";
 import { getVolumeScale } from "../../../lib/volume/counts";
@@ -49,7 +50,7 @@ export default function TrainPage({ data, lrt = false }: { data: Awaited<ReturnT
     ];
     return (
         <ServicePage
-            mode="train" title={`${label} Stations`} view={view} onChange={change}
+            mode="train" title="Stations" view={view} onChange={change}
             header={
                 <Header
                     breadcrumbs={line
@@ -59,9 +60,9 @@ export default function TrainPage({ data, lrt = false }: { data: Awaited<ReturnT
                     description="Select a station on the map, follow scheduled train positions, or browse the station list below."
                 />
             }
-            map={<Section title={`Explore ${label} Stations`}>
+            map={<Section title="Explore Stations">
                 {view === "info" && <TrainAlerts alerts={alerts} />}
-                <MapView ref={map} label={`${group?.line ?? label} stations and scheduled train positions`} variant="overview">
+                <MapView ref={map} label={`${group ? formatTrainLine(group.line) : "Train"} stations and scheduled train positions`} variant="overview">
                     {overlay && (
                         <VolumeOverlay volume={overlay} onFlow={lock ? undefined : volume.setFlow} onClear={() => volume.setSelected(null)} />
                     )}
@@ -69,16 +70,16 @@ export default function TrainPage({ data, lrt = false }: { data: Awaited<ReturnT
             </Section>}
         >
             {view === "info" ? <BrowseCategories
-                label={`${label} line`} value={line ?? "all"} search={search} placeholder="Search station names or codes"
+                label="Line" value={line ?? "all"} search={search} placeholder="Search station names or codes"
                 onSearch={setSearch} onChange={select} options={[
                     { value: "all", label: "All" },
-                    ...scope.map(id => ({ value: id, label: getTrainLine(id)?.line ?? id })),
+                    ...scope.map(id => ({ value: id, label: formatTrainLine(getTrainLine(id)?.line ?? id) })),
                 ]}
             >
                 {!groups.length && <Typography role="status" sx={{ py: 3 }}>No matching stations.</Typography>}
                 {groups.map(item => (
-                    <Section title={item.line} key={item.line} level="h3" sx={{ mt: 3 }}>
-                        <BrowseGrid label={lrt ? "LRT stations" : "MRT stations"}>
+                    <Section title={formatTrainLine(item.line)} key={item.line} level="h3" sx={{ mt: 3 }}>
+                        <BrowseGrid label="Stations">
                             {item.stations.map(station => <BrowseCard
                                 key={station.code} title={station.english} to={nodeHref("station", station.english)} heading="h4"
                                 badge={<StationCaplet code={stationCodes(getTrainStation(station.code.split(" ")[0]) ?? [station]).join(" ")} />}

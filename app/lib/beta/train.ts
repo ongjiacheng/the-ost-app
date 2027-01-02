@@ -1,10 +1,12 @@
 import type { FeatureCollection } from "geojson";
 import stations from "../../assets/stations.json";
+import { slugifyStation } from "../format";
 import { getSearchDistance, type Coordinates, type SearchEntry } from "../search";
 import { getSgtMidnight } from "../time";
-import { getTrainLine, stationCodes, trainLines, trainStations } from "../train/catalog";
+import { getTrainLine, getTrainStation, stationCodes, trainGraph, trainLines, trainStations } from "../train/catalog";
 import { getTrainStatus, type DailyTimingRow, type WeeklyTimingRow } from "../train/timings";
 import type { collectTrainLegs } from "../train/runs";
+import type { TrainPattern } from "../train/types";
 import { nodeHref } from "../transport";
 import { buildSearchMatch } from "./browse";
 import type { Video } from "../video";
@@ -32,6 +34,19 @@ export function buildStationNearby(slug: string, index: SearchEntry[], videos: V
         })));
         return [{ code: stationCodes(rows).join(" "), name: rows[0].english, distance, video: video?.videoId, services: [] as string[][] }];
     }).sort((a, b) => a.distance - b.distance);
+}
+
+export function formatTrainLine(line: string) {
+    return line.replace(/ (?:MRT|LRT)\b/, "");
+}
+
+export function formatTrainHeading(pattern: Pick<TrainPattern, "lineCode" | "name" | "stops">) {
+    if (/\b(?:[A-Z]{2}\d+[A-Z]?|STC|PTC|CG)\b/.test(pattern.name)) return pattern.name;
+    const end = pattern.stops.at(-1)?.[0];
+    if (end && trainGraph.get(end)?.name.toLowerCase() === pattern.name.trim().toLowerCase()) return `${end} ${pattern.name}`;
+    const code = getTrainStation(slugifyStation(pattern.name))?.flatMap(row => row.code.split(" "))
+        .find(id => id.startsWith(pattern.lineCode));
+    return code ? `${code} ${pattern.name}` : pattern.name;
 }
 
 export function buildTrainBrowse(lrt: boolean, line: string | undefined, search: string) {

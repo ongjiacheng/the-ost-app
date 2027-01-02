@@ -46,7 +46,10 @@ export default function AppShell({ fullHeight = true, children }: { fullHeight?:
                 <Container
                     component="main" maxWidth="xl"
                     sx={fullHeight
-                        ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: { xs: 1.5, sm: 3 } }
+                        ? {
+                            flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: { xs: 1.5, sm: 3 }, pb: 0,
+                            "&::after": { content: '""', display: "block", flexShrink: 0, height: "1rem" },
+                        }
                         : { flexGrow: 1, py: 6, px: { xs: 1.5, sm: 3 } }}
                 >
                     {children}

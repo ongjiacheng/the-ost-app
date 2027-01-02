@@ -17,7 +17,9 @@ export default function StationTiming({ arrival, departure, time, terminating, d
     const { passed, depart, target, seconds } = getTrainStatus(arrival, departure, time, terminating);
     const clock = mode !== "live", active = mode === "live" || (mode === "active" && !passed), later = Boolean(clock && seconds > 5999);
     const late = delay && delay >= 60 ? Math.round(delay / 60) : 0;
-    const top = active ? `${depart ? "Departs" : "Arrives"}${clock && !later ? ` ${formatTime(target)}` : ""}` : "";
+    const top = active
+        ? [depart ? "Departs" : seconds <= 0 ? "Arrives" : "", clock && !later ? formatTime(target) : ""].filter(Boolean).join(" ")
+        : "";
     const bottom = !active || later ? formatTime(target)
         : badge && ((seconds - 1) % 4 + 4) % 4 >= 2 ? badge : seconds <= 0 ? "Now" : formatClock(seconds, true);
     const inner = (

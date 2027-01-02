@@ -56,7 +56,7 @@ export function BrowseCard({ title, badge, heading = "h3", to, href }: CardProps
             {badge && <Box sx={{
                 display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, justifyContent: { xs: "center", md: "flex-start" },
             }}>{badge}</Box>}
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center" }}>
                 <Box sx={{ width: "1.25rem", flexShrink: 0, display: { md: "none" } }} />
                 <Typography component={heading} variant="subtitle1" sx={{
                     flex: 1, fontWeight: 500, overflowWrap: "anywhere", textAlign: { xs: "center", md: "left" },

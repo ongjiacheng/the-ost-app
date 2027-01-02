@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import { Box, Drawer, IconButton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { formatTrainHeading } from "../../../lib/beta/train";
 import { formatTime } from "../../../lib/time";
 import { trainGraph } from "../../../lib/train/catalog";
 import { useStationJourney, type TrainSelection } from "../../../hooks/beta/useTrain";
@@ -36,8 +37,8 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                             sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center",
                                 columnGap: 1, fontWeight: 700 }}
                         >
-                            {Number.isFinite(data.visit[1]) && `${data.visit[1]} to`}
-                            <CapletText text={data.pattern.name} />
+                            {Number.isFinite(data.visit[1]) && `${data.visit[1]} to `}
+                            <CapletText text={formatTrainHeading(data.pattern)} />
                         </Typography>
                         <IconButton size="small" aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: "1rem" }}>
                             <CloseIcon fontSize="small" />
@@ -66,7 +67,7 @@ export default function StationDrawer({ selected, trips, time, onClose }: Props)
                                                             columnGap: "0.5em", rowGap: "0.25em",
                                                         }}
                                                     >
-                                                        <CapletText text={leg.pattern.name} />
+                                                        <CapletText text={formatTrainHeading(leg.pattern)} />
                                                     </Box>
                                                 </TableCell>
                                                 <TableCell
