@@ -1,6 +1,12 @@
 import { Box, ButtonBase, TableCell, Typography } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
 import { formatClock, formatTime } from "../../../lib/time";
 import { getTrainStatus } from "../../../lib/train/timings";
+
+const tone = (depart: boolean) => (theme: Theme) => ({
+    color: depart ? "secondary.main" : "primary.dark",
+    ...theme.applyStyles("dark", { color: depart ? "secondary.light" : "primary.light" }),
+});
 
 type Props = {
     arrival: number;
@@ -15,11 +21,10 @@ type Props = {
 
 export default function StationTiming({ arrival, departure, time, terminating, badge, clock, countdown = !clock, onClick }: Props) {
     const { passed, depart, target, seconds } = getTrainStatus(arrival, departure, time, terminating);
-    const status = !countdown || passed ? "" : seconds <= 0 ? (depart ? "Departs" : "Arrives") : depart ? "At Platform" : "";
-    const top = [badge, status || (clock && countdown && !passed && seconds <= 5999 ? formatTime(target) : "")].filter(Boolean).join(": ");
-    const bottom = clock && !countdown ? formatTime(target)
-        : passed ? clock ? formatTime(target) : "—"
-            : seconds <= 0 ? "Now" : seconds > 5999 ? formatTime(target) : formatClock(seconds, true);
+    const active = !clock || (countdown && !passed), later = Boolean(clock && seconds > 5999);
+    const top = active ? `${depart ? "Departs" : "Arrives"}${clock && !later ? ` ${formatTime(target)}` : ""}` : "";
+    const bottom = !active || later ? formatTime(target)
+        : badge && ((seconds - 1) % 4 + 4) % 4 >= 2 ? badge : seconds <= 0 ? "Now" : formatClock(seconds, true);
     const inner = (
         <>
             {top && <Typography component="div" variant="caption">{top}</Typography>}
@@ -29,7 +34,10 @@ export default function StationTiming({ arrival, departure, time, terminating, b
     return (
         <TableCell
             align="center"
-            sx={{ fontFamily: "monospace", whiteSpace: "nowrap", color: passed ? "text.secondary" : "text.primary", ...(onClick && { p: 0.5 }) }}
+            sx={[
+                { fontFamily: "monospace", whiteSpace: "nowrap", ...(onClick && { p: 0.5 }) },
+                active ? tone(depart) : { color: passed ? "text.secondary" : "text.primary" },
+            ]}
         >
             {onClick ? (
                 <ButtonBase
