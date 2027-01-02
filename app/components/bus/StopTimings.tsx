@@ -60,7 +60,7 @@ export default function StopTimings({ stop, now, services }: Props) {
                     </TableBody>
                 </Table>
             ) : !rows ? <Typography role="status" sx={{ py: 1 }}>Loading arrivals…</Typography>
-                : !available ? <Typography role="status" sx={{ py: 1 }}>Live arrivals unavailable</Typography> : (
+                : !available ? <Typography role="status" sx={{ py: 1 }}>Arrivals unavailable</Typography> : (
                 <Table aria-label="Bus arrivals">
                     <TableHead><TableRow>
                         <TableCell align="center">Service</TableCell>

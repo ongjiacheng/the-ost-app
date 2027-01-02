@@ -44,7 +44,7 @@ export default function BusStopDetails({ stop, service, now }: Props) {
                 />}
             />
             {tab === "arrivals" ? arrivals === undefined ? <Typography role="status">Loading arrivals…</Typography>
-                : !arrivals?.length ? <Typography role="status">Arrivals unavailable.</Typography> : (
+                : !arrivals?.length ? <Typography role="status">Arrivals unavailable</Typography> : (
                     <Stack direction="row" spacing={{ xs: 1, sm: 3 }}>
                         {arrivals.map((bus, index) => <Stack
                             key={`${bus.EstimatedArrival}-${index}`} spacing={1} sx={{ flex: 1, minWidth: 0, alignItems: "center" }}
