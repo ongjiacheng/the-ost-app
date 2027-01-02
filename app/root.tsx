@@ -1,9 +1,9 @@
 import Button from "@mui/material/Button";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import Typography from "@mui/material/Typography";
-import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
+import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useRouteError } from "react-router";
 
-import AppShell from "./components/layout/AppShell";
+import PageShell from "./components/layout/PageShell";
 import { usePageViews } from "./hooks/usePageViews";
 
 import "@fontsource/inter/300.css";
@@ -38,18 +38,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function Root() {
     usePageViews();
-    return <AppShell><Outlet /></AppShell>;
+    return <PageShell><Outlet /></PageShell>;
 }
 
 export function ErrorBoundary() {
-    const error = useRouteError();
+    const error = useRouteError(), beta = /^\/beta(?:\/|$)/.test(useLocation().pathname);
     const missing = isRouteErrorResponse(error) && error.status === 404;
 
     return (
-        <AppShell fullHeight={false}>
-            <Typography component="h1" variant="h3">{missing ? "Page not found" : "Something went wrong"}</Typography>
+        <PageShell fullHeight={false}>
+            <Typography component="h1" variant="h3">
+                {missing ? beta ? "Page Not Found" : "Page not found" : beta ? "Something Went Wrong" : "Something went wrong"}
+            </Typography>
             <Typography sx={{ mb: 3 }}>{missing ? "We couldn't find this page." : "We couldn't load this page. Please try again."}</Typography>
-            <Button component={Link} to="/" variant="contained">Go to home</Button>
-        </AppShell>
+            <Button component={Link} to={beta ? "/beta" : "/"} variant="contained">Go to home</Button>
+        </PageShell>
     );
 }
