@@ -92,6 +92,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
         for (let r = 0; r < links.length; r++) if (links[r] !== undefined) prev[links[r]!] = r;
         for (const start of [midnight - 86400, midnight, midnight + 86400]) {
             const active = getActiveServices(schedule.calendar, start), slots = new Map<number, { trip: number; run: number }>();
+            const date = new Date((start + 28_800) * 1000).toISOString().slice(0, 10).replaceAll("-", "");
             const connected = new Set<number>(), roster = new Map<string, number[]>();
             if (!lrt) {
                 for (let r = 0; r < schedule.runs.length; r++) {
@@ -115,7 +116,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                 const number = Number(id.split("_").at(lrt ? -1 : -2));
                 const slot = {
                     trip, run: trips[trip].runs.push(
-                        arrivals.has(r) ? [start + base, number, start + arrivals.get(r)!] : [start + base, number]
+                        [start + base, number, arrivals.has(r) ? start + arrivals.get(r)! : null, null, null, id, date]
                     ) - 1,
                 };
                 slots.set(r, slot);
@@ -178,7 +179,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                     }
                     row.first = Math.min(row.first, value);
                     row.last = Math.max(row.last, value);
-                    if (value + 6000 > now) {
+                    if (value + 3_600_000 > now) {
                         row.trains.push({
                             arrival: (start + (i === 0 && arrivals.has(r) ? arrivals.get(r)! : base + arrival)) * 1000,
                             departure: value, ...assign(r),
@@ -186,7 +187,7 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
                         connect(r);
                     }
                 }
-                if (start + base + list.at(-1)![1] >= now / 1000) assign(r);
+                if (start + base + list.at(-1)![1] >= now / 1000 - 3600) assign(r);
             }
         }
         for (const items of daily.values()) {
@@ -210,13 +211,20 @@ export function buildTrainTimings(codes: string[], schedules: { line: string; sc
 }
 
 export type WeeklyTimingRow = NonNullable<TrainSchedule["timings"]>[string][number] & { code: string; to?: string; regular: boolean };
-export type DailyTimingRow = TrainTiming & { to?: string; via?: string; regular: boolean };
+export type DailyTimingRow = TrainTiming & { to?: string; via?: string; regular: boolean; suspended?: boolean };
 
-export function buildStationRows(
-    code: string, day: number, daily: (DailyTimingRow & { week?: WeeklyTimingRow; times: TrainTiming["trains"] })[],
-    all: WeeklyTimingRow[], weekly: boolean, time: number
+export function buildStationRows<
+    T extends DailyTimingRow & { week?: WeeklyTimingRow; times: (TrainTiming["trains"][number] & { delay?: number })[] },
+>(
+    code: string, day: number, daily: T[], all: WeeklyTimingRow[], weekly: boolean, time: number
 ) {
-    const entries = weekly ? daily.filter(row => !row.terminating && !row.hidden) : daily.flatMap(row => {
+    const blocked = new Set<string>();
+    const entries: T[] = weekly ? daily.filter(row => !row.terminating && !row.hidden) : daily.flatMap(row => {
+        if (row.suspended) {
+            if (row.terminating || row.hidden || blocked.has(row.platform)) return [];
+            blocked.add(row.platform);
+            return [{ ...row, times: [] }];
+        }
         if (!row.times.length) return [];
         if (!row.platform.includes("/")) return [{ ...row, times: row.times.slice(0, 3) }];
         const lanes: typeof row.times[] = [];
@@ -234,9 +242,9 @@ export function buildStationRows(
                 && item.via === row.via && Boolean(item.terminating) === Boolean(row.terminating)
             );
             if (match) match.week = row;
-            else entries.push({ ...row, day, first: 0, last: 0, trains: [], times: [], week: row });
+            else entries.push({ ...row, day, first: 0, last: 0, trains: [], times: [], week: row } as unknown as T);
         }
-        const ending = (row: typeof entries[number]) => {
+        const ending = (row: T) => {
             if (row.last) return (Math.floor((row.last - day) / 60_000) + 1260) % 1440;
             const value = row.week?.[current]?.[1] ?? columns.map(key => row.week?.[key]?.[1]).find(Boolean);
             return value ? (Number(value.slice(0, 2)) * 60 + Number(value.slice(2)) + 1260) % 1440 : Infinity;
@@ -244,8 +252,9 @@ export function buildStationRows(
         entries.sort((a, b) => compareNumeric(a.platform, b.platform) || ending(a) - ending(b) || a.destination.localeCompare(b.destination));
     } else {
         entries.sort((a, b) =>
-            compareNumeric(a.platform, b.platform) || Math.max(time, a.times[0].arrival) - Math.max(time, b.times[0].arrival)
-            || a.times[0].departure - b.times[0].departure
+            compareNumeric(a.platform, b.platform)
+            || Math.max(time, a.times[0]?.arrival ?? Infinity) - Math.max(time, b.times[0]?.arrival ?? Infinity)
+            || (a.times[0]?.departure ?? Infinity) - (b.times[0]?.departure ?? Infinity)
         );
     }
     const comparable = weekly && entries.some(row => row.week?.[current]);

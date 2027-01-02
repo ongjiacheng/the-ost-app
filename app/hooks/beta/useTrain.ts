@@ -3,12 +3,14 @@ import { useRevalidator } from "react-router";
 import { buildStationSchedules, buildTrainBrowse, buildTrainNetwork, getTrainFocus } from "../../lib/beta/train";
 import { GTFS_TTL, clearCache } from "../../lib/cache";
 import { trainLines } from "../../lib/train/catalog";
+import { buildRealtimeStation, buildRealtimeTrips, buildSuspendedStops, buildTrainAlerts, type RealtimeTimingRow } from "../../lib/train/realtime";
 import { collectTrainLegs } from "../../lib/train/runs";
 import { serviceHref, type View } from "../../lib/transport";
 import { buildTrainScope, buildTrainVolume } from "../../lib/volume/train";
 import { useClock } from "../useClock";
 import { useLoaderCache } from "../useLoaderCache";
 import { useTrainCrowd } from "../useTrainCrowd";
+import { useTrainRealtime } from "../useTrainRealtime";
 import { useVolumeData } from "../useVolumeData";
 import { usePageNavigate as useNavigate } from "./useUI";
 import type { DailyTimingRow } from "../../lib/train/timings";
@@ -37,8 +39,16 @@ export function useTrainService(data: Awaited<ReturnType<typeof loadTrain>>, sco
         return () => clearInterval(timer);
     }, [revalidate]);
     const { from: orig, to: dest } = pick, active = view === "volume";
+    const lines = useMemo(() => line ? [line] : scope, [line, scope]);
+    const realtime = useTrainRealtime(lines, !active);
+    const alerts = useMemo(() => buildTrainAlerts(realtime?.alerts ?? [], lines), [realtime, lines]);
+    const suspended = useMemo(() => buildSuspendedStops(realtime?.alerts ?? []), [realtime]);
     const { from, to, same, tracks, target, query } = useMemo(() => buildTrainScope(data, orig, dest), [data, orig, dest]);
-    const browsing = useMemo(() => active ? data : buildTrainNetwork(data, scope), [active, data, scope]);
+    const browsing = useMemo(() => {
+        if (active) return data;
+        const scoped = buildTrainNetwork(data, scope);
+        return { ...scoped, trips: buildRealtimeTrips(scoped.trips, realtime) };
+    }, [active, data, realtime, scope]);
     const volume = useVolumeData(active, query);
     const { entry, filter, selected, flow, estimated, data: counts } = volume;
     const overlay = useMemo(() => active && counts ? buildTrainVolume(
@@ -49,14 +59,21 @@ export function useTrainService(data: Awaited<ReturnType<typeof loadTrain>>, sco
     const change = (next: View) => { setView(next); if (next === "info") volume.setSelected(null); };
     const setFrom = (next: string) => { setPick(prev => ({ ...prev, from: next })); volume.setSelected(null); };
     const setTo = (next: string) => { setPick(prev => ({ ...prev, to: next })); volume.setSelected(null); };
-    return { view, pick, volume, browsing, overlay, target, lock, change, setFrom, setTo };
+    return { view, pick, volume, browsing, overlay, target, lock, alerts, suspended, change, setFrom, setTo };
 }
 
-export function useStationTimings(station: { codes: string[]; lines: string[]; timings: DailyTimingRow[] }, now: number) {
+export function useStationRealtime(station: { codes: string[]; lines: string[]; timings: DailyTimingRow[] }, trips: TrainPattern[]) {
+    const realtime = useTrainRealtime(station.lines);
+    const state = useMemo(() => buildRealtimeStation(station.timings, trips, realtime), [station.timings, trips, realtime]);
+    const alerts = useMemo(() => buildTrainAlerts(realtime?.alerts ?? [], station.lines, station.codes), [realtime, station.lines, station.codes]);
+    return { ...state, alerts };
+}
+
+export function useStationTimings(station: { codes: string[]; lines: string[]; timings: RealtimeTimingRow[] }, now: number) {
     const time = useClock(now), [selection, setWeekly] = useState<boolean>();
     const [selected, setSelected] = useState<TrainSelection | null>(null), crowd = useTrainCrowd(station.lines);
     const schedules = useMemo(() => buildStationSchedules(station, time), [station, time]);
-    const weekly = selection ?? !schedules.some(({ entries }) => entries.some(row => row.times.length));
+    const weekly = selection ?? !schedules.some(({ entries }) => entries.some(row => row.times.length || row.suspended));
     return { time, selected, setSelected, crowd, schedules, weekly, setWeekly };
 }
 

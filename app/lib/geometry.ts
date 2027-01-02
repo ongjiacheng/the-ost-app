@@ -125,7 +125,7 @@ export function buildTrainFeatures(
         id?: string; start: number; run: number; name: string; lineCode: string;
         stops: readonly (readonly [string, number, number, ...unknown[]])[];
     }[],
-    tracks: Record<string, Position[]>, now: number
+    tracks: Record<string, Position[]>, now: number, suspended?: Set<string>
 ): Feature[] {
     const features: Feature[] = [];
     for (const { id, start, run, name, lineCode, stops } of trips) {
@@ -134,7 +134,7 @@ export function buildTrainFeatures(
         const i = stops.findIndex(stop => stop[1] > time);
         if (i < 1) continue;
         const [[from, , departure], [to, arrival]] = [stops[i - 1], stops[i]], track = tracks[`${from}-${to}`];
-        if (!track?.length) continue;
+        if (!track?.length || (suspended?.has(from) && suspended.has(to))) continue;
         const duration = arrival - departure, elapsed = Math.max(0, time - departure), total = track.at(-1)![2];
         if (duration <= 0 || total <= 0) continue;
         const distance = buildTrainDistance(buildTrainMotion(total * 111200, duration), elapsed) / 111200;

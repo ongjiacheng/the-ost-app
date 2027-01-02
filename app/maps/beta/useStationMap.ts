@@ -1,19 +1,21 @@
 import { usePageNavigate as useNavigate } from "../../hooks/beta/useUI";
-import { useMemo } from "react";
+import { useEffect } from "react";
 import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
+import type * as maplibre from "maplibre-gl";
 import { lightTrainLines, trainThemeMap } from "../../lib/train/catalog";
+import { buildSuspendedTracks } from "../../lib/train/realtime";
 import { nodeHref } from "../../lib/transport";
-import { addNodeLayers, addTrainLayers } from "../layers";
+import { addNodeLayers, addSuspendedLayers, addTrainLayers } from "../layers";
 import { renderNodePopup, renderTrainPopup } from "../popups";
 import { useNodeMap } from "../useMapLibre";
 import { useMapPopup } from "../useMapPopup";
 import { useNodeVolumeMap } from "../useNodeVolumeMap";
 import { useTrainAnimation } from "../useTrainAnimation";
-import type { TrainPattern } from "../../lib/train/types";
+import type { TrainTrip } from "../../lib/train/types";
 import type { VolumeMap } from "../../lib/volume/types";
 
-const hide = ["exits", "stops", "stations", "platforms", "trains"], dim = { id: "network", base: 0.82 };
+const hide = ["suspended-casing", "suspended", "exits", "stops", "stations", "platforms", "trains"], dim = { id: "network", base: 0.82 };
 
 type StationMapOptions = {
     station: {
@@ -24,12 +26,13 @@ type StationMapOptions = {
     };
     network: FeatureCollection;
     tracks: Record<string, Position[]>;
-    trips: TrainPattern[];
+    runs: { start: number; run: number; name: string; stops: TrainTrip["stops"]; lineCode: string }[];
+    suspended?: Set<string>;
     volume?: VolumeMap | null;
     focus?: string | null;
 };
 
-export function useStationMap({ station, network, tracks, trips, volume, focus }: StationMapOptions) {
+export function useStationMap({ station, network, tracks, runs, suspended, volume, focus }: StationMapOptions) {
     const navigate = useNavigate(), { palette } = useTheme();
     const { container, map, mode, source } = useNodeMap(station.name, station.coordinates, network, (map, mode) => {
         const colors = Object.fromEntries(Object.entries(trainThemeMap).map(([code, value]) => [code, value[mode]]));
@@ -40,6 +43,7 @@ export function useStationMap({ station, network, tracks, trips, volume, focus }
                 "line-width": 4, "line-opacity": 0.82,
             },
         });
+        addSuspendedLayers(map, palette);
         const ctx = new OffscreenCanvas(36, 36).getContext("2d")!;
         ctx.fillStyle = "#F8D45E";
         ctx.beginPath();
@@ -105,9 +109,11 @@ export function useStationMap({ station, network, tracks, trips, volume, focus }
     });
     useNodeVolumeMap({ map, ready: Boolean(source), mode, kind: "station", center: station.coordinates, volume, focus, hide, dim, maxZoom: 14 });
 
-    const runs = useMemo(() => trips
-        .flatMap(({ runs, stops, lineCode, name }) => runs.map(([start, run]) => ({ start, run, name, stops, lineCode })))
-        .sort((a, b) => a.start - b.start), [trips]);
-    useTrainAnimation(map, Boolean(source) && !volume, runs, tracks);
+    useEffect(() => {
+        if (!map?.getStyle()?.sources?.suspended || volume) return;
+        map.getSource<maplibre.GeoJSONSource>("suspended")?.setData(buildSuspendedTracks(tracks, suspended ?? new Set()));
+    }, [map, tracks, suspended, volume]);
+
+    useTrainAnimation(map, Boolean(source) && !volume, runs, tracks, suspended);
     return container;
 }

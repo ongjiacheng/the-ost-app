@@ -1,5 +1,6 @@
 import Chip from "@mui/material/Chip";
 import { useNodeDetails } from "../../../hooks/beta/useNode";
+import { useStationRealtime } from "../../../hooks/beta/useTrain";
 import { trainLines } from "../../../lib/train/catalog";
 import { serviceHref } from "../../../lib/transport";
 import { useStationMap } from "../../../maps/beta/useStationMap";
@@ -15,13 +16,18 @@ export default function StationPage({ data }: { data: Awaited<ReturnType<typeof 
     const details = useNodeDetails("train", {
         code: station.codes[0], codes: station.codes.join(" "), name: station.name, coordinates: station.coordinates,
     });
-    const map = useStationMap({ station, network, tracks, trips, volume: details.volume, focus: details.focus });
+    const realtime = useStationRealtime(station, trips);
+    const map = useStationMap({
+        station, network, tracks, runs: realtime.runs, suspended: realtime.suspended, volume: details.volume, focus: details.focus,
+    });
     const label = `Map of ${station.codes.join(" ")} ${station.name}, platforms `
         + station.platformGroups.flatMap(group => group.labels.map(item => item.label)).join(", ");
     return (
         <NodePage
             details={details} map={map} label={label}
-            timings={<StationTimings station={station} trips={trips} now={now} />}
+            timings={<StationTimings
+                station={{ ...station, timings: realtime.timings }} trips={realtime.trips} alerts={realtime.alerts} now={now}
+            />}
             tabs={[
                 {
                     title: "Nearby Stops", heading: "Bus Stop", label: "Nearby bus stops", kind: "stop", rows: stops,

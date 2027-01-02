@@ -150,13 +150,14 @@ export function buildTrainTrips(line: string, schedule: TrainSchedule, group: Tr
     const linked = schedule.runs.some(run => run[4] !== undefined);
     return [-1, 0, 1].flatMap(offset => {
         const start = getSgtMidnight(now, offset), active = getActiveServices(schedule.calendar, start), list = [];
+        const date = new Date((start + 28_800) * 1000).toISOString().slice(0, 10).replaceAll("-", "");
         for (let r = 0; r < schedule.runs.length; r++) {
             const [id, service, index, base] = schedule.runs[r];
             if (!active.has(service)) continue;
             const [, stops] = schedule.patterns[index];
-            if (start + base > now + 3600 || start + base + stops.at(-1)![1] < now) continue;
+            if (start + base > now + 3600 || start + base + stops.at(-1)![1] < now - 3600) continue;
             list.push({
-                id, start: start + base, stops, lineCode: trainLines[line].prefixes[0],
+                id, date, start: start + base, stops, lineCode: trainLines[line].prefixes[0],
                 name: getTrainJourney(line, r, 0, schedule.runs, schedule.patterns, group, linked).label,
                 run: Number(id.split("_").at(line.endsWith("LRT") ? -1 : -2)),
             });

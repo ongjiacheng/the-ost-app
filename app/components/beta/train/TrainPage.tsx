@@ -14,13 +14,14 @@ import Section from "../shared/Section";
 import ServicePage from "../shared/ServicePage";
 import VolumeOverlay from "../volume/VolumeOverlay";
 import VolumeTable from "../volume/VolumeTable";
+import TrainAlerts from "./TrainAlerts";
 import type { loadTrain } from "../../../server/beta/services.server";
 
 export default function TrainPage({ data, lrt = false }: { data: Awaited<ReturnType<typeof loadTrain>>; lrt?: boolean }) {
     const { line } = data, label = lrt ? "LRT" : "MRT", group = line ? getTrainLine(line) : undefined;
     const { search, setSearch, groups, scope, select } = useTrainBrowse(lrt, line);
-    const { view, pick, volume, browsing, overlay, target, lock, change, setFrom, setTo } = useTrainService(data, scope);
-    const map = useTrainMap({ ...browsing, scope, volume: overlay, target, onSelect: volume.setSelected });
+    const { view, pick, volume, browsing, overlay, target, lock, alerts, suspended, change, setFrom, setTo } = useTrainService(data, scope);
+    const map = useTrainMap({ ...browsing, scope, suspended, volume: overlay, target, onSelect: volume.setSelected });
     const { from, to } = pick, both = from === "ALL" && to === "ALL";
     const [origins, dests] = useMemo(() => {
         if (view !== "volume") return [[], []];
@@ -59,6 +60,7 @@ export default function TrainPage({ data, lrt = false }: { data: Awaited<ReturnT
                 />
             }
             map={<Section title={`Explore ${label} Stations`}>
+                {view === "info" && <TrainAlerts alerts={alerts} />}
                 <MapView ref={map} label={`${group?.line ?? label} stations and scheduled train positions`} variant="overview">
                     {overlay && (
                         <VolumeOverlay volume={overlay} onFlow={lock ? undefined : volume.setFlow} onClear={() => volume.setSelected(null)} />

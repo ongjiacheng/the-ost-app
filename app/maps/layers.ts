@@ -21,6 +21,20 @@ export function addBusLayers(map: maplibre.Map, palette: Palette, label: "servic
     });
 }
 
+export function addSuspendedLayers(map: maplibre.Map, palette: Palette, before?: string) {
+    map.addSource("suspended", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({
+        id: "suspended-casing", type: "line", source: "suspended",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": palette.background.paper, "line-width": 7 },
+    }, before);
+    map.addLayer({
+        id: "suspended", type: "line", source: "suspended",
+        layout: { "line-cap": "butt", "line-join": "round" },
+        paint: { "line-color": palette.error.main, "line-width": 4.5, "line-dasharray": [2, 2] },
+    }, before);
+}
+
 export function addTrainLayers(map: maplibre.Map, mode: "light" | "dark") {
     map.addSource("trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     addTrainSymbols(map, mode);

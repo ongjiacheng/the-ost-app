@@ -7,14 +7,16 @@ type Props = {
     departure: number;
     time: number;
     terminating?: boolean;
+    delay?: number;
     badge?: string | false;
     mode?: "live" | "active" | "clock";
     onClick?: () => void;
 };
 
-export default function StationTiming({ arrival, departure, time, terminating, badge, mode = "live", onClick }: Props) {
+export default function StationTiming({ arrival, departure, time, terminating, delay, badge, mode = "live", onClick }: Props) {
     const { passed, depart, target, seconds } = getTrainStatus(arrival, departure, time, terminating);
     const clock = mode !== "live", active = mode === "live" || (mode === "active" && !passed), later = Boolean(clock && seconds > 5999);
+    const late = delay && delay >= 60 ? Math.round(delay / 60) : 0;
     const top = active ? `${depart ? "Departs" : "Arrives"}${clock && !later ? ` ${formatTime(target)}` : ""}` : "";
     const bottom = !active || later ? formatTime(target)
         : badge && ((seconds - 1) % 4 + 4) % 4 >= 2 ? badge : seconds <= 0 ? "Now" : formatClock(seconds, true);
@@ -22,6 +24,7 @@ export default function StationTiming({ arrival, departure, time, terminating, b
         <>
             {top && <Typography component="div" variant="caption">{top}</Typography>}
             <Box sx={{ minWidth: onClick ? "4rem" : undefined, textAlign: "center" }}>{bottom}</Box>
+            {late > 0 && <Typography component="div" variant="caption" sx={{ color: "warning.main" }}>+{late} min</Typography>}
         </>
     );
     return (

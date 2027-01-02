@@ -5,7 +5,8 @@ import type { FeatureCollection, Position } from "geojson";
 import * as maplibre from "maplibre-gl";
 import { useTrainCrowd } from "../../hooks/useTrainCrowd";
 import { trainLines, trainLoadMap, trainThemeMap } from "../../lib/train/catalog";
-import { addTrainLayers, fitMapBounds } from "../layers";
+import { buildSuspendedTracks } from "../../lib/train/realtime";
+import { addSuspendedLayers, addTrainLayers, fitMapBounds } from "../layers";
 import { renderNodePopup, renderTrainPopup } from "../popups";
 import { SINGAPORE_BOUNDS, useMapLibre } from "../useMapLibre";
 import { useMapPopup } from "../useMapPopup";
@@ -15,7 +16,7 @@ import type { TrainTrip } from "../../lib/train/types";
 import { nodeHref } from "../../lib/transport";
 import type { VolumeMap } from "../../lib/volume/types";
 
-const hide = ["network", "stations", "trains"];
+const hide = ["network", "suspended-casing", "suspended", "stations", "trains"];
 
 type TrainMapOptions = {
     line?: string;
@@ -23,12 +24,13 @@ type TrainMapOptions = {
     network: FeatureCollection;
     tracks: Record<string, Position[]>;
     trips: { id: string; start: number; stops: TrainTrip["stops"]; lineCode: string; name: string; run: number; }[];
+    suspended?: Set<string>;
     volume?: VolumeMap | null;
     target?: FeatureCollection | null;
     onSelect?: (id: string | null) => void;
 };
 
-export function useTrainMap({ line, scope, network, tracks, trips, volume, target, onSelect }: TrainMapOptions) {
+export function useTrainMap({ line, scope, network, tracks, trips, suspended, volume, target, onSelect }: TrainMapOptions) {
     const navigate = useNavigate(), { palette } = useTheme();
     const crowd = useTrainCrowd(line ? [line] : scope ?? Object.keys(trainLines), !volume);
     const zoomed = useRef(false), active = Boolean(volume);
@@ -45,6 +47,7 @@ export function useTrainMap({ line, scope, network, tracks, trips, volume, targe
                 id: "network", type: "line", source: "network", filter: ["==", ["geometry-type"], "LineString"],
                 layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": 4 },
             });
+            addSuspendedLayers(instance, palette);
             instance.addLayer({
                 id: "stations", type: "circle", source: "network", filter: ["==", ["geometry-type"], "Point"],
                 paint: {
@@ -53,11 +56,13 @@ export function useTrainMap({ line, scope, network, tracks, trips, volume, targe
                         16, ["case", ["boolean", ["feature-state", "hover"], false], 0, 4],
                     ],
                     "circle-stroke-color": [
-                        "match", ["feature-state", "crowd"], "l", palette.success[scheme], "m", palette.warning[scheme],
-                        "h", palette.error[scheme], palette.grey[scheme === "dark" ? 700 : 400],
+                        "case", ["boolean", ["feature-state", "suspended"], false], palette.error[scheme],
+                        ["match", ["feature-state", "crowd"], "l", palette.success[scheme], "m", palette.warning[scheme],
+                            "h", palette.error[scheme], palette.grey[scheme === "dark" ? 700 : 400]],
                     ],
                     "circle-color": [
-                        "case", ["boolean", ["feature-state", "hover"], false], palette.common[scheme === "dark" ? "white" : "black"], color,
+                        "case", ["boolean", ["feature-state", "hover"], false], palette.common[scheme === "dark" ? "white" : "black"],
+                        ["boolean", ["feature-state", "suspended"], false], palette.background.paper, color,
                     ],
                     "circle-radius": ["interpolate", ["linear"], ["zoom"],
                         10, ["case", ["boolean", ["feature-state", "hover"], false], 7, 5],
@@ -86,15 +91,23 @@ export function useTrainMap({ line, scope, network, tracks, trips, volume, targe
     }, [map, network]);
 
     useEffect(() => {
+        if (!map?.getStyle()?.sources?.suspended || volume) return;
+        map.getSource<maplibre.GeoJSONSource>("suspended")?.setData(buildSuspendedTracks(tracks, suspended ?? new Set()));
+    }, [map, tracks, suspended, volume]);
+
+    useEffect(() => {
         if (!map?.getStyle()?.sources?.network || volume) return;
         for (const [id, { properties, geometry }] of network.features.entries()) {
             if (geometry.type === "Point" && properties) {
-                map.setFeatureState({ source: "network", id }, { crowd: crowd[properties.code]?.CrowdLevel ?? "NA" });
+                map.setFeatureState({ source: "network", id }, {
+                    crowd: crowd[properties.code]?.CrowdLevel ?? "NA",
+                    suspended: Boolean(suspended?.has(properties.code)),
+                });
             }
         }
-    }, [map, network, crowd, volume]);
+    }, [map, network, crowd, suspended, volume]);
 
-    useTrainAnimation(map, !active, trips, tracks);
+    useTrainAnimation(map, !active, trips, tracks, suspended);
 
     useEffect(() => {
         if (!map) return;
@@ -109,7 +122,10 @@ export function useTrainMap({ line, scope, network, tracks, trips, volume, targe
         layers: ["trains", "stations"], highlight: "stations", target: "stations",
         render: (parts, { layer, properties: props }) => {
             if (layer.id === "trains") renderTrainPopup(parts, props);
-            else {
+            else if (suspended?.has(props.code)) {
+                parts.detail.textContent = "No train service";
+                renderNodePopup(parts, "station", props.stationCodes ?? "", props.name, parts.detail);
+            } else {
                 const level = crowd[props.code]?.CrowdLevel ?? "NA";
                 parts.detail.textContent = level === "NA" ? "Crowd unavailable" : `${trainLoadMap[level].label} crowd`;
                 renderNodePopup(parts, "station", props.stationCodes ?? "", props.name, parts.detail);

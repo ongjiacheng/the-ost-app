@@ -73,7 +73,7 @@ export function buildWalkingText(title: string) {
     return parts;
 }
 
-export function buildStationSchedules(station: { codes: string[]; timings: DailyTimingRow[] }, time: number) {
+export function buildStationSchedules<T extends DailyTimingRow>(station: { codes: string[]; timings: T[] }, time: number) {
     const midnight = getSgtMidnight(time / 1000) * 1000;
     return station.codes.map(code => {
         const timings = station.timings.filter(row => row.code === code);

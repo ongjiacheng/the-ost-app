@@ -22,7 +22,39 @@ export type TrainTrip = {
 export type TrainRun = [
     start: number, run: number, arrived?: number | null,
     prev?: [trip: number, run: number] | null, next?: [trip: number, run: number] | null,
+    id?: string, date?: string,
 ];
+
+export type TrainAlert = {
+    id: string;
+    lines: string[];
+    stops: string[];
+    effect: string;
+    cause?: string;
+    text: string;
+    start?: number;
+    end?: number;
+};
+
+export type TrainStopUpdate = {
+    arrival?: number;
+    departure?: number;
+    arrivalTime?: number;
+    departureTime?: number;
+    skipped?: boolean;
+};
+
+export type TrainTripUpdate = {
+    date?: string;
+    canceled?: boolean;
+    stops: Record<string, TrainStopUpdate>;
+};
+
+export type TrainRealtime = {
+    timestamp: number;
+    alerts: TrainAlert[];
+    updates: Record<string, TrainTripUpdate>;
+};
 
 export type TrainPattern = {
     lineCode: string; name: string; stops: TrainTrip["stops"]; runs: TrainRun[];
@@ -37,7 +69,7 @@ export type TrainTiming = {
     hidden?: boolean;
     first: number;
     last: number;
-    trains: { arrival: number; departure: number; trip: number; run: number }[];
+    trains: { arrival: number; departure: number; trip: number; run: number; delay?: number }[];
 };
 
 export type TrainSchedule = {
