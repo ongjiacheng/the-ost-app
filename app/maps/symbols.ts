@@ -1,6 +1,7 @@
 import type { Feature } from "geojson";
 import type * as maplibre from "maplibre-gl";
 import { describeCaplets, stopColors } from "../lib/caplet";
+import { common } from "../lib/colors";
 import { trainLines, trainThemeMap } from "../lib/train/catalog";
 import type { NodeKind } from "../lib/transport";
 
@@ -33,7 +34,7 @@ export function addBusSymbols(map: maplibre.Map, colors: string[], width = 48) {
         ctx.roundRect(1, 1, width - 2, 30, 8);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.strokeStyle = "#FFF";
+        ctx.strokeStyle = common.white;
         ctx.lineWidth = 2;
         ctx.stroke();
         map.addImage(`bus-${color}`, ctx.getImageData(0, 0, width, 32), { pixelRatio: 2 });
@@ -43,7 +44,7 @@ export function addBusSymbols(map: maplibre.Map, colors: string[], width = 48) {
 export function addTrainSymbols(map: maplibre.Map, mode: "light" | "dark") {
     const ctx = new OffscreenCanvas(56, 56).getContext("2d")!;
     ctx.setTransform(2, 0, 0, 2, 28, 28);
-    ctx.strokeStyle = "#FFF";
+    ctx.strokeStyle = common.white;
     const half = 15 * Math.tan(20 * Math.PI / 180);
     ctx.beginPath();
     ctx.moveTo(0, -10);

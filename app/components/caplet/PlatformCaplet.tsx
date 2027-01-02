@@ -10,7 +10,7 @@ export default function PlatformCaplet({ code, platform }: { code: string; platf
             {platform.split("/").map(letter => (
                 <Caplet
                     key={letter} compact label={letter.trim()} borderRadius="50%"
-                    bgcolor={trainThemeMap[prefix]?.light} color={lightTrainLines.has(prefix) ? "#222" : "#FFF"}
+                    bgcolor={trainThemeMap[prefix]?.light} color={lightTrainLines.has(prefix) ? "common.black" : "common.white"}
                 />
             ))}
         </Stack>

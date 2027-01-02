@@ -1,14 +1,19 @@
 import { createTheme, responsiveFontSizes } from "@mui/material/styles";
 import type {} from "@mui/x-data-grid/themeAugmentation";
+import { common } from "../../lib/colors";
 
 const palette = {
+    common,
     primary: { main: "#39887b", light: "#8bcbc3", dark: "#274c42" },
     secondary: { main: "#b64449", light: "#e6949d", dark: "#682f3a" },
 };
 
 export const theme = responsiveFontSizes(createTheme({
     cssVariables: { colorSchemeSelector: "data-mui-color-scheme" },
-    colorSchemes: { light: { palette }, dark: { palette } },
+    colorSchemes: {
+        light: { palette: { ...palette, text: { primary: common.black } } },
+        dark: { palette: { ...palette, text: { primary: common.white } } },
+    },
     components: {
         MuiBreadcrumbs: {
             styleOverrides: {

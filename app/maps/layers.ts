@@ -14,7 +14,10 @@ export function addBusLayers(map: maplibre.Map, palette: Palette, label: "servic
             "icon-allow-overlap": true, "icon-ignore-placement": true, "text-allow-overlap": true, "text-ignore-placement": true,
             "icon-image": "bus-{color}", "text-field": ["get", label], "text-size": 10, "text-offset": [0, -0.1],
         },
-        paint: { "text-color": ["match", ["get", "color"], palette.success.main, "#FFFFFF", palette.error.main, "#FFFFFF", "#000000"] },
+        paint: {
+            "text-color": ["match", ["get", "color"],
+                palette.success.main, palette.common.white, palette.error.main, palette.common.white, palette.common.black],
+        },
     });
 }
 

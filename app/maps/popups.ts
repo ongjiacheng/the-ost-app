@@ -1,11 +1,12 @@
 import { getBusType } from "../lib/bus/catalog";
 import { formatBusArrival, formatBusMeta } from "../lib/bus/timings";
 import { describeCaplets, stopColors } from "../lib/caplet";
+import { common } from "../lib/colors";
 import { formatClock } from "../lib/time";
 import type { NodeKind } from "../lib/transport";
 import type { VolumeMap } from "../lib/volume/types";
 
-export const popupStyle = "max-width:200px;font-size:12px;line-height:1.2;color:#222;white-space:pre-line;text-align:center";
+export const popupStyle = `max-width:200px;font-size:12px;line-height:1.2;color:${common.black};white-space:pre-line;text-align:center`;
 
 export function renderTrainPopup(
     { content, identifier, detail }: PopupParts, props: Record<string, string | number>

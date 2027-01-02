@@ -25,7 +25,7 @@ export default function Tabs<T extends string | number | boolean>({ ariaLabel, v
                         "&:hover": { backgroundColor: "action.hover" },
                         "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: -2 },
                         "&.Mui-selected": {
-                            bgcolor: "primary.main", color: "primary.contrastText",
+                            bgcolor: "primary.main", color: "common.white",
                             "&:hover": { bgcolor: "primary.main", backgroundImage: "linear-gradient(rgba(0,0,0,0.08),rgba(0,0,0,0.08))" },
                         },
                     },

@@ -54,7 +54,7 @@ export default function StationMap({ station, network, tracks, trips, volume, fo
             type: "geojson", data: { type: "FeatureCollection", features: network.features.filter(f => f.properties?.exit != null) },
         });
         map.addLayer({
-            id: "exits", type: "symbol", source: "exits", paint: { "text-color": "#222" },
+            id: "exits", type: "symbol", source: "exits", paint: { "text-color": palette.common.black },
             layout: {
                 "icon-allow-overlap": true, "icon-ignore-placement": true, "text-allow-overlap": true, "text-ignore-placement": true,
                 "icon-image": "exit", "text-field": ["get", "exit"], "text-size": 10,
@@ -76,7 +76,7 @@ export default function StationMap({ station, network, tracks, trips, volume, fo
                         badge.arc(x, 18, 18, 0, 2 * Math.PI);
                         badge.fillStyle = trainThemeMap[prefix]?.light ?? palette.primary.main;
                         badge.fill();
-                        badge.fillStyle = lightTrainLines.has(prefix) ? "#222" : "#FFF";
+                        badge.fillStyle = lightTrainLines.has(prefix) ? palette.common.black : palette.common.white;
                         badge.fillText(label, x, 18, 30);
                     });
                     map.addImage(`platform-${index}`, badge.getImageData(0, 0, badge.canvas.width, 36), { pixelRatio: 2 });

@@ -1,6 +1,7 @@
 import { lightTrainLines, separateStations, trainLines, trainThemeMap } from "./train/catalog";
+import { common } from "./colors";
 
-export const stopColors = { bgcolor: "#A1D242", color: "#222" };
+export const stopColors = { bgcolor: "#A1D242", color: common.black };
 
 export function describeCaplets(code: string, large = false, vertical = false) {
     const ids = code.trim().split(/\s+/).filter(Boolean), joined = !vertical && ids.length > 1 && !ids.every(id => separateStations.has(id));
@@ -12,7 +13,7 @@ export function describeCaplets(code: string, large = false, vertical = false) {
                 : i === ids.length - 1 ? `0 ${radius} ${radius} 0 / 0 50% 50% 0` : "0";
         return {
             id, joined, borderRadius, label: id.replace(/^([A-Z]{2})(?=\d)/, "$1 "),
-            bgcolor: trainThemeMap[prefix]?.light, color: lightTrainLines.has(prefix) ? "#222" : "#FFF",
+            bgcolor: trainThemeMap[prefix]?.light, color: lightTrainLines.has(prefix) ? common.black : common.white,
         };
     });
 }

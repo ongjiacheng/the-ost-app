@@ -22,7 +22,7 @@ export default function ServicePage({ mode, view, onChange, children, map, media
             <Box sx={{ display: "flex", justifyContent: "center", my: gap }}>
                 <Tabs<View>
                     ariaLabel={bus ? "Route view" : "Train view"} value={view} onChange={onChange}
-                    options={[{ value: "info", label: bus ? "Route Information" : "Stations" }, { value: "volume", label: "Passenger Volume" }]}
+                    options={[{ value: "info", label: bus ? "Route Information" : "Station List" }, { value: "volume", label: "Passenger Volume" }]}
                 />
             </Box>
             {view === "info" ? info : volume}

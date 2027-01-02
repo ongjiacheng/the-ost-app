@@ -24,14 +24,12 @@ export default function BusIndex({ data }: { data: Awaited<ReturnType<typeof loa
             <Header
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus" }]} title="Bus"
                 icon={<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
-                action={
-                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
-                        <Typography>By</Typography>
-                        <Tabs ariaLabel="Group bus services by" value={view} options={views} onChange={next => setParams({ view: next })} />
-                    </Stack>
-                }
             />
             <IndexMap stops={stops} />
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 2 }}>
+                <Typography>By</Typography>
+                <Tabs ariaLabel="Group bus services by" value={view} options={views} onChange={next => setParams({ view: next })} />
+            </Stack>
             {view === "package" && busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
                 <Stack component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
                     <Typography component="h2" variant="h5" sx={{ mb: 0 }}>{pack.name} Bus Package</Typography>

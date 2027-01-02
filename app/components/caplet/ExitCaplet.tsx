@@ -8,7 +8,7 @@ export default function ExitCaplet({ exit }: { exit: string | string[] }) {
     return (
         <Stack component="span" direction="row" sx={{ display: "inline-flex", flexWrap: "wrap", gap: "0.25em", verticalAlign: "middle" }}>
             {items.map(item => (
-                <Caplet key={item} compact label={item} borderRadius="0.25em" bgcolor="#F8D45E" color="#222"
+                <Caplet key={item} compact label={item} borderRadius="0.25em" bgcolor="#F8D45E" color="common.black"
                     sx={{ width: "1.5em", height: "1.5em" }} />
             ))}
         </Stack>

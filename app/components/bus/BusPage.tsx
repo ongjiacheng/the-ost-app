@@ -106,7 +106,7 @@ export default function BusPage({ data }: { data: Awaited<ReturnType<typeof load
                         sx={{
                             borderRadius: 1, fontSize: "1rem",
                             ...(color && {
-                                bgcolor: color.light, color: service.Operator === "GAS" ? "#222" : "#FFF",
+                                bgcolor: color.light, color: service.Operator === "GAS" ? "common.black" : "common.white",
                                 "&:hover, &.Mui-focusVisible": { bgcolor: color.light },
                             }),
                         }}

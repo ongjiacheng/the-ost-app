@@ -78,7 +78,7 @@ export function addPCPoints(map: maplibre.Map, tracks: PCPoint[], palette: Palet
     });
     map.addLayer({
         id: "current", type: "circle", source: "points", filter: ["==", ["id"], -1],
-        paint: { "circle-color": palette.secondary.main, "circle-radius": 7, "circle-stroke-width": 1, "circle-stroke-color": "#FFFFFF" },
+        paint: { "circle-color": palette.secondary.main, "circle-radius": 7, "circle-stroke-width": 1, "circle-stroke-color": palette.common.white },
     });
     map.addLayer({
         id: "points", type: "circle", source: "points",
