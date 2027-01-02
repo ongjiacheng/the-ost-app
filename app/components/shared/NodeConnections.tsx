@@ -64,7 +64,7 @@ export default function NodeConnections({ rows, heading, label, kind = "station"
             <DataGrid
                 aria-label={label} rows={rows} columns={cols} getRowId={row => stops ? (row.code ?? row.name) : row.name}
                 getRowHeight={() => "auto"} disableRowSelectionOnClick hideFooter={rows.length <= 100}
-                localeText={{ noRowsLabel: "Nothing nearby." }}
+                localeText={{ noRowsLabel: "Nothing nearby" }}
                 slotProps={{ cell: { style: { display: "flex", alignItems: "center" } } }}
             />
         </Box>
