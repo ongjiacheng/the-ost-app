@@ -8,8 +8,7 @@ import { columns, weekdays } from "../../lib/time";
 import { nodeHref } from "../../lib/transport";
 import BusArrivalDisplay from "./BusArrival";
 import Tabs from "../shared/Tabs";
-import { BusCaplet, ExitCaplet, StationCaplet } from "../shared/Caplet";
-import { SectionHeader } from "../shared/Section";
+import { ExitCaplet, StationCaplet } from "../shared/Caplet";
 import BusServices from "./BusServices";
 
 type Props = { stop: BusCall; service: BusService; now: number };
@@ -29,20 +28,15 @@ export default function BusStopDetails({ stop, service, now }: Props) {
         <Paper component="section" aria-label={`Details for ${stop.name}`} variant="outlined" sx={{
             p: 2, m: 1, textAlign: { xs: "center", md: "left" },
         }}>
-            <SectionHeader
-                variant="h6"
-                title={<Link
-                    component={RouterLink} to={nodeHref("stop", stop.code)}
-                    sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}
-                ><BusCaplet code={stop.code} />{stop.name}</Link>}
-                action={<Tabs<"arrivals" | "services" | "timings">
+            <Stack direction="row" sx={{ justifyContent: "center", mb: 2 }}>
+                <Tabs<"arrivals" | "services" | "timings">
                     ariaLabel="Selected bus stop information" value={tab} onChange={setTab}
                     options={[
                         { value: "arrivals", label: "Arrivals" }, { value: "timings", label: "First / Last" },
                         { value: "services", label: "Other Services" },
                     ]}
-                />}
-            />
+                />
+            </Stack>
             {tab === "arrivals" ? arrivals === undefined ? <Typography role="status">Loading arrivals…</Typography>
                 : !arrivals?.length ? <Typography role="status">Arrivals unavailable</Typography> : (
                     <Stack direction="row" spacing={{ xs: 1, sm: 3 }}>
