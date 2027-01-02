@@ -1,9 +1,8 @@
 import protobuf from "protobufjs";
 import { compareNumeric } from "../lib/format";
-import { trainLines } from "../lib/train/catalog";
+import { trainLines, type TrainAlert, type TrainCrowd, type TrainRealtime, type TrainStopUpdate, type TrainTripUpdate } from "../lib/train";
 import { fetchDatamall } from "./datamall.server";
-import type { BusArrival } from "../lib/bus/types";
-import type { TrainAlert, TrainCrowd, TrainRealtime, TrainStopUpdate, TrainTripUpdate } from "../lib/train/types";
+import type { BusArrival } from "../lib/bus";
 
 const schema = `
 syntax = "proto2";

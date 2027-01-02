@@ -1,10 +1,9 @@
 import nearbyStations from "../../assets/nearby_stations.json";
 import stations from "../../assets/stations.json";
 import { compareNumeric, slugifyStation } from "../../lib/format";
-import { trainLines } from "../../lib/train/catalog";
+import { trainLines, type StationIndex, type TrainSchedule } from "../../lib/train";
 import { saveJson, type Bucket } from "../storage.server";
-import type { BusGeoJson, BusRoute, StopIndex } from "../../lib/bus/types";
-import type { StationIndex, TrainSchedule } from "../../lib/train/types";
+import type { BusGeoJson, BusRoute, StopIndex } from "../../lib/bus";
 
 type Line = { line: string; locations: TrainSchedule["locations"]; exits: NonNullable<TrainSchedule["exits"]> };
 

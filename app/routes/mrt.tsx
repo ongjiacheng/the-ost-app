@@ -1,5 +1,5 @@
 import TrainPage from "../components/train/TrainPage";
-import { loadTrainCache } from "../lib/train/cache";
+import { loadTrainCache } from "../lib/train";
 import { loadTrain } from "../server/services.server";
 import type { Route } from "./+types/mrt";
 

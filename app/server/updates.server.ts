@@ -1,5 +1,5 @@
 import { Storage } from "@google-cloud/storage";
-import { sources, type Source } from "../lib/datacaller/sources";
+import { sources, type Source, type Updates } from "../lib/datacaller";
 import { streamJob } from "./jobs.server";
 import { buildBusServices } from "./pipelines/bus.server";
 import { buildMap } from "./pipelines/maps.server";
@@ -10,7 +10,6 @@ import { buildBusHyperlapse, buildYouTubePlaylists } from "./pipelines/videos.se
 import { buildVolumes } from "./pipelines/volume.server";
 import { fetchJson, type Bucket } from "./storage.server";
 import { runUpload } from "./uploads.server";
-import type { Updates } from "../lib/datacaller/types";
 
 type Refresh = Exclude<Source, { upload: unknown }>["key"];
 type Handler = (bucket: Bucket, emit: (message: string) => void, download: (url: string) => void) => Promise<string>;

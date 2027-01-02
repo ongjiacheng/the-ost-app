@@ -1,10 +1,8 @@
 import type { FeatureCollection, Point } from "geojson";
-import { estimateBusDuration } from "../../lib/bus/calls";
-import { trimVolumeHours } from "../../lib/volume/counts";
+import { estimateBusDuration, type BusRoute, type BusService, type BusStop } from "../../lib/bus";
+import { trimVolumeHours, type BusQuery, type NodeQuery, type VolumeData, type VolumeMeta, type VolumeResult } from "../../lib/volume";
 import { fetchJson } from "../storage.server";
 import { FALLBACK, WAIT, logit } from "./model.server";
-import type { BusRoute, BusService, BusStop } from "../../lib/bus/types";
-import type { BusQuery, NodeQuery, VolumeData, VolumeMeta, VolumeResult } from "../../lib/volume/types";
 
 const BUSCAP = 100;
 const ROLLOVER = 3;

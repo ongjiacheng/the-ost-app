@@ -1,8 +1,7 @@
 import type { Feature } from "geojson";
 import type * as maplibre from "maplibre-gl";
-import { describeCaplets, stopColors } from "../lib/caplet";
-import { common } from "../lib/colors";
-import { trainLines, trainThemeMap } from "../lib/train/catalog";
+import { buildCaplets, stopColors, common } from "../lib/appearance";
+import { trainLines, trainThemeMap } from "../lib/train";
 import type { NodeKind } from "../lib/transport";
 
 export function addNodeSymbols(map: maplibre.Map, features: Feature[], key: NodeKind, fallback: string) {
@@ -13,7 +12,7 @@ export function addNodeSymbols(map: maplibre.Map, features: Feature[], key: Node
     for (const { properties } of features) {
         const code = properties?.[key];
         if (code == null || map.hasImage(`${key}-${code}`)) continue;
-        const { label, bgcolor, color } = key === "stop" ? { label: String(code), ...stopColors } : describeCaplets(String(code))[0];
+        const { label, bgcolor, color } = key === "stop" ? { label: String(code), ...stopColors } : buildCaplets(String(code))[0];
         ctx.clearRect(0, 0, 150, 60);
         ctx.beginPath();
         ctx.roundRect(0, 0, 150, 60, key === "stop" ? 16 : { x: 15, y: 30 });
@@ -41,7 +40,7 @@ export function addBusSymbols(map: maplibre.Map, colors: string[], width = 48) {
     }
 }
 
-export function addTrainSymbols(map: maplibre.Map, mode: "light" | "dark") {
+export function addTrainSymbols(map: maplibre.Map) {
     const ctx = new OffscreenCanvas(56, 56).getContext("2d")!;
     ctx.setTransform(2, 0, 0, 2, 28, 28);
     ctx.strokeStyle = common.white;
@@ -54,7 +53,7 @@ export function addTrainSymbols(map: maplibre.Map, mode: "light" | "dark") {
     for (const { prefixes: [code] } of Object.values(trainLines)) {
         if (map.hasImage(`train-${code}`)) continue;
         ctx.clearRect(-14, -14, 28, 28);
-        ctx.fillStyle = trainThemeMap[code][mode];
+        ctx.fillStyle = trainThemeMap[code];
         ctx.fill();
         ctx.stroke();
         map.addImage(`train-${code}`, ctx.getImageData(0, 0, 56, 56), { pixelRatio: 2 });

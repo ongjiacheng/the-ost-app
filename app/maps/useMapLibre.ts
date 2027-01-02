@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { FeatureCollection, Position } from "geojson";
 import * as maplibre from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { useColorMode } from "../hooks/useColorMode";
+import { useColorMode } from "../hooks/useUI";
 
 maplibre.setWorkerUrl(workerUrl);
 

@@ -1,5 +1,5 @@
 import { saveJson, type Bucket } from "./storage.server";
-import type { UpdateEvent, Updates } from "../lib/datacaller/types";
+import type { UpdateEvent, Updates } from "../lib/datacaller";
 
 type Job = { status: string; listeners: Set<(chunk: string) => void> };
 

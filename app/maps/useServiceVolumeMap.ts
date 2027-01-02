@@ -3,10 +3,9 @@ import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection } from "geojson";
 import * as maplibre from "maplibre-gl";
 import { addVolumeLayers, getVolumeColor, setLayerVisibility, setVolumeNodes } from "./layers";
-import { getVolumeStops } from "../lib/volume/counts";
+import { getVolumeStops, type VolumeMap } from "../lib/volume";
 import { createCaplet, popupStyle, renderVolumePopup } from "./popups";
 import type { NodeKind } from "../lib/transport";
-import type { VolumeMap } from "../lib/volume/types";
 
 export function useServiceVolumeMap({
     map, ready, mode, kind, volume, hide, base, color, onSelect,

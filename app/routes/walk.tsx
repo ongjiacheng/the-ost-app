@@ -1,5 +1,5 @@
 import AMPage from "../components/am/AMPage";
-import { useLoaderCache } from "../hooks/useLoaderCache";
+import { useLoaderCache } from "../hooks/usePolling";
 import { loadCache } from "../lib/cache";
 import { loadWalk } from "../server/am.server";
 import type { Route } from "./+types/walk";
@@ -10,5 +10,5 @@ export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return 
 
 export default function Walk({ loaderData }: Route.ComponentProps) {
     useLoaderCache("walk", loaderData);
-    return <AMPage mode="walk" videos={loaderData.videos} />;
+    return <AMPage videos={loaderData.videos} />;
 }

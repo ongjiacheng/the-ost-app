@@ -1,12 +1,20 @@
 import type { Feature, FeatureCollection, LineString, Position } from "geojson";
-import { groupBusServices } from "../lib/bus/catalog";
+import { groupBusServices, type StopIndex } from "../lib/bus";
 import { expandRoadName } from "../lib/format";
 import { buildBusTracks, buildTrainTracks } from "../lib/geometry";
-import { getTrainLine, stationCodes, trainLines, trainStations } from "../lib/train/catalog";
-import { buildTrainTimings } from "../lib/train/timings";
+import {
+    buildStationNearby,
+    getTrainLine,
+    buildStationCodes,
+    trainLines,
+    trainStations,
+    type StationIndex,
+    type TrainSchedule,
+    buildTrainTimings,
+} from "../lib/train";
 import { fetchJson } from "./storage.server";
-import type { StopIndex } from "../lib/bus/types";
-import type { StationIndex, TrainSchedule } from "../lib/train/types";
+import type { SearchEntry } from "../lib/search";
+import type { Video } from "../lib/video";
 
 export async function loadStop(id: string) {
     if (!/^\d{5}$/.test(id)) throw new Response("Bus stop not found", { status: 404 });
@@ -57,9 +65,12 @@ export async function loadStop(id: string) {
 export async function loadStation(slug: string) {
     const now = Date.now(), names = trainStations.get(slug)?.[0];
     if (!names) throw new Response("Station not found", { status: 404 });
-    const { exits = [], stops, stations, ...station } = (await fetchJson<StationIndex>(
-        `station/${slug}.json`, { error: "Failed to fetch station" }
-    ))!;
+    const [raw, index, videos] = await Promise.all([
+        fetchJson<StationIndex>(`station/${slug}.json`, { error: "Failed to fetch station" }),
+        fetchJson<SearchEntry[]>("index.json", { optional: true }),
+        fetchJson<Video[]>("walking_tours.json", { optional: true }),
+    ]);
+    const { exits = [], stops, stations, ...station } = raw!;
     const segments: Feature[] = [], maps: Parameters<typeof buildTrainTracks>[0] = [];
     const fetched = await Promise.all(station.lines.map(async line => {
         const [map, schedule] = await Promise.all([
@@ -87,7 +98,7 @@ export async function loadStation(slug: string) {
     ];
     for (const [key, rows] of trainStations) {
         if (key === slug) continue;
-        const ids = stationCodes(rows);
+        const ids = buildStationCodes(rows);
         for (const code of ids) {
             const point = locations.get(code);
             if (!point) continue;
@@ -108,6 +119,7 @@ export async function loadStation(slug: string) {
         },
         network: { type: "FeatureCollection" as const, features },
         now, tracks, trips,
+        nearby: buildStationNearby(slug, index ?? [], videos ?? []),
         stops: stops.map(stop => ({ ...stop, services: groupBusServices(stop.services) })),
         stations: stations.map(row => ({ ...row, services: groupBusServices(row.services) })),
     };

@@ -1,6 +1,6 @@
 import type { Feature, LineString, Point } from "geojson";
 import { buildTrainTracks } from "../../lib/geometry";
-import { getTrainLine } from "../../lib/train/catalog";
+import { getTrainLine } from "../../lib/train";
 import { saveJson, type Bucket } from "../storage.server";
 
 type OpenStreetMapType = { id: number; tags?: Record<string, string> } & (

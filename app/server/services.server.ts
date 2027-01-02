@@ -1,13 +1,9 @@
 import type { Feature, FeatureCollection, LineString, Point, Position } from "geojson";
-import { estimateBusDuration } from "../lib/bus/calls";
-import { busCode, busPackage, getBusType } from "../lib/bus/catalog";
+import { formatBusDescription, busCode, busPackage, getBusType, type BusRoute } from "../lib/bus";
 import { slugifyStation } from "../lib/format";
 import { buildTrainTracks } from "../lib/geometry";
-import { getTrainLine, getTrainStation, trainLines } from "../lib/train/catalog";
-import { buildTrainTrips } from "../lib/train/runs";
+import { getTrainLine, getTrainStation, trainLines, type TrainSchedule, buildTrainTrips } from "../lib/train";
 import { fetchJson } from "./storage.server";
-import type { BusRoute } from "../lib/bus/types";
-import type { TrainSchedule } from "../lib/train/types";
 import type { Hyperlapse, Timecode } from "../lib/video";
 
 export async function loadBus(code: string) {
@@ -25,20 +21,9 @@ export async function loadBus(code: string) {
     const { stops: routes, services } = bus;
     const pack = busPackage.find(item => item.services.flat().includes(code));
     const category = getBusType(code)?.type;
-    const base = [pack?.operator, category, "Bus Service", code].filter(Boolean).join(" ");
-    const descriptions: Record<number, string> = Object.fromEntries(services.map(item => {
-        const stops = routes.filter(s => s.Direction === item.Direction).sort((a, b) => a.StopSequence - b.StopSequence);
-        const distance = stops.length ? Number((stops.at(-1)!.Distance - stops[0].Distance).toFixed(1)) : 0;
-        const duration = stops.length ? Math.max(5, Math.round(estimateBusDuration(stops.length, distance) / 5) * 5) : 0;
-        return [
-            item.Direction,
-            base
-                + (item.OriginName && (item.LoopDesc || item.DestinationName)
-                    ? ` connects ${item.OriginName} with ${item.LoopDesc || item.DestinationName}${item.LoopDesc ? " in a loop" : ""}`
-                    : " operates in Singapore")
-                + (stops.length ? `, covering ${stops.length} stops and ${distance} km in about ${duration} mins.` : "."),
-        ];
-    }));
+    const descriptions: Record<number, string> = Object.fromEntries(services.map(item => [
+        item.Direction, formatBusDescription(code, item, routes),
+    ]));
     const description = descriptions[1] ?? descriptions[services[0].Direction];
     return { code, pack, category, description, descriptions, now: Date.now(), routes, services, hyperlapses, maps, timecodes };
 }

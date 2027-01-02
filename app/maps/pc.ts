@@ -1,7 +1,7 @@
 import type { FeatureCollection } from "geojson";
 import type * as maplibre from "maplibre-gl";
 import type { Palette } from "@mui/material/styles";
-import type { PCLink, PCPoint } from "../lib/pc/types";
+import type { PCLink, PCPoint } from "../lib/pc";
 
 export function addPCNetwork(map: maplibre.Map, network: FeatureCollection, color: string) {
     map.addSource("network", { type: "geojson", data: network });

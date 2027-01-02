@@ -2,15 +2,21 @@ import type { FeatureCollection } from "geojson";
 import stations from "../../assets/stations.json";
 import { slugifyStation } from "../../lib/format";
 import { getDayType, getSgtMidnight } from "../../lib/time";
-import { resolveStation, separateStations, trainLines } from "../../lib/train/catalog";
-import { getActiveServices } from "../../lib/train/runs";
-import { addTrainVolume, buildTrainOffsets } from "../../lib/volume/timing";
-import type { VolumeClock, VolumeVisit } from "../../lib/volume/timing";
-import { trimVolumeHours } from "../../lib/volume/counts";
+import { resolveStation, separateStations, trainLines, type TrainSchedule, getActiveServices } from "../../lib/train";
+import {
+    addTrainVolume,
+    buildTrainOffsets,
+    type VolumeClock,
+    type VolumeVisit,
+    trimVolumeHours,
+    type NodeQuery,
+    type TrainQuery,
+    type VolumeData,
+    type VolumeMeta,
+    type VolumeResult,
+} from "../../lib/volume";
 import { fetchJson } from "../storage.server";
 import { FALLBACK, WAIT, logit } from "./model.server";
-import type { TrainSchedule } from "../../lib/train/types";
-import type { NodeQuery, TrainQuery, VolumeData, VolumeMeta, VolumeResult } from "../../lib/volume/types";
 
 const GAP = 600;
 const PATHS = 3;

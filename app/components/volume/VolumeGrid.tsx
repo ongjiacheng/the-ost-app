@@ -1,29 +1,52 @@
 import { useMemo } from "react";
-import Box from "@mui/material/Box";
-import Stack from "@mui/material/Stack";
+import CloseIcon from "@mui/icons-material/Close";
+import { Box, IconButton, Stack } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
-import { DataGrid, type GridColDef } from "@mui/x-data-grid";
-import { getVolumeScale, getVolumeTier } from "../../lib/volume/counts";
-import Tabs from "../Tabs";
-import NodeLink from "../node/NodeLink";
-import VolumeControls, { VolumeStatus } from "./VolumeControls";
-import type { VolumeState } from "../../hooks/useVolumeData";
-import type { Mode } from "../../lib/transport";
-import type { NodeVolume } from "../../lib/volume/types";
+import { DataGrid, QuickFilter, QuickFilterClear, QuickFilterControl, type GridColDef, type GridSlotProps } from "@mui/x-data-grid";
+import { getVolumeScale, getVolumeTier, type NodeVolume } from "../../lib/volume";
+import Tabs from "../shared/Tabs";
+import NodeLink from "../shared/NodeLink";
+import VolumeControls from "./VolumeControls";
+import { VolumeStatus } from "./VolumeControls";
+import type { useNodeDetails } from "../../hooks/useNode";
+import type { Flow } from "../../lib/transport";
+
+declare module "@mui/x-data-grid" {
+    interface ToolbarPropsOverrides {
+        volume?: { flow: Flow; change: (flow: Flow) => void };
+    }
+}
+
+function VolumeToolbar({ volume }: GridSlotProps["toolbar"]) {
+    if (!volume) return null;
+    const label = volume.flow === "from" ? "Search destinations" : "Search origins";
+    return (
+        <Stack
+            direction="row" useFlexGap spacing={1}
+            sx={{ alignItems: "center", flexWrap: "wrap", p: 1, justifyContent: { xs: "center", md: "flex-start" } }}
+        >
+            <Tabs
+                ariaLabel="Volume measured from or to this location" value={volume.flow} onChange={volume.change}
+                options={[{ value: "from", label: "From" }, { value: "to", label: "To" }]}
+            />
+            <QuickFilter expanded style={{ flex: "1 1 9rem", minWidth: 0 }}>
+                <QuickFilterControl
+                    aria-label={label} placeholder={label} size="small" style={{ width: "100%" }}
+                    slotProps={{ input: { endAdornment: <QuickFilterClear render={
+                        <IconButton size="small" aria-label="Clear search"><CloseIcon fontSize="small" /></IconButton>
+                    } /> } }}
+                />
+            </QuickFilter>
+        </Stack>
+    );
+}
 
 const hours = Array.from({ length: 24 }, (_, h) => h);
 
-export default function VolumeGrid({
-    mode, volume, state, focus, onFocus,
-}: {
-    mode: Mode;
-    volume: NodeVolume | null;
-    state: VolumeState;
-    focus: string | null;
-    onFocus: (code: string | null) => void;
-}) {
+export default function VolumeGrid({ details }: { details: ReturnType<typeof useNodeDetails> }) {
+    const { mode, volume, state, focus, setFocus: onFocus } = details;
     const theme = useTheme(), { periods, day, setDay, hour, setHour, loading, failed, flow, setFlow } = state;
     const scale = getVolumeScale(mode, day);
     const cols = useMemo<GridColDef<NodeVolume["nodes"][number]>[]>(() => [
@@ -35,8 +58,7 @@ export default function VolumeGrid({
                 <Box sx={{ display: "flex", alignItems: "center", height: "100%", overflow: "hidden" }}>
                     <NodeLink
                         kind={mode === "bus" ? "stop" : "station"} code={row.codes ?? row.code} name={row.name}
-                        onClick={e => e.stopPropagation()} sx={{ flexWrap: "nowrap", maxWidth: "100%", minWidth: 0 }}
-                        label={<Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</Box>}
+                        onClick={e => e.stopPropagation()} truncate
                     />
                 </Box>
             ),
@@ -64,17 +86,9 @@ export default function VolumeGrid({
     const peers = volume?.nodes.slice(1) ?? [], sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 
     return (
-        <Stack sx={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
-            <VolumeControls
-                state={state}
-                controls={
-                    <Tabs
-                        ariaLabel="Flow direction" value={flow} onChange={next => { setFlow(next); onFocus(null); }}
-                        options={[{ value: "from", label: "From" }, { value: "to", label: "To" }]}
-                    />
-                }
-            />
-            <Box sx={{ px: 1, flexShrink: 0 }}>
+        <Stack sx={{ flex: 1, minHeight: 0 }}>
+            <VolumeControls state={state} />
+            <Box sx={{ px: 1 }}>
                 <LineChart
                     height={110} margin={{ top: 4, right: 12, bottom: 16, left: 4 }} grid={{ horizontal: true }} yAxis={[{ width: 42 }]}
                     xAxis={[{ data: hours, scaleType: "point", valueFormatter: (v: number) => `${String(v).padStart(2, "0")}:00` }]}
@@ -88,22 +102,30 @@ export default function VolumeGrid({
                             color: theme.palette.secondary.main, area: true, showMark: false,
                         },
                     ]}
+                    slotProps={{ area: { style: { fillOpacity: 0.2 } } }}
                     onAxisClick={(_, item) => { if (item?.dataIndex !== undefined) { setDay(false); setHour(item.dataIndex); } }}
-                    sx={{ "& .MuiAreaElement-root": { fillOpacity: 0.16 }, cursor: "pointer" }}
+                    sx={{ cursor: "pointer" }}
                 >
                     {!day && (
                         <ChartsReferenceLine x={hour} lineStyle={{ stroke: (theme.vars ?? theme).palette.text.secondary, strokeDasharray: "4 2" }} />
                     )}
                 </LineChart>
             </Box>
-            <Box sx={{ flex: 1, minHeight: { xs: 340, md: 0 } }}>
+            <Stack sx={{ flex: 1, minHeight: { xs: "14rem", md: 0 } }}>
                 <DataGrid
+                    slots={{ toolbar: VolumeToolbar }} slotProps={{
+                        row: { style: { cursor: "pointer" } },
+                        toolbar: { volume: { flow, change: next => { setFlow(next); onFocus(null); } } },
+                    }}
                     rows={peers} columns={cols} hideFooterSelectedRowCount hideFooter={peers.length <= 100}
                     rowSelectionModel={selection} onRowClick={p => onFocus(focus === String(p.id) ? null : String(p.id))}
-                    localeText={{ noRowsLabel: "No trips recorded for this time." }}
-                    sx={{ "& .MuiDataGrid-row": { cursor: "pointer" } }}
+                    localeText={{
+                        noRowsLabel: "No trips recorded for this time.",
+                        toolbarQuickFilterPlaceholder: flow === "from" ? "Search destinations" : "Search origins",
+                    }}
+                    sx={{ flex: 1, minHeight: 0 }}
                 />
-            </Box>
+            </Stack>
         </Stack>
     );
 }

@@ -1,8 +1,7 @@
-import { decodeVolumeQuery } from "../../lib/volume/query";
+import { decodeVolumeQuery, type VolumePeriods } from "../../lib/volume";
 import { fetchJson } from "../storage.server";
 import { loadBusVolume } from "./bus.server";
 import { loadTrainVolume } from "./train.server";
-import type { VolumePeriods } from "../../lib/volume/types";
 
 export async function loadVolume(params: URLSearchParams) {
     const query = decodeVolumeQuery(params);

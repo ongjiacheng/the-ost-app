@@ -1,7 +1,6 @@
-import { formatInfobar } from "../lib/datacaller/infobar";
-import { channels } from "../lib/datacaller/sources";
+import { formatInfobar, channels } from "../lib/datacaller";
 import { fetchJson } from "./storage.server";
-import type { BusRoute, BusStop } from "../lib/bus/types";
+import type { BusRoute, BusStop } from "../lib/bus";
 
 export async function loadInfobar(request: Request) {
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });

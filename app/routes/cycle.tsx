@@ -1,7 +1,5 @@
 import AMPage from "../components/am/AMPage";
-import CycleMap from "../components/am/CycleMap";
-import PCTable from "../components/am/PCTable";
-import { useLoaderCache } from "../hooks/useLoaderCache";
+import { useLoaderCache } from "../hooks/usePolling";
 import { loadCache } from "../lib/cache";
 import { loadCycle } from "../server/am.server";
 import type { Route } from "./+types/cycle";
@@ -12,10 +10,5 @@ export function clientLoader({ serverLoader }: Route.ClientLoaderArgs) { return 
 
 export default function Cycle({ loaderData }: Route.ComponentProps) {
     useLoaderCache("cycle", loaderData);
-    return (
-        <AMPage mode="cycle" videos={loaderData.videos}>
-            <CycleMap network={loaderData.network} />
-            <PCTable network={loaderData.network} />
-        </AMPage>
-    );
+    return <AMPage videos={loaderData.videos} network={loaderData.network} />;
 }

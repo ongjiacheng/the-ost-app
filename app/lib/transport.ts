@@ -1,7 +1,6 @@
 import type { Position } from "geojson";
 import { slugifyStation } from "./format";
 
-export type ThemeColors = { light: string; dark: string };
 export type Mode = "bus" | "train";
 export type NodeKind = "stop" | "station";
 export type View = "info" | "volume";

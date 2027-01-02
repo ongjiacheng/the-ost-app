@@ -1,5 +1,5 @@
-import StationPage from "../components/station/StationPage";
-import { useLoaderCache } from "../hooks/useLoaderCache";
+import StationPage from "../components/train/StationPage";
+import { useLoaderCache } from "../hooks/usePolling";
 import { GTFS_TTL, loadCache } from "../lib/cache";
 import { loadStation } from "../server/nodes.server";
 import type { Route } from "./+types/station_.$station";

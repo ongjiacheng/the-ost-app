@@ -1,6 +1,6 @@
 import { useLocation } from "react-router";
 import BusPage from "../components/bus/BusPage";
-import { useLoaderCache } from "../hooks/useLoaderCache";
+import { useLoaderCache } from "../hooks/usePolling";
 import { loadCache } from "../lib/cache";
 import { loadBus } from "../server/services.server";
 import type { Route } from "./+types/bus_.$bus";

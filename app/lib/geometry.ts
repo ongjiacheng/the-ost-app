@@ -1,7 +1,6 @@
 import type { Feature, LineString, Position } from "geojson";
 import { slugifyStation } from "./format";
-import { buildTrainDistance, buildTrainMotion } from "./train/motion";
-import type { TrainStation } from "./train/types";
+import type { TrainStation } from "./train";
 
 export function buildBusTracks(
     features: Feature<LineString>[], stops: { lng: number; lat: number; distance: number }[], origin?: Position
@@ -163,4 +162,67 @@ export function nearestPoint<T extends { coordinate: Position }>([x, y]: Positio
         if (distance < min) { best = point; min = distance; }
     }
     return best;
+}
+
+const threshold = 20 / 3.6, slope = 0.036;
+const profiles = new Map<string, ReturnType<typeof buildProfile>>();
+
+function buildRamp(time: number, scale = 1) {
+    const elapsed = time * scale;
+    if (elapsed <= threshold) return { speed: elapsed, distance: elapsed ** 2 / (2 * scale) };
+    const span = elapsed - threshold, exponent = slope * span;
+    const speed = threshold - Math.expm1(-exponent) / slope;
+    const distance = threshold ** 2 / 2 + threshold * span + (exponent + Math.expm1(-exponent)) / slope ** 2;
+    return { speed, distance: distance / scale };
+}
+
+function buildProfile(distance: number, duration: number) {
+    let scale = 1, ramp = duration / 2;
+    if (2 * buildRamp(ramp).distance < distance) {
+        let low = 1, high = 2;
+        while (2 * buildRamp(ramp, high).distance < distance) high *= 2;
+        for (let i = 0; i < 48; i++) {
+            const middle = (low + high) / 2;
+            if (2 * buildRamp(ramp, middle).distance < distance) low = middle; else high = middle;
+        }
+        scale = high;
+    } else {
+        let low = 0, high = ramp;
+        for (let i = 0; i < 48; i++) {
+            const middle = (low + high) / 2, sample = buildRamp(middle);
+            if (2 * sample.distance + sample.speed * (duration - 2 * middle) < distance) low = middle; else high = middle;
+        }
+        ramp = (low + high) / 2;
+    }
+    const sample = buildRamp(ramp, scale);
+    return { distance, duration, ramp, scale, speed: sample.speed, offset: sample.distance };
+}
+
+function buildTrainMotion(distance: number, duration: number) {
+    if (!Number.isFinite(distance) || !Number.isFinite(duration) || distance <= 0 || duration <= 0 || distance / duration >= threshold + 1 / slope) {
+        throw new RangeError("Train motion requires positive distance and duration with average speed below 120 km/h");
+    }
+    const key = `${distance}:${duration}`, cached = profiles.get(key);
+    if (cached) return cached;
+    const profile = buildProfile(distance, duration);
+    if (profiles.size >= 1024) profiles.delete(profiles.keys().next().value!);
+    profiles.set(key, profile);
+    return profile;
+}
+
+function buildTrainDistance(profile: ReturnType<typeof buildTrainMotion>, time: number) {
+    if (time <= 0) return 0;
+    if (time >= profile.duration) return profile.distance;
+    if (time < profile.ramp) return buildRamp(time, profile.scale).distance;
+    if (time > profile.duration - profile.ramp) return profile.distance - buildRamp(profile.duration - time, profile.scale).distance;
+    return profile.offset + profile.speed * (time - profile.ramp);
+}
+
+export function buildArc(from: Position, to: Position, bend = 0.18, steps = 20): Position[] {
+    const dx = to[0] - from[0], dy = to[1] - from[1];
+    const cx = (from[0] + to[0]) / 2 - dy * bend, cy = (from[1] + to[1]) / 2 + dx * bend;
+    return Array.from({ length: steps + 1 }, (_, i) => {
+        const t = i / steps, u = 1 - t;
+        return [u * u * from[0] + 2 * u * t * cx + t * t * to[0], u * u * from[1] + 2 * u * t * cy + t * t * to[1]];
+    });
 }

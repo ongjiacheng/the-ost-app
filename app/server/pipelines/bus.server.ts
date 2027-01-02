@@ -1,9 +1,8 @@
 import nearbyStations from "../../assets/nearby_stations.json";
-import { busCode } from "../../lib/bus/catalog";
+import { busCode, type BusDatamall, type BusGeoJson, type BusRoute, type BusStop } from "../../lib/bus";
 import { expandRoadName } from "../../lib/format";
 import { fetchDatamallPaginated } from "../datamall.server";
 import { saveJson, type Bucket } from "../storage.server";
-import type { BusDatamall, BusGeoJson, BusRoute, BusStop } from "../../lib/bus/types";
 
 export async function buildBusServices(bucket: Bucket, emit?: (message: string) => void) {
     let loaded = 0;

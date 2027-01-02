@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useRevalidator } from "react-router";
-import type { UpdateKey } from "../lib/datacaller/sources";
-import type { UpdateEvent } from "../lib/datacaller/types";
+import type { UpdateKey, UpdateEvent } from "../lib/datacaller";
 
 export function useUpdate(key: UpdateKey, secret: string) {
     const revalidator = useRevalidator();

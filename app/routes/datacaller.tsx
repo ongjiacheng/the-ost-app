@@ -1,4 +1,4 @@
-import DataCallerPage from "../components/datacaller/DataCallerPage";
+import DataCallerPage from "../components/pages/DataCallerPage";
 import { loadUpdates } from "../server/updates.server";
 import type { Route } from "./+types/datacaller";
 

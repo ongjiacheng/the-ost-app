@@ -2,11 +2,9 @@ import csv from "csv-parser";
 import { unzipSync } from "fflate";
 import type { Position } from "geojson";
 import { Readable } from "node:stream";
-import { getTrainLine, trainLines } from "../../lib/train/catalog";
-import { chainTrainRuns, getTrainJourney } from "../../lib/train/runs";
+import { getTrainLine, trainLines, type TrainSchedule, type TrainTrip, chainTrainRuns, getTrainJourney } from "../../lib/train";
 import { fetchDatamall } from "../datamall.server";
 import { saveJson, type Bucket } from "../storage.server";
-import type { TrainSchedule, TrainTrip } from "../../lib/train/types";
 
 export async function buildTrainSchedules(bucket: Bucket, emit?: (message: string) => void, download?: (url: string) => void) {
     emit?.("Downloading (0/2)...");

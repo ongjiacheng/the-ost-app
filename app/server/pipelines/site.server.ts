@@ -1,13 +1,11 @@
 import type { Feature, Position } from "geojson";
-import { formatBusRoute } from "../../lib/bus/catalog";
+import { formatBusRoute, type BusGeoJson, type BusRoute } from "../../lib/bus";
 import { compareNumeric } from "../../lib/format";
-import { pcHref } from "../../lib/pc/catalog";
-import { getTrainLine, stationCodes, trainLines, trainStations } from "../../lib/train/catalog";
+import { pcHref } from "../../lib/pc";
+import { getTrainLine, buildStationCodes, trainLines, trainStations, type TrainSchedule } from "../../lib/train";
 import { nodeHref, serviceHref } from "../../lib/transport";
 import { saveJson, saveText, type Bucket } from "../storage.server";
-import type { BusGeoJson, BusRoute } from "../../lib/bus/types";
 import type { SearchEntry } from "../../lib/search";
-import type { TrainSchedule } from "../../lib/train/types";
 
 export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) => void) {
     const lines = Object.keys(trainLines), total = lines.length + 3;
@@ -32,7 +30,7 @@ export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) =>
         if (group) pages.set(serviceHref({ mode: "train", code: line }), `${line} ${group.line}`);
     }
     for (const rows of trainStations.values()) {
-        const name = rows[0].english, codes = stationCodes(rows);
+        const name = rows[0].english, codes = buildStationCodes(rows);
         const to = nodeHref("station", name), coords = codes.map(code => locations[code]).filter(Boolean);
         pages.set(to, `${codes.join(" ")} ${name}`);
         if (coords.length) {
@@ -72,7 +70,7 @@ export async function buildSiteIndex(bucket: Bucket, emit?: (message: string) =>
         if (samples.length) points.set(to, samples);
     }
     const index: SearchEntry[] = [...pages].map(([to, label]) => points.has(to) ? [label, to, points.get(to)!] : [label, to]);
-    const sitemap = [...new Set(["/", "/walk", "/cycle", "/mrt", "/bus", "/lrt", ...pages.keys()]
+    const sitemap = [...new Set(["/", "/walk", "/cycle", "/train", "/train/mrt", "/bus", "/train/lrt", ...pages.keys()]
         .map(path => `https://onestoptransport.sg${path === "/" ? "" : path.split("?")[0]}`))].join("\n") + "\n";
 
     let saved = 0;

@@ -3,7 +3,7 @@ import type { FeatureCollection } from "geojson";
 import * as maplibre from "maplibre-gl";
 import { addBusSymbols, addNodeSymbols, addTrainSymbols } from "./symbols";
 import type { NodeKind } from "../lib/transport";
-import type { VolumeMap } from "../lib/volume/types";
+import type { VolumeMap } from "../lib/volume";
 
 export function addBusLayers(map: maplibre.Map, palette: Palette, label: "service" | "type") {
     map.addSource("buses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -35,9 +35,9 @@ export function addSuspendedLayers(map: maplibre.Map, palette: Palette, before?:
     }, before);
 }
 
-export function addTrainLayers(map: maplibre.Map, mode: "light" | "dark") {
+export function addTrainLayers(map: maplibre.Map) {
     map.addSource("trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    addTrainSymbols(map, mode);
+    addTrainSymbols(map);
     map.addLayer({
         id: "trains", type: "symbol", source: "trains",
         layout: {

@@ -1,5 +1,5 @@
 import BusIndex from "../components/bus/BusIndex";
-import { useLoaderCache } from "../hooks/useLoaderCache";
+import { useLoaderCache } from "../hooks/usePolling";
 import { loadCache } from "../lib/cache";
 import { loadBusIndex } from "../server/services.server";
 import type { Route } from "./+types/bus";

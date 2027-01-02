@@ -1,10 +1,8 @@
-import { getBusType } from "../lib/bus/catalog";
-import { formatBusArrival, formatBusMeta } from "../lib/bus/timings";
-import { describeCaplets, stopColors } from "../lib/caplet";
-import { common } from "../lib/colors";
+import { getBusType, formatBusArrival, formatBusMeta } from "../lib/bus";
+import { buildCaplets, stopColors, common } from "../lib/appearance";
 import { formatClock } from "../lib/time";
 import type { NodeKind } from "../lib/transport";
-import type { VolumeMap } from "../lib/volume/types";
+import type { VolumeMap } from "../lib/volume";
 
 export const popupStyle = `max-width:200px;font-size:12px;line-height:1.2;color:${common.black};white-space:pre-line;text-align:center`;
 
@@ -48,7 +46,7 @@ export function createCaplet(key: NodeKind, codes: string) {
         caplet.textContent = codes;
         return [caplet];
     }
-    return describeCaplets(codes).map(({ label, joined, borderRadius: radius, bgcolor, color }, i, list) => {
+    return buildCaplets(codes).map(({ label, joined, borderRadius: radius, bgcolor, color }, i, list) => {
         const caplet = document.createElement("strong");
         caplet.textContent = label;
         if (bgcolor) caplet.style.cssText = [

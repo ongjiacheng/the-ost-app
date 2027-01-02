@@ -1,5 +1,5 @@
-import StopPage from "../components/stop/StopPage";
-import { useLoaderCache } from "../hooks/useLoaderCache";
+import StopPage from "../components/bus/StopPage";
+import { useLoaderCache } from "../hooks/usePolling";
 import { loadCache } from "../lib/cache";
 import { loadStop } from "../server/nodes.server";
 import type { Route } from "./+types/stop_.$stop";

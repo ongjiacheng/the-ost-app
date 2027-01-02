@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from "react";
+import { setCache } from "../lib/cache";
 
 export function usePolling(key: unknown, interval: number, load: (signal: AbortSignal) => Promise<void>, align = false) {
     const poll = useEffectEvent(load);
@@ -14,4 +15,8 @@ export function usePolling(key: unknown, interval: number, load: (signal: AbortS
         void refresh();
         return () => { controller.abort(); clearTimeout(timer); };
     }, [key, interval, align]);
+}
+
+export function useLoaderCache(key: string, data: unknown, ttl = Infinity) {
+    useEffect(() => { setCache(key, data, ttl, ttl !== Infinity); }, [key, data, ttl]);
 }

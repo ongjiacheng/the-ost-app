@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { fetchDatamall } from "../datamall.server";
 import { saveJson, type Bucket } from "../storage.server";
 import type { Mode } from "../../lib/transport";
-import type { VolumeData, VolumePeriods } from "../../lib/volume/types";
+import type { VolumeData, VolumePeriods } from "../../lib/volume";
 
 async function parseVolume(bytes: Uint8Array, zipped: boolean): Promise<VolumeData> {
     let data = bytes;

@@ -5,7 +5,7 @@ import * as maplibre from "maplibre-gl";
 import { addVolumeLayers, getVolumeColor, setLayerVisibility, setVolumeNodes } from "./layers";
 import { popupStyle, renderVolumePopup } from "./popups";
 import type { NodeKind } from "../lib/transport";
-import type { VolumeMap } from "../lib/volume/types";
+import type { VolumeMap } from "../lib/volume";
 
 export function useNodeVolumeMap({
     map, ready, mode, kind, center, volume, focus, hide, dim, maxZoom,

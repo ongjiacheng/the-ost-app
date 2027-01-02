@@ -1,7 +1,6 @@
 import type { FeatureCollection } from "geojson";
-import { formatPCDescription } from "../lib/pc/catalog";
+import { formatPCDescription, type PC, type PCLink } from "../lib/pc";
 import { fetchJson } from "./storage.server";
-import type { PC, PCLink } from "../lib/pc/types";
 
 export async function fetchPCNetwork() {
     return (await fetchJson<FeatureCollection>("bikethrough.geojson", { error: "Failed to fetch Park Connector map" }))!;

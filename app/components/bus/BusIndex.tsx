@@ -1,83 +1,70 @@
-import { useNavigate, useSearchParams } from "react-router";
-import DirectionsBusIcon from "@mui/icons-material/DirectionsBus";
-import { Container, Stack, Typography } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
-import type { FeatureCollection, Point } from "geojson";
-import { busPackage, busType } from "../../lib/bus/catalog";
-import { nodeHref } from "../../lib/transport";
-import MapView from "../../maps/MapView";
-import { renderNodePopup } from "../../maps/popups";
-import { useMapLibre } from "../../maps/useMapLibre";
-import { useMapPopup } from "../../maps/useMapPopup";
-import Header from "../layout/Header";
-import Tabs from "../Tabs";
-import BusTable from "./BusTable";
+import { Container, Link, Paper, Table, TableBody, TableCell, TableRow, Typography } from "@mui/material";
+import { useBusBrowse } from "../../hooks/useBus";
+import { serviceHref } from "../../lib/transport";
+import { useBusIndexMap } from "../../maps/useBusIndexMap";
+import Tabs from "../shared/Tabs";
+import { BrowseCategories } from "../shared/Browse";
+import Header from "../shared/Header";
+import MapView from "../shared/MapView";
+import { Link as RouterLink } from "react-router";
+import Section from "../shared/Section";
 import type { loadBusIndex } from "../../server/services.server";
 
-const views = [{ value: "type", label: "Type / Number" }, { value: "package", label: "Package / Operator" }];
+const views = [{ value: "operator", label: "Operator" }, { value: "type", label: "Type" }, { value: "package", label: "Package" }];
 
 export default function BusIndex({ data }: { data: Awaited<ReturnType<typeof loadBusIndex>> }) {
-    const { stops } = data, [params, setParams] = useSearchParams();
-    const view = params.get("view") === "package" ? "package" : "type", operator = params.get("operator");
+    const { search, setSearch, view, groups, group, rows, change, select } = useBusBrowse();
+    const map = useBusIndexMap(data.stops);
     return (
         <Container sx={{ pb: 2 }}>
             <Header
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: "Bus" }]} title="Bus"
-                icon={<DirectionsBusIcon aria-hidden="true" sx={{ fontSize: "0.8em" }} />}
+                description="Select a bus stop on the map for arrivals, or browse bus services below."
             />
-            <IndexMap stops={stops} />
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", my: 2 }}>
-                <Typography>By</Typography>
-                <Tabs ariaLabel="Group bus services by" value={view} options={views} onChange={next => setParams({ view: next })} />
-            </Stack>
-            {view === "package" && busPackage.filter(pack => !operator || pack.operator === operator).map(pack => (
-                <Stack component="section" key={pack.name} id={`package-${pack.name}`} sx={{ mt: 3 }}>
-                    <Typography component="h2" variant="h5" sx={{ mb: 0 }}>{pack.name} Bus Package</Typography>
-                    <Typography color="text.secondary" sx={{ mb: 1 }}>Operated by {pack.operator} from {pack.depot} Bus Depot</Typography>
-                    <BusTable table={pack.services} />
-                </Stack>
-            ))}
-            {view === "type" && busType.map(type => (
-                <Stack component="section" key={type.name} id={`type-${type.name}`} sx={{ mt: 3 }}>
-                    <Typography component="h2" variant="h5" sx={{ mb: 1 }}>{type.name}</Typography>
-                    <BusTable table={type.services} />
-                </Stack>
-            ))}
+            <Section title="Explore Bus Stops">
+                <MapView ref={map} label="Explore bus stops" variant="overview" />
+            </Section>
+            <Section title="Bus Services" sx={{ mt: 3 }} action={
+                <Tabs ariaLabel="Group bus services by" value={view} options={views} onChange={change} />
+            }>
+                <BrowseCategories
+                    label={views.find(item => item.value === view)!.label} value={group}
+                    search={search} placeholder="Search bus services" onSearch={setSearch} onChange={select} disabled={Boolean(search.trim())}
+                    options={[{ value: "", label: "All" }, ...groups.map(item => ({ value: item.name, label: item.name }))]}
+                >
+                    {search.trim() && (
+                        <Typography sx={{ textAlign: "left", mb: 2 }} color="text.secondary" role="status">
+                            Showing all matching services.
+                        </Typography>
+                    )}
+                    {!rows.length && <Typography role="status" sx={{ py: 3 }}>No matching services.</Typography>}
+                    {rows.map(item => (
+                        <Section key={item.name} sx={{ mt: 3 }} level="h3"
+                            title={!group || search.trim() ? `${item.name}${view === "package" ? " Bus Package" : ""}` : undefined}>
+                            {item.operator && item.depot && <Typography color="text.secondary" sx={{ mb: 1, textAlign: "left" }}>
+                                Operated by {item.operator} from {item.depot} Bus Depot
+                            </Typography>}
+                            <Paper variant="outlined" sx={{ borderRadius: 2, overflowX: "auto" }}>
+                                <Table><TableBody>
+                                    {item.services.map((row, i) => (
+                                        <TableRow key={i}>
+                                            {row.map((col, j) => (
+                                                <TableCell align="center" key={j} sx={{ typography: { xs: "caption", sm: "body2", md: "body1" } }}>
+                                                    {col ? /\d/.test(col) ? (
+                                                        <Link component={RouterLink} to={serviceHref({ mode: "bus", code: col })}>
+                                                            {col}
+                                                        </Link>
+                                                    ) : col : ""}
+                                                </TableCell>
+                                            ))}
+                                        </TableRow>
+                                    ))}
+                                </TableBody></Table>
+                            </Paper>
+                        </Section>
+                    ))}
+                </BrowseCategories>
+            </Section>
         </Container>
     );
-}
-
-function IndexMap({ stops }: { stops: FeatureCollection<Point, { code: string; name: string }> }) {
-    const navigate = useNavigate(), { palette } = useTheme();
-    const { container, map } = useMapLibre({
-        dep: stops,
-        onLoad: (map, mode) => {
-            map.addSource("stops", { type: "geojson", data: stops, generateId: true });
-            map.addLayer({
-                id: "stops", type: "circle", source: "stops",
-                paint: {
-                    "circle-color": [
-                        "case", ["boolean", ["feature-state", "hover"], false], palette.common[mode === "dark" ? "white" : "black"], "#A1D242",
-                    ],
-                    "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"],
-                        10, ["case", ["boolean", ["feature-state", "hover"], false], 4, 2],
-                        16, ["case", ["boolean", ["feature-state", "hover"], false], 9, 5],
-                    ],
-                },
-            });
-            map.addLayer({
-                id: "stops-hit-area", type: "circle", source: "stops",
-                paint: { "circle-radius": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 6, 16, 12], "circle-opacity": 0 },
-            });
-        },
-    });
-    useMapPopup(map, true, {
-        layers: ["stops-hit-area"], highlight: "stops-hit-area",
-        render: (parts, { properties: props }) => {
-            renderNodePopup(parts, "stop", props.code, props.name);
-            return true;
-        },
-        click: hit => navigate(nodeHref("stop", hit.properties.code)),
-    });
-    return <MapView containerRef={container} />;
 }
