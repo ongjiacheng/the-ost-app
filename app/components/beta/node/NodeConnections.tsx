@@ -64,7 +64,7 @@ export default function NodeConnections({ heading, ariaLabel, rows, serviceHref,
             <DataGrid
                 aria-label={ariaLabel} rows={rows} columns={cols} getRowId={row => stops ? (row.code ?? row.name) : row.name}
                 getRowHeight={() => "auto"} disableRowSelectionOnClick hideFooter={rows.length <= 100}
-                localeText={{ noRowsLabel: walking ? "No nearby stations with location data." : "No destinations available." }}
+                localeText={{ noRowsLabel: "Nothing nearby." }}
                 sx={{ "& .MuiDataGrid-cell": { display: "flex", alignItems: "center" } }}
             />
         </Box>
