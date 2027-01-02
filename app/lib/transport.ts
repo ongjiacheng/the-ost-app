@@ -2,6 +2,7 @@ import type { Position } from "geojson";
 import { slugifyStation } from "./format";
 import { lightTrainLines, separateStations, trainLines, trainThemeMap } from "./train";
 
+export type ThemeColors = { light: string; dark: string };
 export type Mode = "bus" | "train";
 export type NodeKind = "stop" | "station";
 export type View = "info" | "volume";
@@ -51,7 +52,7 @@ export function buildCaplets(code: string, large = false, vertical = false) {
                 : i === ids.length - 1 ? `0 ${radius} ${radius} 0 / 0 50% 50% 0` : "0";
         return {
             id, joined, borderRadius, label: id.replace(/^([A-Z]{2})(?=\d)/, "$1 "),
-            bgcolor: trainThemeMap[prefix], color: lightTrainLines.has(prefix) ? common.black : common.white,
+            bgcolor: trainThemeMap[prefix]?.light, color: lightTrainLines.has(prefix) ? common.black : common.white,
         };
     });
 }

@@ -87,7 +87,7 @@ export function PlatformCaplet({ code, platform }: { code: string; platform: str
             {platform.split("/").map(letter => (
                 <Caplet
                     key={letter} size="compact" label={letter.trim()} radius="50%"
-                    bgcolor={trainThemeMap[prefix]} color={lightTrainLines.has(prefix) ? "common.black" : "common.white"}
+                    bgcolor={trainThemeMap[prefix]?.light} color={lightTrainLines.has(prefix) ? "common.black" : "common.white"}
                 />
             ))}
         </Stack>

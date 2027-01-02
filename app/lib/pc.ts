@@ -1,22 +1,23 @@
 import type { FeatureCollection } from "geojson";
 import { buildSearchMatch, compareNumeric } from "./format";
 import { resolveStation, trainGraph } from "./train";
+import type { ThemeColors } from "./transport";
 
-export const pcThemeMap: Record<string, string> = {
-    "Round Island Route": "#CD2E2E",
-    "Eastern Corridor": "#860B76",
-    "Central Corridor": "#0088D5",
-    "Rail Corridor": "#454545",
-    "Coast to Coast Central Trail": "#653F0C",
-    "Coast to Coast Southern Trail": "#653F0C",
-    "Coast to Coast Northern Trail": "#653F0C",
-    "Eastern Coastal Loop": "#007E7A",
-    "Central Urban Loop": "#C30068",
-    "North Eastern Riverine Loop": "#8037A1",
-    "Northern Explorer Loop": "#007769",
-    "Western Adventure Loop": "#162784",
-    "Southern Ridges Loop": "#36892F",
-    "Bukit Timah - Rochor Green Corridor": "#D60035",
+export const pcThemeMap: Record<string, ThemeColors> = {
+    "Round Island Route": { light: "#CD2E2E", dark: "#E07172" },
+    "Eastern Corridor": { light: "#860B76", dark: "#C060A4" },
+    "Central Corridor": { light: "#0088D5", dark: "#4DC3FB" },
+    "Rail Corridor": { light: "#454545", dark: "#C5C5C5" },
+    "Coast to Coast Central Trail": { light: "#653F0C", dark: "#AF8655" },
+    "Coast to Coast Southern Trail": { light: "#653F0C", dark: "#AF8655" },
+    "Coast to Coast Northern Trail": { light: "#653F0C", dark: "#AF8655" },
+    "Eastern Coastal Loop": { light: "#007E7A", dark: "#4EBABB" },
+    "Central Urban Loop": { light: "#C30068", dark: "#ED4DA0" },
+    "North Eastern Riverine Loop": { light: "#8037A1", dark: "#BD76C9" },
+    "Northern Explorer Loop": { light: "#007769", dark: "#00B5AC" },
+    "Western Adventure Loop": { light: "#162784", dark: "#6870B6" },
+    "Southern Ridges Loop": { light: "#36892F", dark: "#80C27A" },
+    "Bukit Timah - Rochor Green Corridor": { light: "#D60035", dark: "#E96075" },
 };
 
 export type PC = {

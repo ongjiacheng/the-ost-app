@@ -35,7 +35,7 @@ export default function PCPage({ data }: { data: Awaited<ReturnType<typeof loadP
                 {pc.routes.names.map(route => (
                     <Chip
                         key={route} label={route}
-                        sx={theme => ({ bgcolor: pcThemeMap[route] ?? theme.palette.primary.main, color: theme.palette.common.white })}
+                        sx={theme => ({ bgcolor: pcThemeMap[route]?.light ?? theme.palette.primary.main, color: theme.palette.common.white })}
                     />
                 ))}
             </Header>

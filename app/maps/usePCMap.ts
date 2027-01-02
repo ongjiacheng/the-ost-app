@@ -5,21 +5,22 @@ import type { FeatureCollection } from "geojson";
 import { LngLatBounds, type GeoJSONSource, type LineLayerSpecification } from "maplibre-gl";
 import { pcHref, type PCLink, type PCPoint, type PCState } from "../lib/pc";
 import { formatClock } from "../lib/time";
+import type { ThemeColors } from "../lib/transport";
 import { useMapLibre } from "./useMapLibre";
 import { useMapPopup } from "./popups";
 
-export function useCycleMap(network?: FeatureCollection, color?: string) {
-    const navigate = useNavigate(), { palette } = useTheme(), ready = Boolean(network), stroke = color ?? palette.primary.main;
-    const { container, map } = useMapLibre({
+export function useCycleMap(network?: FeatureCollection, color?: ThemeColors) {
+    const navigate = useNavigate(), { palette } = useTheme(), ready = Boolean(network);
+    const { container, map, mode } = useMapLibre({
         dep: ready, disabled: !ready,
-        onLoad: map => {
+        onLoad: (map, scheme) => {
             if (!network) return;
             map.addSource("network", { type: "geojson", data: network });
             for (const [id, width] of [["network-lines", 4], ["network-hover", 5], ["network-hit-area", 10]] as const) {
                 const layer: LineLayerSpecification = {
                     id, type: "line", source: "network", layout: { "line-cap": "round", "line-join": "round" },
                     paint: {
-                        "line-color": stroke, "line-width": width,
+                        "line-color": color?.[scheme] ?? palette.primary.main, "line-width": width,
                         "line-offset": ["interpolate", ["exponential", Math.SQRT2], ["zoom"], 10, 0, 12, -1, 18, -8],
                         "line-opacity": id === "network-hit-area" ? 0 : 1,
                     },
@@ -48,6 +49,7 @@ export function useCycleMap(network?: FeatureCollection, color?: string) {
             });
         },
     });
+    const stroke = (mode && color?.[mode]) ?? palette.primary.main;
     useEffect(() => {
         if (!network || !map?.getStyle()?.sources?.network) return;
         map.getSource<GeoJSONSource>("network")?.setData(network);

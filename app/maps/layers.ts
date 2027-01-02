@@ -47,7 +47,7 @@ export function addSuspendedLayers(map: maplibre.Map, palette: Palette, before?:
     }, before);
 }
 
-export function addTrainLayers(map: maplibre.Map) {
+export function addTrainLayers(map: maplibre.Map, mode: "light" | "dark") {
     map.addSource("trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const ctx = new OffscreenCanvas(56, 56).getContext("2d")!, half = 15 * Math.tan(20 * Math.PI / 180);
     ctx.setTransform(2, 0, 0, 2, 28, 28);
@@ -60,7 +60,7 @@ export function addTrainLayers(map: maplibre.Map) {
     for (const { prefixes: [code] } of Object.values(trainLines)) {
         if (map.hasImage(`train-${code}`)) continue;
         ctx.clearRect(-14, -14, 28, 28);
-        ctx.fillStyle = trainThemeMap[code];
+        ctx.fillStyle = trainThemeMap[code][mode];
         ctx.fill();
         ctx.stroke();
         map.addImage(`train-${code}`, ctx.getImageData(0, 0, 56, 56), { pixelRatio: 2 });

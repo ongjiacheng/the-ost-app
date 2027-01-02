@@ -56,7 +56,7 @@ export default function AMPage({ videos, network }: { videos: Video[]; network?:
                                             <Box
                                                 component="span"
                                                 sx={{ width: "1rem", height: "1rem", borderRadius: "50%",
-                                                    bgcolor: pcThemeMap[name], flexShrink: 0 }}
+                                                    bgcolor: pcThemeMap[name].light, flexShrink: 0 }}
                                             />
                                             {name}
                                         </Box>
@@ -72,7 +72,7 @@ export default function AMPage({ videos, network }: { videos: Video[]; network?:
                                             <Box
                                                 key={item} component="span" title={item} aria-label={item}
                                                 sx={{ width: "1rem", height: "1rem", borderRadius: "50%",
-                                                    bgcolor: pcThemeMap[item] ?? "primary.main", flexShrink: 0 }}
+                                                    bgcolor: pcThemeMap[item]?.light ?? "primary.main", flexShrink: 0 }}
                                             />
                                         ))}
                                     />)}

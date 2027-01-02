@@ -4,6 +4,7 @@ import type { Position, Feature, FeatureCollection, LineString } from "geojson";
 import holidays from "../assets/holidays.json";
 import { getSgtMidnight, columns, formatTime, getDayType } from "./time";
 import { GTFS_TTL, getCache, loadCache } from "./cache";
+import type { ThemeColors } from "./transport";
 import type { ClientLoaderFunctionArgs } from "react-router";
 import type { loadTrain } from "../server/services.server";
 
@@ -124,12 +125,17 @@ export const trainLines: Record<string, { prefixes: string[]; crowd: string[] }>
     PGLRT: { prefixes: ["PT", "PE", "PW"], crowd: ["PLRT"] },
 };
 
-export const trainThemeMap: Record<string, string> = {
-    JR: "#0099AA", JS: "#0099AA", JE: "#0099AA", JW: "#0099AA",
-    CR: "#70A200", CP: "#70A200", EW: "#009645", CG: "#009645",
-    NS: "#E23716", NE: "#8600A3", CC: "#FA9F0D", DT: "#0070D6",
-    TE: "#C46F26", BP: "#5F6C5D", ST: "#5F6C5D", SE: "#5F6C5D",
-    SW: "#5F6C5D", PT: "#5F6C5D", PE: "#5F6C5D", PW: "#5F6C5D",
+export const trainThemeMap: Record<string, ThemeColors> = {
+    JR: { light: "#0099AA", dark: "#4ED2E4" }, JS: { light: "#0099AA", dark: "#4ED2E4" },
+    JE: { light: "#0099AA", dark: "#4ED2E4" }, JW: { light: "#0099AA", dark: "#4ED2E4" },
+    CR: { light: "#70A200", dark: "#B8D76B" }, CP: { light: "#70A200", dark: "#B8D76B" },
+    EW: { light: "#009645", dark: "#71CE8D" }, CG: { light: "#009645", dark: "#71CE8D" },
+    NS: { light: "#E23716", dark: "#FC8061" }, NE: { light: "#8600A3", dark: "#C360C7" },
+    CC: { light: "#FA9F0D", dark: "#FCD452" }, DT: { light: "#0070D6", dark: "#5BB1FA" },
+    TE: { light: "#C46F26", dark: "#E49E6C" }, BP: { light: "#5F6C5D", dark: "#9CAA9A" },
+    ST: { light: "#5F6C5D", dark: "#9CAA9A" }, SE: { light: "#5F6C5D", dark: "#9CAA9A" },
+    SW: { light: "#5F6C5D", dark: "#9CAA9A" }, PT: { light: "#5F6C5D", dark: "#9CAA9A" },
+    PE: { light: "#5F6C5D", dark: "#9CAA9A" }, PW: { light: "#5F6C5D", dark: "#9CAA9A" },
 };
 
 export const lightTrainLines = new Set(["CC", "CR", "CP"]);

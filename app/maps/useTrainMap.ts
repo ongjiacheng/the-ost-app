@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useTheme } from "@mui/material/styles";
 import type { FeatureCollection, Position } from "geojson";
@@ -26,11 +26,12 @@ export function useStationMap({ station, network, tracks, runs, suspended, volum
     suspended?: Set<string>; volume?: VolumeMap | null; focus?: string | null;
 }) {
     const navigate = useNavigate(), { palette } = useTheme();
-    const { container, map, mode, source } = useNodeMap(station.name, station.coordinates, network, map => {
+    const { container, map, mode, source } = useNodeMap(station.name, station.coordinates, network, (map, mode) => {
+        const colors = Object.fromEntries(Object.entries(trainThemeMap).map(([code, value]) => [code, value[mode]]));
         map.addLayer({
             id: "network", type: "line", source: "network",
             paint: {
-                "line-color": ["to-color", ["get", ["get", "lineCode"], ["literal", trainThemeMap]], palette.primary.main],
+                "line-color": ["to-color", ["get", ["get", "lineCode"], ["literal", colors]], palette.primary.main],
                 "line-width": 4, "line-opacity": 0.82,
             },
         });
@@ -65,7 +66,7 @@ export function useStationMap({ station, network, tracks, runs, suspended, volum
                         const x = i * 40 + 18;
                         badge.beginPath();
                         badge.arc(x, 18, 18, 0, 2 * Math.PI);
-                        badge.fillStyle = trainThemeMap[prefix] ?? palette.primary.main;
+                        badge.fillStyle = trainThemeMap[prefix]?.light ?? palette.primary.main;
                         badge.fill();
                         badge.fillStyle = lightTrainLines.has(prefix) ? palette.common.black : palette.common.white;
                         badge.fillText(label, x, 18, 30);
@@ -82,7 +83,7 @@ export function useStationMap({ station, network, tracks, runs, suspended, volum
             id: "platforms", type: "symbol", source: "platforms",
             layout: { "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-image": "platform-{index}" },
         });
-        addTrainLayers(map);
+        addTrainLayers(map, mode);
         return "trains";
     });
     useMapPopup(map, Boolean(source) && !volume, {
@@ -122,10 +123,13 @@ export function useTrainMap({ line, scope, network, tracks, trips, suspended, vo
         for (const { geometry } of collection.features) if (geometry.type === "Point") bounds.extend(geometry.coordinates as [number, number]);
         if (!bounds.isEmpty()) target.fitBounds(bounds, { padding: 32, duration });
     };
-    const color: maplibre.ExpressionSpecification = ["to-color", ["get", ["get", "lineCode"], ["literal", trainThemeMap]]];
     const { container, map, mode } = useMapLibre({
         onLoad: (instance, scheme) => {
             if (line) fit(instance, network, 0);
+            const color: maplibre.ExpressionSpecification = [
+                "to-color",
+                ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(trainThemeMap).map(([code, c]) => [code, c[scheme]]))]],
+            ];
             instance.addSource("network", { type: "geojson", data: { type: "FeatureCollection", features: [] }, generateId: true });
             instance.addLayer({
                 id: "network", type: "line", source: "network", filter: ["==", ["geometry-type"], "LineString"],
@@ -154,9 +158,13 @@ export function useTrainMap({ line, scope, network, tracks, trips, suspended, vo
                     ],
                 },
             });
-            addTrainLayers(instance);
+            addTrainLayers(instance, scheme);
         },
     });
+    const color = useMemo<maplibre.ExpressionSpecification | undefined>(() => mode ? [
+        "to-color",
+        ["get", ["get", "lineCode"], ["literal", Object.fromEntries(Object.entries(trainThemeMap).map(([code, c]) => [code, c[mode]]))]],
+    ] : undefined, [mode]);
     useServiceVolumeMap({
         map, ready: Boolean(map?.getStyle()?.sources?.network), mode, kind: "station", volume, hide: trainHide,
         base: target ?? network, color, onSelect: id => onSelect?.(typeof id === "string" ? id : null),
